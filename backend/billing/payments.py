@@ -17,6 +17,11 @@ def _usd_enabled() -> bool:
     return os.environ.get("BILLING_USD_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def enabled_currencies() -> set:
+    """Currencies a customer can actually check out in right now."""
+    return set(SUPPORTED_CURRENCIES) if _usd_enabled() else {"INR"}
+
+
 class PaymentError(Exception):
     pass
 

@@ -106,7 +106,14 @@ async def admin_adjust_wallet(
 async def list_credit_packs():
     db = get_db()
     packs = await catalog.list_active_packs(db)
-    return [_serialize_pack(p) for p in packs]
+    # Only advertise prices the checkout will accept, so a currency that's
+    # switched off (e.g. USD without BILLING_USD_ENABLED) never shows a price
+    # that fails at payment time. The admin listing still shows every price.
+    enabled = payments.enabled_currencies()
+    serialized = [_serialize_pack(p) for p in packs]
+    for pack in serialized:
+        pack["prices"] = {cur: amount for cur, amount in pack["prices"].items() if cur in enabled}
+    return serialized
 
 
 @router.post("/payments/topup")

@@ -49,6 +49,10 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
     return /-US$/i.test(navigator.language) ? "USD" : "INR";
   });
   const [payingPackId, setPayingPackId] = useState(null);
+  // The server only returns prices in currencies checkout accepts, so offer
+  // just those, falling back from the preferred one if it isn't available.
+  const availableCurrencies = ["USD", "INR"].filter((c) => packs?.some((pack) => pack.prices?.[c] != null));
+  const activeCurrency = availableCurrencies.includes(currency) ? currency : availableCurrencies[0] || currency;
   const authHeader = { headers: { Authorization: `Bearer ${credential}` } };
 
   useEffect(() => {
@@ -64,7 +68,7 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
         toast.error("Could not load the payment gateway. Check your connection and try again.");
         return;
       }
-      const { data: order } = await axios.post(`${API}/payments/topup`, { packId: pack.id, currency }, authHeader);
+      const { data: order } = await axios.post(`${API}/payments/topup`, { packId: pack.id, currency: activeCurrency }, authHeader);
       const razorpay = new window.Razorpay({
         key: order.keyId,
         amount: order.amount,
@@ -119,8 +123,8 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
           </DialogHeader>
         </div>
         <div className="space-y-4 px-6 pb-6">
-          <div className="flex gap-2 pt-4">
-            {["INR", "USD"].map((c) => (
+          {availableCurrencies.length > 1 && <div className="flex gap-2 pt-4">
+            {availableCurrencies.map((c) => (
               <button
                 key={c}
                 type="button"
@@ -128,24 +132,24 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
                   setCurrency(c);
                   try { localStorage.setItem("invitavideos.currency", c); } catch { /* Keep the in-session choice. */ }
                 }}
-                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${currency === c ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-500 hover:border-[#D9A9C6]"}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${activeCurrency === c ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-500 hover:border-[#D9A9C6]"}`}
               >
                 {c === "INR" ? "₹ INR" : "$ USD"}
               </button>
             ))}
-          </div>
+          </div>}
           {packs === null && <div className="rounded-2xl border border-[#ECD5E2] bg-white p-6 text-sm text-neutral-500">Loading credit packs…</div>}
           {packs !== null && !packs.length && <div className="rounded-2xl border border-[#ECD5E2] bg-white p-6 text-sm text-neutral-500">No credit packs are available right now.</div>}
-          {packs?.length > 0 && !packs.some((pack) => pack.prices?.[currency] != null) && (
-            <p>No packs are available in {currency}. Select another currency to see available pricing.</p>
+          {packs?.length > 0 && !availableCurrencies.length && (
+            <div className="rounded-2xl border border-[#ECD5E2] bg-white p-6 text-sm text-neutral-500">No credit packs are available right now.</div>
           )}
-          {packs?.filter((p) => p.prices?.[currency] != null).map((pack) => (
+          {packs?.filter((p) => p.prices?.[activeCurrency] != null).map((pack) => (
             <div key={pack.id} className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECD5E2] bg-white p-4">
               <div>
                 <div className="font-heading text-lg font-extrabold text-[#32113A]">
                   {pack.credits} credits{pack.bonusCredits ? <span className="ml-1 text-sm font-semibold text-emerald-600">+{pack.bonusCredits} bonus</span> : null}
                 </div>
-                <div className="text-sm text-neutral-500">{pack.name} · {formatPrice(pack.prices[currency], currency)}</div>
+                <div className="text-sm text-neutral-500">{pack.name} · {formatPrice(pack.prices[activeCurrency], activeCurrency)}</div>
               </div>
               <button
                 type="button"

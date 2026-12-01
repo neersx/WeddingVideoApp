@@ -80,6 +80,7 @@ export const PreviewPane = ({ rendering, status = "idle", progress = 0, jobId, v
     setDownloading(true);
     try {
       await downloadVideoFile(videoUrl);
+      window.gtag?.("event", "invitation_video_downloaded", { template_id: template?.id, template_category: category });
     } catch {
       toast.error("Could not download the video. Please try again.");
     } finally {
