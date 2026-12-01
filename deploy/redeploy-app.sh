@@ -43,7 +43,10 @@ CORS_ORIGINS="${CORS_ORIGINS:-}"
 RENDER_SERVICE_URL="${RENDER_SERVICE_URL:-}"
 INTERNAL_BASE_URL="${INTERNAL_BASE_URL:-}"
 # Billing (RazorPay). Only these RAZORPAY_* keys and BILLING_USD_ENABLED are
-# read by the backend; leave BILLING_USD_ENABLED unset/false for INR-only.
+# read by the backend. USD checkout is on by default: if the env file has no
+# BILLING_USD_ENABLED line, this script adds `true`. For INR-only, pass
+# BILLING_USD_ENABLED=false once (it is saved and respected afterwards).
+# USD orders also need international payments enabled on the RazorPay account.
 RAZORPAY_KEY_ID="${RAZORPAY_KEY_ID:-}"
 RAZORPAY_KEY_SECRET="${RAZORPAY_KEY_SECRET:-}"
 RAZORPAY_WEBHOOK_SECRET="${RAZORPAY_WEBHOOK_SECRET:-}"
@@ -163,6 +166,9 @@ if [[ -f "$ENV_FILE" ]]; then
   upsert_env_value RAZORPAY_WEBHOOK_SECRET "$RAZORPAY_WEBHOOK_SECRET"
   upsert_env_value BILLING_ENABLED "$BILLING_ENABLED"
   upsert_env_value BILLING_USD_ENABLED "$BILLING_USD_ENABLED"
+  if [[ -z "$(read_env_value BILLING_USD_ENABLED)" ]]; then
+    upsert_env_value BILLING_USD_ENABLED true
+  fi
   upsert_env_value SESSION_SECRET "$SESSION_SECRET"
   upsert_env_value SESSION_TTL_DAYS "$SESSION_TTL_DAYS"
   upsert_env_value APPLE_BUNDLE_IDS "$APPLE_BUNDLE_IDS"
