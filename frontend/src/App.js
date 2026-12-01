@@ -27,13 +27,6 @@ import { Toaster, toast } from "sonner";
 import axios from "axios";
 import "@/App.css";
 import { DEFAULT_TEMPLATES, TemplatePicker } from "@/components/TemplatePicker";
-import { DetailsForm } from "@/components/DetailsForm";
-import { ScheduleBuilder } from "@/components/ScheduleBuilder";
-import { PhotoUploader } from "@/components/PhotoUploader";
-import { DynamicForm } from "@/components/DynamicForm";
-import { PreviewPane } from "@/components/PreviewPane";
-import { MusicPicker } from "@/components/MusicPicker";
-import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +34,27 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+// Creator-only components (date picker, animation library, uploader, payments)
+// load on demand so marketing visitors don't download them.
+// Each gets its own Suspense boundary, so loading one never blanks the page.
+const lazyNamed = (load, name) => {
+  const Component = lazy(() => load().then((module) => ({ default: module[name] })));
+  return function LazyComponent(props) {
+    return (
+      <Suspense fallback={<div className="min-h-[4rem]" aria-busy="true" />}>
+        <Component {...props} />
+      </Suspense>
+    );
+  };
+};
+const DetailsForm = lazyNamed(() => import("@/components/DetailsForm"), "DetailsForm");
+const ScheduleBuilder = lazyNamed(() => import("@/components/ScheduleBuilder"), "ScheduleBuilder");
+const PhotoUploader = lazyNamed(() => import("@/components/PhotoUploader"), "PhotoUploader");
+const DynamicForm = lazyNamed(() => import("@/components/DynamicForm"), "DynamicForm");
+const PreviewPane = lazyNamed(() => import("@/components/PreviewPane"), "PreviewPane");
+const MusicPicker = lazyNamed(() => import("@/components/MusicPicker"), "MusicPicker");
+const CreditTopUpModal = lazyNamed(() => import("@/components/CreditTopUpModal"), "CreditTopUpModal");
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8001";
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
@@ -280,15 +294,19 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
       return undefined;
     }
 
-    // Loaded on demand so marketing pages don't pay for the Google sign-in script.
-    const gsiSrc = "https://accounts.google.com/gsi/client";
-    if (!document.querySelector(`script[src="${gsiSrc}"]`)) {
+    // Injected only once the page has finished loading, so the sign-in script
+    // never competes with the first paint (the header renders this button).
+    const loadGsi = () => {
+      const gsiSrc = "https://accounts.google.com/gsi/client";
+      if (document.querySelector(`script[src="${gsiSrc}"]`)) return;
       const script = document.createElement("script");
       script.src = gsiSrc;
       script.async = true;
       script.defer = true;
       document.head.appendChild(script);
-    }
+    };
+    if (document.readyState === "complete") loadGsi();
+    else window.addEventListener("load", loadGsi, { once: true });
 
     const check = window.setInterval(() => {
       if (window.google?.accounts?.id) {
@@ -297,7 +315,10 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
       }
     }, 200);
 
-    return () => window.clearInterval(check);
+    return () => {
+      window.clearInterval(check);
+      window.removeEventListener("load", loadGsi);
+    };
   }, []);
 
   useEffect(() => {
@@ -341,7 +362,7 @@ function UserMenu() {
   const { user, signOut } = useAuth();
 
   if (!user) {
-    return <GoogleSignInButton className="min-h-[40px]" />;
+    return <GoogleSignInButton className="min-h-[40px] min-w-[190px]" />;
   }
 
   return (
@@ -467,7 +488,9 @@ function SiteHeader() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-10">
         <Link to="/" className="flex items-center" aria-label="Invita Videos home">
           <img
-            src="/images/ivlogo-white.jpg"
+            src="/images/ivlogo-header.webp"
+            width="560"
+            height="142"
             alt="Invita Videos"
             className="h-16 w-auto max-w-[250px] rounded-xl object-contain sm:h-10 sm:max-w-[320px] lg:h-14 lg:max-w-[390px]"
             data-testid="app-title"
@@ -587,6 +610,34 @@ const serviceCards = [
 function LandingPage() {
   const heroVideoRef = useRef(null);
   const [heroMuted, setHeroMuted] = useState(true);
+  const [heroVideoWanted, setHeroVideoWanted] = useState(false);
+
+  // The reel is the heaviest thing on the page: fetch it only after the page has
+  // loaded and the player is close to the viewport (it's below the fold on phones).
+  useEffect(() => {
+    let observer;
+    const watch = () => {
+      const video = heroVideoRef.current;
+      if (!video) return;
+      if (!("IntersectionObserver" in window)) {
+        setHeroVideoWanted(true);
+        return;
+      }
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHeroVideoWanted(true);
+          observer.disconnect();
+        }
+      }, { rootMargin: "200px" });
+      observer.observe(video);
+    };
+    if (document.readyState === "complete") watch();
+    else window.addEventListener("load", watch, { once: true });
+    return () => {
+      window.removeEventListener("load", watch);
+      observer?.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     const video = heroVideoRef.current;
@@ -602,7 +653,7 @@ function LandingPage() {
     };
 
     const enableSound = async () => {
-      if (soundEnabled || !heroVideoRef.current) return;
+      if (soundEnabled || !heroVideoRef.current?.getAttribute("src")) return;
 
       try {
         heroVideoRef.current.muted = false;
@@ -629,6 +680,7 @@ function LandingPage() {
   const toggleHeroSound = async () => {
     const video = heroVideoRef.current;
     if (!video) return;
+    if (!video.getAttribute("src")) setHeroVideoWanted(true);
 
     const shouldUnmute = video.muted;
     video.muted = !shouldUnmute;
@@ -697,14 +749,14 @@ function LandingPage() {
                 <div className="absolute left-1/2 top-5 z-10 h-1.5 w-14 -translate-x-1/2 rounded-full bg-black/45" aria-hidden="true" />
                 <video
                   ref={heroVideoRef}
-                  src="/brand/invitawedds.webm"
-                  poster="/brand/og-image.webp"
+                  src={heroVideoWanted ? "/brand/hero-reel-720.webm" : undefined}
+                  poster="/brand/hero-poster.webp"
                   className="aspect-[9/16] w-full rounded-[1.85rem] bg-[#32113A] object-cover"
                   autoPlay
                   loop
                   muted={heroMuted}
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   aria-label="Invita Videos vertical wedding invitation reel preview"
                 />
                 <div className="pointer-events-none absolute left-5 top-6 rounded-full border border-white/25 bg-black/45 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md">

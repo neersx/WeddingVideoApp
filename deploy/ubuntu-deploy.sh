@@ -225,7 +225,7 @@ server {
         proxy_send_timeout 900s;
     }
 
-    location ~* \.(?:js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|json)$ {
+    location ~* \.(?:js|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|json|webm|mp4)$ {
         access_log off;
         expires 7d;
         add_header Cache-Control "public";

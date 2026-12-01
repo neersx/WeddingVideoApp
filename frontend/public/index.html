@@ -33,6 +33,19 @@
     <link rel="apple-touch-icon" sizes="152x152" href="/images/icons/apple-icon-152x152.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/images/icons/apple-icon-180x180.png" />
     <link rel="manifest" href="/manifest.json" />
+
+    <!-- Web fonts load without blocking the first paint. -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin />
+    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,800&amp;display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" media="print" onload="this.media='all'" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;display=swap" media="print" onload="this.media='all'" />
+    <noscript>
+      <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,800&amp;display=swap" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;display=swap" />
+    </noscript>
+
     <meta name="msapplication-TileColor" content="#6B0FB5" />
     <meta name="msapplication-config" content="/images/icons/browserconfig.xml" />
 
@@ -60,13 +73,21 @@
     <meta name="twitter:image" content="https://invitavideos.com/brand/og-image.webp" />
     <meta name="twitter:image:alt" content="Invita Videos personalized wedding invitation videos" />
     <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-PRGR261S06"></script>
     <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
 
     gtag('config', 'G-PRGR261S06');
+
+    // Events queue in dataLayer immediately; the library itself is fetched after
+    // the page has loaded so it doesn't slow the first paint.
+    window.addEventListener('load', function () {
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=G-PRGR261S06';
+      document.head.appendChild(s);
+    }, { once: true });
     </script>
     <script type="application/ld+json">
       {
@@ -98,6 +119,57 @@
   </head>
   <body>
     <noscript>Invita Videos requires JavaScript to create your wedding invitation video.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static copy of the homepage's first screen, painted before JavaScript
+           arrives; React replaces it. Keep text and classes in step with
+           SiteHeader and LandingPage in src/App.js. -->
+      <div class="min-h-screen bg-[#FFFDF9] text-[#281E28]">
+        <header class="sticky top-0 z-50 border-b border-black/5 bg-[#fffdf9]/90 backdrop-blur-xl">
+          <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-10">
+            <a href="/" class="flex items-center" aria-label="Invita Videos home">
+              <img src="/images/ivlogo-header.webp" width="560" height="142" alt="Invita Videos" class="h-16 w-auto max-w-[250px] rounded-xl object-contain sm:h-10 sm:max-w-[320px] lg:h-14 lg:max-w-[390px]" />
+            </a>
+            <nav class="order-3 flex w-full items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0" aria-label="Main navigation">
+              <a href="/" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">Home</a>
+              <a href="/about" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">About</a>
+              <a href="/contact" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">Contact</a>
+            </nav>
+            <div class="order-2 flex items-center gap-2 sm:order-3">
+              <div class="min-h-[40px] min-w-[190px]"></div>
+              <a href="/create-video" class="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm">Create Video <span class="inline-block h-4 w-4 text-center leading-4" aria-hidden="true">&rarr;</span></a>
+            </div>
+          </div>
+        </header>
+        <main>
+          <section class="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] via-[#FFFBFE] to-[#FFFDF9] px-6 pb-20 pt-12 lg:px-10 lg:pb-28 lg:pt-16">
+            <div class="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
+              <div class="text-center lg:text-left">
+                <div class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] backdrop-blur"><span class="inline-block h-4 w-4" aria-hidden="true"></span> Free wedding templates &middot; no editing skills needed</div>
+                <h1 class="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">Create Wedding &amp; Engagement Invitation Videos <span class="relative whitespace-nowrap"><span class="relative z-10 bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">in Minutes</span></span></h1>
+                <p class="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">Choose a beautiful template, add your event details and photos, and create a personalized invitation video with music. Every wedding template is free.</p>
+                <div class="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+                  <a href="/create-video" class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-6 py-3.5 font-semibold text-white shadow-[0_14px_32px_rgba(138,20,104,0.22)]">Start creating for free <span class="inline-block h-4 w-4 text-center leading-4" aria-hidden="true">&rarr;</span></a>
+                  <a href="/wedding-invitation-video-maker/" class="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-6 py-3.5 font-semibold text-[#32113A]">Wedding invitation video maker</a>
+                </div>
+                <div class="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-neutral-600 lg:justify-start">
+                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Beautiful templates</span>
+                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Photos and music</span>
+                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Ready in minutes</span>
+                </div>
+              </div>
+              <div class="relative flex justify-center lg:justify-end">
+                <div class="relative w-full max-w-[360px] rounded-[2.35rem] border border-white/70 bg-white p-2.5 shadow-[0_28px_90px_rgba(67,26,53,0.22)] sm:max-w-[390px]">
+                  <div class="aspect-[9/16] w-full rounded-[1.85rem] bg-[#32113A]"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script>
+      // This file is served for every app route; only the homepage keeps the shell.
+      if (location.pathname !== '/') document.getElementById('root').textContent = '';
+    </script>
   </body>
 </html>
