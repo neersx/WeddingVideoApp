@@ -232,8 +232,22 @@ server {
         try_files \$uri =404;
     }
 
+    # Public React routes.
+    location ~ ^/(about|contact|privacy)/?\$ {
+        try_files \$uri /index.html;
+    }
+
+    # Sign-in-gated, account and admin React routes: served, but kept out of search.
+    location ~ ^/(login|create-video|my-downloads|my-orders|admin(/[a-z-]+)?)/?\$ {
+        add_header X-Robots-Tag "noindex, follow" always;
+        try_files \$uri /index.html;
+    }
+
+    # Everything else is a real file/directory or a real 404. The 404 response
+    # body is the React app, which renders its "page not found" screen.
+    error_page 404 /index.html;
     location / {
-        try_files \$uri \$uri/ /index.html;
+        try_files \$uri \$uri/ =404;
     }
 }
 EOF

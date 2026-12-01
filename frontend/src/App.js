@@ -280,6 +280,16 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
       return undefined;
     }
 
+    // Loaded on demand so marketing pages don't pay for the Google sign-in script.
+    const gsiSrc = "https://accounts.google.com/gsi/client";
+    if (!document.querySelector(`script[src="${gsiSrc}"]`)) {
+      const script = document.createElement("script");
+      script.src = gsiSrc;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
     const check = window.setInterval(() => {
       if (window.google?.accounts?.id) {
         setScriptReady(true);
@@ -361,9 +371,9 @@ function UserMenu() {
 
 const pageMeta = {
   "/": {
-    title: "Invita Videos | Personalised Wedding Invitation Videos",
+    title: "Invita Videos | Create Wedding Invitation Videos Online",
     description:
-      "Create beautiful, personalised wedding invitation videos with your story, events, photos and music.",
+      "Make a wedding or save-the-date invitation video online in minutes. Pick a template, add your photos, music and ceremony details, then share by text, WhatsApp or Instagram.",
   },
   "/create-video": {
     title: "Create Your Wedding Invitation Video | Invita Videos",
@@ -372,7 +382,7 @@ const pageMeta = {
   },
   "/login": {
     title: "Sign In | Invita Videos",
-    description: "Sign in to create and manage your personalised invitation videos.",
+    description: "Sign in to create and manage your personalized invitation videos.",
   },
   "/about": {
     title: "About Invita Videos | Wedding Stories in Motion",
@@ -395,12 +405,19 @@ const pageMeta = {
   },
 };
 
+// Only public marketing pages should appear in search. Sign-in-gated, account and
+// admin routes (and unknown paths, which render the 404 page) are marked noindex.
+const INDEXABLE_PATHS = new Set(["/", "/about", "/contact", "/privacy"]);
+const INDEX_ROBOTS = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
+
 function PageMeta() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const meta = pageMeta[pathname] || pageMeta["/"];
-    const canonicalUrl = `https://invitavideos.com${pathname === "/" ? "/" : pathname}`;
+    const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+    const meta = pageMeta[normalizedPath] || pageMeta["/"];
+    const canonicalUrl = `https://invitavideos.com${normalizedPath}`;
+    const indexable = INDEXABLE_PATHS.has(normalizedPath);
     document.title = meta.title;
 
     const setMeta = (selector, value) => {
@@ -415,8 +432,19 @@ function PageMeta() {
     setMeta('meta[name="twitter:title"]', meta.title);
     setMeta('meta[name="twitter:description"]', meta.description);
 
-    const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.setAttribute("href", canonicalUrl);
+    setMeta('meta[name="robots"]', indexable ? INDEX_ROBOTS : "noindex,follow");
+
+    let canonical = document.querySelector('link[rel="canonical"]');
+    if (indexable) {
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.setAttribute("rel", "canonical");
+        document.head.appendChild(canonical);
+      }
+      canonical.setAttribute("href", canonicalUrl);
+    } else if (canonical) {
+      canonical.remove();
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
 
@@ -472,11 +500,11 @@ function SiteHeader() {
 function SiteFooter() {
   return (
     <footer className="border-t border-white/10 bg-[#241027] text-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-[1.4fr_1fr_1fr] lg:px-10">
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-10">
         <div>
           <div className="font-heading text-2xl font-extrabold">Invita Videos</div>
           <p className="mt-3 max-w-sm text-sm leading-6 text-white/65">
-            Personalised wedding invitation videos that help every celebration begin with a beautiful story.
+            Personalized wedding invitation videos that help every celebration begin with a beautiful story.
           </p>
         </div>
         <div>
@@ -487,6 +515,16 @@ function SiteFooter() {
             <Link to="/about" className="hover:text-white">About us</Link>
             <Link to="/contact" className="hover:text-white">Contact us</Link>
             <Link to="/privacy" className="hover:text-white">Privacy policy</Link>
+          </div>
+        </div>
+        <div>
+          <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F2B94B]">Invitation videos</div>
+          {/* Plain <a>: these are static pages served by nginx, not React routes. */}
+          <div className="mt-4 grid gap-2 text-sm text-white/70">
+            <a href="/wedding-invitation-video-maker/" className="hover:text-white">Wedding invitation video maker</a>
+            <a href="/save-the-date-video/" className="hover:text-white">Save the date video</a>
+            <a href="/indian-wedding-invitation-video/" className="hover:text-white">Indian wedding invitation video</a>
+            <a href="/nikah-invitation-video/" className="hover:text-white">Nikah invitation video</a>
           </div>
         </div>
         <div>
@@ -620,7 +658,7 @@ function LandingPage() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
             <div className="text-center lg:text-left">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] backdrop-blur">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> 100% free · no editing skills needed
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> Free wedding templates · no editing skills needed
               </div>
               <h1 className="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">
                 Create Wedding &amp; Engagement Invitation Videos{" "}
@@ -634,14 +672,14 @@ function LandingPage() {
                 </span>
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">
-                Choose a beautiful template, add your event details and photos, and create a personalised invitation video with music—absolutely free.
+                Choose a beautiful template, add your event details and photos, and create a personalized invitation video with music. Every wedding template is free.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
                 <Link to="/create-video" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-6 py-3.5 font-semibold text-white shadow-[0_14px_32px_rgba(138,20,104,0.22)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_44px_rgba(138,20,104,0.3)]">
                   Start creating for free <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
-                <a href="#how-it-works" className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-6 py-3.5 font-semibold text-[#32113A] transition hover:border-[#B6548F]/50 hover:bg-[#FFF8FB]">
-                  See how it works
+                <a href="/wedding-invitation-video-maker/" className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-6 py-3.5 font-semibold text-[#32113A] transition hover:border-[#B6548F]/50 hover:bg-[#FFF8FB]">
+                  Wedding invitation video maker
                 </a>
               </div>
               <div className="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-neutral-600 lg:justify-start">
@@ -794,7 +832,12 @@ function LandingPage() {
 
 function CreateVideoPage() {
   const { user, credential, signOut } = useAuth();
-  const [template, setTemplate] = useState("marigold");
+  // `?template=` comes from the static landing pages. It may name a template that
+  // only exists server-side, so it's applied again once the live list loads.
+  const requestedTemplateRef = useRef(new URLSearchParams(window.location.search).get("template"));
+  const [template, setTemplate] = useState(() =>
+    DEFAULT_TEMPLATES.some((item) => item.id === requestedTemplateRef.current) ? requestedTemplateRef.current : "marigold",
+  );
   const [templates, setTemplates] = useState(DEFAULT_TEMPLATES);
   const [details, setDetails] = useState(initialDetails);
   const [schedule, setSchedule] = useState([
@@ -1007,7 +1050,10 @@ function CreateVideoPage() {
     setMusicId(selectedTemplate?.defaultMusicId || null);
   }, [template, selectedTemplate?.defaultMusicId]);
 
-  useEffect(() => () => clearInterval(pollRef.current), []);
+  useEffect(() => () => {
+    clearInterval(pollRef.current);
+    pollRef.current = null;
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -1017,10 +1063,15 @@ function CreateVideoPage() {
         if (cancelled) return;
         const nextTemplates = Array.isArray(response.data) && response.data.length ? response.data : DEFAULT_TEMPLATES;
         setTemplates(nextTemplates);
+        const isAvailable = (id) => nextTemplates.some((item) => item.id === id && item.isActive !== false);
+        const requested = requestedTemplateRef.current;
+        requestedTemplateRef.current = null;
         setTemplate((current) =>
-          nextTemplates.some((item) => item.id === current && item.isActive !== false)
-            ? current
-            : nextTemplates[0]?.id || "marigold",
+          requested && isAvailable(requested)
+            ? requested
+            : isAvailable(current)
+              ? current
+              : nextTemplates[0]?.id || "marigold",
         );
       })
       .catch(() => {
@@ -1031,21 +1082,25 @@ function CreateVideoPage() {
     };
   }, []);
 
-  const pollJob = (id) => {
+  const pollJob = useCallback((id) => {
     clearInterval(pollRef.current);
-    pollRef.current = setInterval(async () => {
+    const interval = setInterval(async () => {
       try {
         const response = await axios.get(`${API}/renders/${id}`);
+        if (pollRef.current !== interval) return;
         const { status, progress, error } = response.data;
         setJobStatus(status);
         setJobProgress(Number(progress) || 0);
         if (status === "done") {
-          clearInterval(pollRef.current);
+          clearInterval(interval);
+          pollRef.current = null;
+          window.gtag?.("event", "invitation_video_ready");
           setVideoUrl(`${BACKEND_URL}${response.data.video_url}?t=${Date.now()}`);
           toast.success("Your invitation video is ready");
           refreshWallet(); // paid renders capture the hold on success — reflect the spend
         } else if (status === "failed") {
-          clearInterval(pollRef.current);
+          clearInterval(interval);
+          pollRef.current = null;
           toast.error(error || "Render failed");
           refreshWallet(); // failed renders release the hold — balance is back
         }
@@ -1053,7 +1108,8 @@ function CreateVideoPage() {
         // Transient errors are ignored while the render service is working.
       }
     }, 2000);
-  };
+    pollRef.current = interval;
+  }, [refreshWallet]);
 
   const submitRender = useCallback(async () => {
     setVideoUrl(null);
@@ -1132,7 +1188,7 @@ function CreateVideoPage() {
         toast.error(message || "Failed to queue render");
       }
     }
-  }, [credential, template, details, photos, musicId, customMusicUrl, schedule, category, signOut, isDataDriven, fields, photoCaptions, usesPhotoStep, durationMode, derivedDuration, ensureHumanPass]);
+  }, [credential, template, details, photos, musicId, customMusicUrl, schedule, category, signOut, isDataDriven, fields, photoCaptions, usesPhotoStep, durationMode, derivedDuration, ensureHumanPass, pollJob]);
 
   const handleRender = async () => {
     if (!isDataDriven && (!details.partnerOne.trim() || !details.partnerTwo.trim())) {
@@ -1197,6 +1253,7 @@ function CreateVideoPage() {
   // "Create New Reel" — clear the finished render and the form, back to step 1.
   const handleReset = () => {
     clearInterval(pollRef.current);
+    pollRef.current = null;
     setVideoUrl(null);
     setJobId(null);
     setJobStatus("idle");

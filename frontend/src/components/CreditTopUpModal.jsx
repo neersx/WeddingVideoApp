@@ -41,7 +41,13 @@ const formatPrice = (minorUnits, currency) => {
  */
 export const CreditTopUpModal = ({ open, onClose, credential, userEmail, requiredCredits, onSuccess }) => {
   const [packs, setPacks] = useState(null);
-  const [currency, setCurrency] = useState("INR");
+  const [currency, setCurrency] = useState(() => {
+    try {
+      const saved = localStorage.getItem("invitavideos.currency");
+      if (saved === "USD" || saved === "INR") return saved;
+    } catch { /* Storage can be disabled by the browser. */ }
+    return /-US$/i.test(navigator.language) ? "USD" : "INR";
+  });
   const [payingPackId, setPayingPackId] = useState(null);
   const authHeader = { headers: { Authorization: `Bearer ${credential}` } };
 
@@ -118,7 +124,10 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
               <button
                 key={c}
                 type="button"
-                onClick={() => setCurrency(c)}
+                onClick={() => {
+                  setCurrency(c);
+                  try { localStorage.setItem("invitavideos.currency", c); } catch { /* Keep the in-session choice. */ }
+                }}
                 className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${currency === c ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-500 hover:border-[#D9A9C6]"}`}
               >
                 {c === "INR" ? "₹ INR" : "$ USD"}
@@ -127,6 +136,9 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
           </div>
           {packs === null && <div className="rounded-2xl border border-[#ECD5E2] bg-white p-6 text-sm text-neutral-500">Loading credit packs…</div>}
           {packs !== null && !packs.length && <div className="rounded-2xl border border-[#ECD5E2] bg-white p-6 text-sm text-neutral-500">No credit packs are available right now.</div>}
+          {packs?.length > 0 && !packs.some((pack) => pack.prices?.[currency] != null) && (
+            <p>No packs are available in {currency}. Select another currency to see available pricing.</p>
+          )}
           {packs?.filter((p) => p.prices?.[currency] != null).map((pack) => (
             <div key={pack.id} className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECD5E2] bg-white p-4">
               <div>
