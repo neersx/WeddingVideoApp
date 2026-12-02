@@ -4541,10 +4541,16 @@ async def list_my_renders(user: GoogleUser = Depends(require_registered_user)):
             "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
             "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
             "savedUrl": (d.get("saved") or {}).get("url"),
-            "canSave": _render_is_paid(d) and not (d.get("saved") or {}).get("url"),
+            "canSave": _can_save(d),
         }
         for d in docs
     ]
+
+
+def _can_save(d: Dict[str, Any]) -> bool:
+    """Offer "Save" only for paid, unsaved videos, and only once Cloudinary is set up."""
+    from storage import cloudinary_store
+    return cloudinary_store.configured() and _render_is_paid(d) and not (d.get("saved") or {}).get("url")
 
 
 def _render_is_paid(d: dict) -> bool:
@@ -4605,7 +4611,7 @@ async def get_render(render_id: str):
         "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
         "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
         "savedUrl": (d.get("saved") or {}).get("url"),
-        "canSave": _render_is_paid(d) and not (d.get("saved") or {}).get("url"),
+        "canSave": _can_save(d),
     }
 
 

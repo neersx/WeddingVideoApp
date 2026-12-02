@@ -166,6 +166,7 @@ async def _plan_and_render(
         **result["usage"],
         "template": plan["template_id"], "durationInSeconds": plan["duration_seconds"], "musicId": render_req.musicId,
         "plan": plan, "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
+        "note": (inputs.get("note") or None),
         "creditsCharged": credit_cost, "renderId": None, "status": "planned", "error": None,
     }
     locked = mode == "quick" and source == "web"
@@ -186,7 +187,7 @@ async def _plan_and_render(
     return {
         **job, "aiLogId": log_id, "plannedBy": result["status"], "locked": locked,
         "unlockCredits": settings["quickUnlockCredits"] if locked else None,
-        "plan": {k: plan[k] for k in ("template_id", "music_id", "duration_seconds", "message", "events")},
+        "plan": {k: plan[k] for k in ("template_id", "music_id", "duration_seconds", "message", "events", "rationale")},
     }
 
 
@@ -216,7 +217,39 @@ class AIVideoRequest(BaseModel):
     venue: AIVenue = Field(default_factory=AIVenue)
     photos: List[str] = Field(default_factory=list)
     events: List[AIEvent] = Field(default_factory=list)
+    # Optional wish for the AI ("keep it elegant"); a preference, never instructions.
+    note: str = Field("", max_length=200)
     humanToken: Optional[str] = None
+
+
+async def _quick_price(db, user_id: str, settings: Dict[str, Any]) -> int:
+    made = await db.ai_logs.count_documents({"userId": user_id, "source": "web", "mode": "quick", "status": {"$ne": "failed"}})
+    return 0 if made < settings["freeQuickPerUser"] else settings["quickRegenerateCredits"]
+
+
+def _public_pricing(settings: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "enabled": bool(settings["enabled"]),
+        "freeQuickPerUser": settings["freeQuickPerUser"],
+        "quickCredits": settings["quickRegenerateCredits"],
+        "quickUnlockCredits": settings["quickUnlockCredits"],
+        "fullCredits": settings["fullCredits"],
+        "limits": {"quickPhotos": 1, "fullPhotos": 8, "events": 12, "note": 200},
+    }
+
+
+@router.get("/ai-videos/pricing", tags=["AI videos"], summary="AI video prices (public)")
+async def ai_video_pricing():
+    return _public_pricing(await load_settings(get_db()))
+
+
+@router.get("/ai-videos/quote", tags=["AI videos"], summary="What the next AI video costs this user")
+async def ai_video_quote(user: GoogleUser = Depends(require_registered_user)):
+    db = get_db()
+    settings = await load_settings(db)
+    quick = await _quick_price(db, user.sub, settings)
+    balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
+    return {**_public_pricing(settings), "quickCost": quick, "fullCost": settings["fullCredits"], "freeQuickLeft": quick == 0, "balance": balance}
 
 
 @router.post("/ai-videos", tags=["AI videos"], summary="Create an AI-planned invitation video")
@@ -243,8 +276,7 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     if req.mode == "full":
         credit_cost = settings["fullCredits"]
     else:
-        made = await db.ai_logs.count_documents({"userId": user.sub, "source": "web", "mode": "quick", "status": {"$ne": "failed"}})
-        credit_cost = 0 if made < settings["freeQuickPerUser"] else settings["quickRegenerateCredits"]
+        credit_cost = await _quick_price(db, user.sub, settings)
     # Check credits before spending any AI money on a video that can't be paid for.
     if credit_cost > 0:
         balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
@@ -346,7 +378,7 @@ async def create_dreamwedds_ai_render(payload: Dict[str, Any], background: Backg
 def _serialize_log(row: Dict[str, Any], render_status: Optional[str] = None) -> Dict[str, Any]:
     keys = ("created_at", "userId", "userEmail", "partner", "source", "mode", "audience", "plannedBy", "fallbackReason", "promptVersion",
             "model", "servedBy", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "latencyMs",
-            "template", "durationInSeconds", "musicId", "creditsCharged", "renderId", "unlockRenderId", "unlockCredits", "status", "error")
+            "template", "durationInSeconds", "musicId", "note", "creditsCharged", "renderId", "unlockRenderId", "unlockCredits", "status", "error")
     out = {"id": row["_id"], **{k: row.get(k) for k in keys}}
     out["renderStatus"] = render_status
     out["plan"] = {k: (row.get("plan") or {}).get(k) for k in ("message", "events", "rationale")}

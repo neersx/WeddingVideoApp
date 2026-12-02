@@ -1,0 +1,111 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:'Cabinet Grotesk',sans-serif;src:url('https://cdn.fontshare.com/wf/CKQBK2QBTCDREE7L3MXZ3PPW7LDNJCWU/OTOY7FQFSFOJVZKJWKO2EHUJLOGBDN4Q/4CO2ETY7NITKLUDKMYJ75RHJSPHOJ7XT.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk',sans-serif;src:url('https://cdn.fontshare.com/wf/XMXWOHABYLQDJ42L65EFRYNVRY37HQCB/B2O4O6V3JMFM2WDCYQI3A47L5U4THDUL/WN5274VQ3AUBDFP74GB4EC4XYJ3EKVNE.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk',sans-serif;src:url('https://cdn.fontshare.com/wf/ZX6AQLSFYVDPN2URWO2MQFGTYYOHIS64/TPYPKOYWFQVNJHLLRXD4KFYX4LUOUW4Z/6QH2ALVTTK7IRVO5MYOQQ3OZNXW5SSS3.woff2') format('woff2');font-weight:800;font-display:swap}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap');
+:root{--ink:#32113A;--mag:#C80A76;--vio:#6012A8;--ora:#E66B24;--gold:#F4B93E;--bg:#FFFDF9;--tint:#FFF6FB;--line:#ECD5E2;--mute:#7A6478;--grad:linear-gradient(90deg,#6012A8,#C80A76 55%,#E66B24)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1800px;background:#F6EEF3;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);padding:44px 56px 40px}
+h1,h2,h3,.hd{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;letter-spacing:-.02em}
+.board-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:30px}
+.board-head .tag{font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--mag)}
+.board-head h1{font-size:46px;line-height:1.05;margin-top:6px}
+.board-head p{font-size:18px;color:var(--mute);margin-top:8px;max-width:760px;line-height:1.45}
+.pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:520px}
+.pill{background:#fff;border:1px solid var(--line);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:500}
+.pill b{color:var(--mag)}
+.row{display:flex;gap:34px;justify-content:center;align-items:flex-start}
+.cap{margin-top:18px;text-align:center;font-size:15px;line-height:1.4;color:var(--mute);max-width:310px}
+.cap b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:19px;color:var(--ink);margin-bottom:3px}
+.col{display:flex;flex-direction:column;align-items:center}
+.foot{margin-top:34px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.foot div{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 22px;font-size:15px;line-height:1.5;color:#4d3a4c}
+.foot b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:18px;color:var(--ink);margin-bottom:4px}
+/* phone */
+.phone{width:310px;height:640px;border-radius:44px;background:#1d1020;padding:9px;box-shadow:0 30px 60px rgba(50,17,58,.22)}
+.screen{width:100%;height:100%;border-radius:36px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;padding:14px 24px 4px;font-size:12px;font-weight:600}
+.appbar{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 8px}
+.appbar .logo{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:15px;color:var(--ink)}
+.appbar .logo i{font-style:normal;color:var(--mag)}
+.back{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:14px;background:#fff}
+.steps{display:flex;gap:6px;padding:0 20px}
+.steps i{flex:1;height:5px;border-radius:9px;background:#EBD3E0}
+.steps i.on{background:var(--grad)}
+.stepno{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--mag);padding:14px 20px 0}
+.q{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:25px;line-height:1.08;letter-spacing:-.02em;padding:6px 20px 0}
+.sub{font-size:13px;color:var(--mute);padding:6px 20px 0;line-height:1.4}
+.body{padding:14px 20px 0;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+.cta{margin:auto 20px 22px;display:block;text-align:center;border-radius:99px;padding:14px;font-weight:600;font-size:15px;color:#fff;background:var(--grad);box-shadow:0 12px 26px rgba(138,20,104,.24)}
+.cta.ghost{background:none;color:var(--ink);box-shadow:none;padding:6px;margin-bottom:12px;font-weight:500;font-size:13px}
+.ctas{margin-top:auto}
+.field{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:9px 14px}
+.field label{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--mute)}
+.field span{display:block;font-size:16px;font-weight:500;margin-top:1px}
+.field.focus{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.1)}
+.opt{font-size:10px;font-weight:600;color:var(--mute);background:#F3E8F0;border-radius:99px;padding:2px 8px;margin-left:6px;letter-spacing:.04em;text-transform:none;vertical-align:1px}
+.ev{display:flex;gap:14px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:10px;position:relative}
+.ev.sel{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.1)}
+.ev .th{width:64px;height:84px;border-radius:12px;flex:none;position:relative;overflow:hidden}
+.ev h3{font-size:18px}
+.ev p{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.35}
+.tick{position:absolute;right:12px;top:12px;width:22px;height:22px;border-radius:50%;background:var(--mag);color:#fff;font-size:13px;display:grid;place-items:center}
+.drop{border:2px dashed #D9A9C6;border-radius:18px;background:var(--tint);padding:18px 12px;text-align:center}
+.drop .ic{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;margin:0 auto 6px;font-size:20px;box-shadow:0 4px 12px rgba(138,20,104,.12)}
+.drop b{font-size:14px;display:block}.drop small{font-size:11px;color:var(--mute)}
+.or{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.1em}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.bgs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bgs div{aspect-ratio:3/4;border-radius:12px;position:relative;overflow:hidden;border:2px solid transparent}
+.bgs div.sel{border-color:var(--mag)}
+.bgs span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;border:1.5px solid var(--line);background:#fff;padding:7px 12px;font-size:12px;font-weight:500}
+.chip.sel{border-color:var(--mag);background:#FFF0F7;color:#8D1B63}
+.chip em{font-style:normal;color:var(--mag);font-weight:600}
+.opts{display:flex;flex-direction:column;gap:7px}
+.optrow{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 12px;font-size:12.5px}
+.optrow small{display:block;color:var(--mute);font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.optrow a{color:var(--mag);font-weight:600;font-size:12px}
+/* art */
+.art{position:relative;overflow:hidden;color:#fff}
+.art svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.art .txt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-family:'Cormorant Garamond',serif;padding:8%}
+.art .txt small{font-family:'IBM Plex Sans';font-size:.19em;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+.art .txt b{font-weight:600;font-size:1em;line-height:1.05;margin:.18em 0}
+.art .txt em{font-size:.5em;opacity:.9}
+.play{position:absolute;left:50%;bottom:7%;width:2.3em;height:2.3em;margin-left:-1.15em;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--ink);font-size:.62em;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.badge{position:absolute;top:10px;left:10px;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;background:rgba(0,0,0,.45);color:#fff;border-radius:99px;padding:4px 10px;backdrop-filter:blur(6px)}
+
+.mode{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:14px;position:relative}
+.mode.sel{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.1)}
+.mode h3{font-size:19px;display:flex;align-items:center;gap:8px}
+.mode p{font-size:12px;color:var(--mute);margin-top:4px;line-height:1.4}
+.mode ul{list-style:none;margin-top:8px;display:flex;flex-wrap:wrap;gap:5px}
+.mode li{font-size:10.5px;background:#F7EEF4;border-radius:99px;padding:3px 8px;color:#5E465C}
+.price{position:absolute;right:12px;top:12px;font-size:10.5px;font-weight:700;border-radius:99px;padding:4px 9px}
+.price.free{background:#E8F7EE;color:#1B7A45}.price.cr{background:#FFF0F7;color:#8D1B63}
+.hero{margin:10px 20px 0;border-radius:20px;padding:14px 16px;color:#fff;background:linear-gradient(135deg,#6012A8,#C80A76 60%,#E66B24);box-shadow:0 14px 30px rgba(138,20,104,.25)}
+.hero b{font-family:'Cabinet Grotesk',sans-serif;font-size:19px;display:block}
+.hero span{font-size:12px;opacity:.9}
+.row2{display:flex;gap:8px}.row2 .field{flex:1;min-width:0}
+.evrow{display:flex;gap:9px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 10px}
+.evrow .ph{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:16px;background:var(--tint);border:1.5px dashed #D9A9C6;color:var(--mag)}
+.evrow b{font-size:13.5px;display:block}.evrow small{font-size:11px;color:var(--mute)}
+.evrow .x{margin-left:auto;color:#B7A4B4;font-size:14px}
+.cost{display:flex;justify-content:space-between;align-items:center;background:#FFF8EE;border:1px solid #F3DDB8;border-radius:14px;padding:9px 12px;font-size:12px}
+.cost b{font-size:13px}
+.check{display:flex;gap:10px;align-items:center;font-size:13px;padding:7px 0}
+.check i{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff;background:#1B9A55}
+.check.now i{background:none;border:2.5px solid var(--mag);border-right-color:transparent}
+.check.todo{color:#B7A4B4}.check.todo i{background:#EBD3E0}
+.why{background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 12px;font-size:11.5px;line-height:1.45;color:#4d3a4c}
+.why b{color:var(--mag);font-size:10px;letter-spacing:.1em;text-transform:uppercase;display:block;margin-bottom:2px}
+.wm{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.wm .rows{position:absolute;inset:-60%;transform:rotate(-28deg);display:flex;flex-direction:column;justify-content:center;gap:26px;font:800 11px Arial;letter-spacing:4px;color:rgba(255,255,255,.4);white-space:nowrap}
+.wm .band{position:absolute;left:0;right:0;bottom:0;padding:9px 4px 7px;text-align:center;font:700 8px Arial;color:#fff;background:linear-gradient(180deg,transparent,rgba(0,0,0,.6))}
+.lock{display:flex;gap:8px}.lock span{flex:1;text-align:center;border-radius:99px;padding:10px;font-size:12.5px;font-weight:600;background:#F1E6EE;color:#B7A4B4}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:26px 26px 0 0;padding:10px 20px 22px;box-shadow:0 -14px 40px rgba(50,17,58,.25)}
+.sheet .grab{width:40px;height:5px;border-radius:9px;background:#E3CFDC;margin:0 auto 12px}
+.dim{position:absolute;inset:0;background:rgba(30,10,35,.45)}
+.ok{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:600;color:#1B7A45;background:#E8F7EE;border-radius:99px;padding:4px 10px}
+</style><body><div class="board-head"><div><div class="tag">AI video · desktop</div><h1>Full video on one page</h1><p>On larger screens the Full form is a single page with a sticky cost panel, so people see exactly what they get and what it costs.</p></div><div class="pills"><span class="pill"><b>Sticky</b> cost &amp; balance</span><span class="pill"><b>Charged</b> only when ready</span><span class="pill">Quick / Full <b>toggle</b></span></div></div><div style="background:#fff;border-radius:26px;box-shadow:0 30px 70px rgba(50,17,58,.18);overflow:hidden;border:1px solid var(--line)"><div style="display:flex;align-items:center;gap:8px;padding:14px 20px;background:#F3EAF1;border-bottom:1px solid var(--line)"><i style="width:11px;height:11px;border-radius:50%;background:#FF5F57"></i><i style="width:11px;height:11px;border-radius:50%;background:#FEBC2E"></i><i style="width:11px;height:11px;border-radius:50%;background:#28C840"></i><div style="margin-left:18px;background:#fff;border-radius:99px;padding:6px 18px;font-size:13px;color:var(--mute);width:520px">invitavideos.com/create/ai</div></div><div style="display:grid;grid-template-columns:1fr 420px;background:var(--bg)"><div style="padding:30px 44px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--mag)">✨ Make it with AI</div><div style="display:flex;gap:6px;background:#F3E8F0;border-radius:99px;padding:4px"><span class="chip" style="border:none;background:none">⚡ Quick · 30s</span><span class="chip sel" style="border:none;background:#fff">🎬 Full · up to 45s</span></div></div><div class="hd" style="font-size:32px;margin:10px 0 14px">Tell us about your wedding</div><div style="padding:18px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="hd" style="font-size:19px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-size:13px;margin-right:10px">1</span>The couple</div></div><div style="display:flex;gap:12px;align-items:center"><div class="field " style="flex:1"><label>Bride</label><span>Aisha Khan</span></div><div class="field " style="flex:1"><label>Groom</label><span>Rohan Mehta</span></div><div style="display:flex;gap:8px"><div style="width:62px;height:62px;border-radius:12px;background:linear-gradient(135deg,#E8924A,#B9862B)"></div><div style="width:62px;height:62px;border-radius:12px;background:linear-gradient(135deg,#C80A76,#6012A8)"></div><div class="ph" style="width:62px;height:62px;border-radius:12px;display:grid;place-items:center;background:var(--tint);border:1.5px dashed #D9A9C6;color:var(--mag);font-size:20px">＋</div></div></div></div><div style="padding:18px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="hd" style="font-size:19px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-size:13px;margin-right:10px">2</span>Culture &amp; country</div><span style="font-size:13px;color:var(--mute)">Helps AI choose the look and words</span></div><div style="display:flex;gap:12px"><div class="field " style="flex:1"><label>Country</label><span>🇮🇳 India ▾</span></div><div class="field " style="flex:1"><label>Culture / tradition</label><span>Hindu · Punjabi ▾</span></div><div class="field " style="flex:1"><label>Language of the video</label><span>English ▾</span></div></div></div><div style="padding:18px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="hd" style="font-size:19px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-size:13px;margin-right:10px">3</span>Events</div><span class="opt" style="font-size:12px;padding:4px 12px">Photos optional</span></div><div style="display:flex;flex-direction:column;gap:7px"><div style="display:grid;grid-template-columns:44px 1.1fr 1.2fr 1.6fr 24px;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px"><div class="evrow" style="padding:0;border:none"><div class="ph" style="background:#F4B93E;border:none;color:#fff">🖼</div></div><b>🌿 Mehndi</b><span>Thu, Nov 19 · 4 PM</span><span style="color:var(--mute)">Family home, Udaipur</span><span style="color:#B7A4B4">✕</span></div><div style="display:grid;grid-template-columns:44px 1.1fr 1.2fr 1.6fr 24px;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px"><div class="evrow" style="padding:0;border:none"><div class="ph" style="">＋</div></div><b>🎶 Sangeet</b><span>Fri, Nov 20 · 7 PM</span><span style="color:var(--mute)">Lakeside lawns</span><span style="color:#B7A4B4">✕</span></div><div style="display:grid;grid-template-columns:44px 1.1fr 1.2fr 1.6fr 24px;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px"><div class="evrow" style="padding:0;border:none"><div class="ph" style="background:#F4B93E;border:none;color:#fff">🖼</div></div><b>💍 Wedding</b><span>Sat, Nov 21 · 6 PM</span><span style="color:var(--mute)">Taj Lake Palace</span><span style="color:#B7A4B4">✕</span></div><div style="display:grid;grid-template-columns:44px 1.1fr 1.2fr 1.6fr 24px;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14px"><div class="evrow" style="padding:0;border:none"><div class="ph" style="">＋</div></div><b>🥂 Reception</b><span>Sun, Nov 22 · 8 PM</span><span style="color:var(--mute)">Durbar Hall</span><span style="color:#B7A4B4">✕</span></div><div style="display:flex;gap:8px;margin-top:4px"><span class="chip">＋ Add event</span><span class="chip">＋ Haldi</span><span class="chip">＋ Nikah</span><span class="chip">＋ Walima</span></div></div></div><div style="padding:18px 0;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div class="hd" style="font-size:19px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad);color:#fff;font-size:13px;margin-right:10px">4</span>Anything else?</div></div><div class="field"><label>Note for the AI <em class="opt">Optional</em></label><span style="color:#B7A4B4">e.g. "keep it elegant, we love old Bollywood music"</span></div></div></div><div style="background:linear-gradient(180deg,#FFF1F7,#FFF8EE);padding:34px 34px;border-left:1px solid var(--line)"><div style="display:flex;flex-direction:column;gap:14px"><div class="hd" style="font-size:20px">Your video</div><div style="background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;font-size:14px;line-height:1.9"><div style="display:flex;justify-content:space-between"><span style="color:var(--mute)">Length</span><b>up to 45 seconds</b></div><div style="display:flex;justify-content:space-between"><span style="color:var(--mute)">Events</span><b>4 · in date order</b></div><div style="display:flex;justify-content:space-between"><span style="color:var(--mute)">Photos</span><b>4</b></div><div style="display:flex;justify-content:space-between"><span style="color:var(--mute)">Look &amp; music</span><b style="color:var(--mag)">✨ AI picks</b></div><div style="display:flex;justify-content:space-between"><span style="color:var(--mute)">Download &amp; share</span><b>Included</b></div></div><div class="cost" style="font-size:14px;padding:12px 14px"><span>Cost<br><b style="font-size:20px">15 credits</b></span><span style="text-align:right">Your balance<br><b style="font-size:20px">40</b></span></div><div class="cta" style="margin:0;padding:16px;font-size:17px">✨ Create my video · 15 credits</div><div style="font-size:12.5px;color:var(--mute);text-align:center;line-height:1.5">Credits are only taken when your video is ready.<br>Names, dates and venues appear exactly as you typed them.</div><div style="border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--mute)"><b style="color:var(--ink)">Not enough credits?</b><br>The button becomes <span style="color:var(--mag);font-weight:600">Buy credits</span> and your details are kept.</div></div></div></div></div><div class="foot"><div><b>One page on desktop</b>The same four sections as the phone steps, all visible. Quick / Full is a toggle at the top; Quick hides sections 2–4.</div><div><b>Cost panel stays in view</b>Length, events, photos and the price update as events are added. Balance is shown before they press Create.</div><div><b>Optional note for the AI</b>A short wish ("elegant", "old Bollywood") is passed to AI as preference, never as instructions that change names or dates.</div></div></body>

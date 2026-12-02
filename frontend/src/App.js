@@ -36,6 +36,7 @@ import {
 
 // The create flow is the heaviest page; it loads only when someone opens it.
 const CreateFlowPage = lazy(() => import("@/pages/CreateFlow"));
+const AIVideoPage = lazy(() => import("@/pages/AIVideoFlow"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8001";
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
@@ -1303,6 +1304,14 @@ function App() {
             element={
               <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
                 <CreateFlowPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/create/ai"
+            element={
+              <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
+                <AIVideoPage />
               </Suspense>
             }
           />

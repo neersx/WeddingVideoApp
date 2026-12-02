@@ -1347,7 +1347,7 @@ function AdminAIPage() {
                   <td className="py-2 pr-3 text-xs">{r.inputTokens || 0} / {r.outputTokens || 0}</td>
                   <td className="py-2 pr-3 font-semibold">{usd(r.costUsd, 5)}</td>
                   <td className="py-2 pr-3">{r.creditsCharged || 0}{r.unlockCredits ? <div className="text-xs text-neutral-500">incl. unlock {r.unlockCredits}</div> : null}</td>
-                  <td className="py-2 pr-3 text-xs">{r.template}{r.durationInSeconds ? ` · ${r.durationInSeconds}s` : ""}</td>
+                  <td className="py-2 pr-3 text-xs">{r.template}{r.durationInSeconds ? ` · ${r.durationInSeconds}s` : ""}{r.note ? <div className="mt-1 max-w-[220px] italic text-neutral-500" title="The couple's note for the AI">“{r.note}”</div> : null}</td>
                   <td className="py-2 pr-3 text-xs">{r.status === "failed" ? <span className="text-red-600">failed: {r.error}</span> : r.renderStatus || r.status}{r.renderId ? <div className="font-mono text-neutral-400">{r.renderId.slice(0, 8)}</div> : null}</td>
                 </tr>
               ))}

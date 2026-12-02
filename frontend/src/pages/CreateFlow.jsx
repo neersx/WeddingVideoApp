@@ -12,6 +12,7 @@
 // from there, which is safe because this chunk loads after App.js has run.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -128,7 +129,7 @@ function detectAudience() {
   }
   return null;
 }
-const AUDIENCE = detectAudience();
+export const AUDIENCE = detectAudience();
 // 0 = made for this visitor, 1 = universal or untagged, 2 = made for someone else.
 const audienceRank = (look) => {
   const tags = look.facets?.cultures || [];
@@ -154,9 +155,9 @@ const RENDER_MESSAGES = [
 
 // ───────────────────────────── helpers ─────────────────────────────
 
-const track = (name, params) => window.gtag?.("event", name, params);
+export const track = (name, params) => window.gtag?.("event", name, params);
 
-const formatDate = (iso) => {
+export const formatDate = (iso) => {
   const [year, month, day] = String(iso || "").split("-").map(Number);
   if (!year || !month || !day) return "";
   return new Date(year, month - 1, day).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
@@ -172,7 +173,7 @@ const pickDuration = (options, costOf) => {
   return pool.includes(20) ? 20 : pool[0];
 };
 
-function useIsDesktop() {
+export function useIsDesktop() {
   const query = "(min-width: 1024px)";
   const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
   useEffect(() => {
@@ -186,7 +187,7 @@ function useIsDesktop() {
 
 // A plain `<a download>` is ignored for cross-origin URLs, so fetch the file and
 // save it through an object URL.
-async function downloadVideoFile(videoUrl) {
+export async function downloadVideoFile(videoUrl) {
   const response = await fetch(`${videoUrl}${videoUrl.includes("?") ? "&" : "?"}download=1`);
   if (!response.ok) throw new Error("Download failed");
   const objectUrl = URL.createObjectURL(await response.blob());
@@ -562,7 +563,7 @@ function useCreateFlow() {
 
 // ───────────────────────────── building blocks ─────────────────────────────
 
-const Field = ({ label, optional, children }) => (
+export const Field = ({ label, optional, children }) => (
   <label className="block rounded-2xl border border-[#ECD5E2] bg-white px-4 py-2.5 transition focus-within:border-[#C80A76] focus-within:shadow-[0_0_0_3px_rgba(200,10,118,0.10)]">
     <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A6478]">
       {label}
@@ -571,9 +572,9 @@ const Field = ({ label, optional, children }) => (
     {children}
   </label>
 );
-const inputClass = "mt-0.5 w-full border-0 bg-transparent p-0 text-base font-medium text-[#32113A] outline-none placeholder:text-[#B7A4B4]";
+export const inputClass = "mt-0.5 w-full border-0 bg-transparent p-0 text-base font-medium text-[#32113A] outline-none placeholder:text-[#B7A4B4]";
 
-const SectionTitle = ({ n, title, badge }) => (
+export const SectionTitle = ({ n, title, badge }) => (
   <div className="mb-3 flex items-center justify-between gap-3">
     <h2 className="flex items-center gap-2.5 font-heading text-xl font-extrabold tracking-tight text-[#32113A]">
       {n && <span className="grid h-6 w-6 place-items-center rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] text-xs text-white">{n}</span>}
@@ -582,9 +583,9 @@ const SectionTitle = ({ n, title, badge }) => (
     {badge}
   </div>
 );
-const Optional = () => <span className="rounded-full bg-[#F3E8F0] px-3 py-1 text-xs font-semibold text-[#7A6478]">Optional</span>;
+export const Optional = () => <span className="rounded-full bg-[#F3E8F0] px-3 py-1 text-xs font-semibold text-[#7A6478]">Optional</span>;
 
-const PrimaryButton = ({ children, className = "", ...props }) => (
+export const PrimaryButton = ({ children, className = "", ...props }) => (
   <button
     type="button"
     className={`inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-6 py-3.5 text-base font-semibold text-white shadow-[0_12px_26px_rgba(138,20,104,0.24)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
@@ -593,6 +594,33 @@ const PrimaryButton = ({ children, className = "", ...props }) => (
     {children}
   </button>
 );
+
+// "Make it with AI" entry, shown only while AI videos are switched on.
+function AIEntryCard({ compact }) {
+  const [pricing, setPricing] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`${API}/ai-videos/pricing`).then((r) => { if (!cancelled) setPricing(r.data); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  if (!pricing?.enabled) return null;
+  const quickFree = pricing.freeQuickPerUser > 0;
+  return (
+    <Link
+      to="/create/ai"
+      onClick={() => track("ai_video_entry_clicked", { layout: compact ? "desktop" : "mobile" })}
+      className={`flex items-center gap-4 rounded-3xl bg-gradient-to-br from-[#6012A8] via-[#C80A76] to-[#E66B24] text-white shadow-[0_14px_30px_rgba(138,20,104,0.25)] transition hover:-translate-y-0.5 ${compact ? "mb-6 px-6 py-4" : "mb-5 p-4"}`}
+      data-testid="ai-entry-card"
+    >
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15"><Sparkles className="h-6 w-6" aria-hidden="true" /></span>
+      <span className="min-w-0">
+        <span className="block font-heading text-xl font-extrabold">Make it with AI</span>
+        <span className="block text-sm text-white/90">Tell us about your wedding; AI picks the look, music and words.{quickFree ? " First quick video free." : ""}</span>
+      </span>
+      <ArrowRight className="ml-auto h-5 w-5 shrink-0" aria-hidden="true" />
+    </Link>
+  );
+}
 
 function EventPicker({ f, compact }) {
   if (compact) {
@@ -1086,7 +1114,7 @@ function MobileFlow({ f }) {
       <h1 className="font-heading text-[1.7rem] font-extrabold leading-tight tracking-tight text-[#32113A]">{MOBILE_COPY[name].title}</h1>
       <p className="mt-1.5 text-sm leading-6 text-[#7A6478]">{MOBILE_COPY[name].hint}</p>
       <div className="mt-5 space-y-5">
-        {name === "event" && <EventPicker f={f} />}
+        {name === "event" && <><AIEntryCard /><EventPicker f={f} /></>}
         {name === "basics" && <BasicsSection f={f} />}
         {name === "photos" && (<><LookSection f={f} /><div><SectionTitle title="Photos" badge={f.usesPhotos ? <Optional /> : null} /><PhotosSection f={f} /></div></>)}
         {name === "review" && (
@@ -1109,6 +1137,7 @@ function DesktopFlow({ f }) {
   return (
     <div className="mx-auto grid max-w-[1180px] gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div className="rounded-[2rem] border border-[#EADFD9] bg-white p-8 shadow-[0_20px_70px_rgba(74,22,53,0.07)]">
+        <AIEntryCard compact />
         <div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C80A76]">Create your video</div>
         <h1 className="mb-4 mt-1 font-heading text-4xl font-extrabold tracking-tight text-[#32113A]">What are you celebrating?</h1>
         <EventPicker f={f} compact />
