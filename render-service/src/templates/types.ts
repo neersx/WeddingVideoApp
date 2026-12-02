@@ -1,6 +1,6 @@
 export const FPS = 30;
 
-export type ScheduleItem = {name: string; time: string};
+export type ScheduleItem = {name: string; time: string; venue?: string; imageUrl?: string};
 
 export type TimelineScreen = {
   backgroundImage?: string;
@@ -133,6 +133,17 @@ export const defaultProps: WeddingProps = {
     {name: 'Wedding', time: '11:30 AM'},
   ],
   durationInSeconds: 30,
+};
+
+export const namedPhotoSlides = (props: WeddingProps) => {
+  const photos = props.fields?.namedPhotos;
+  if (!Array.isArray(photos)) return [];
+  return photos.flatMap((photo) => {
+    if (!photo || typeof photo.imageUrl !== 'string' || !photo.imageUrl) return [];
+    if (photo.role === 'bride') return [{src: photo.imageUrl, name: props.couple.partnerOne, bride: true}];
+    if (photo.role === 'groom') return [{src: photo.imageUrl, name: props.couple.partnerTwo, bride: false}];
+    return [];
+  }).slice(0, 8);
 };
 
 export const sectionPlan = (durationInFrames: number) => {

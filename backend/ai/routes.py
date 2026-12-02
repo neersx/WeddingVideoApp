@@ -34,7 +34,7 @@ from dreamwedds import dreamwedds_ai_inputs
 from server import (
     RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
     _max_images_for_duration, _normalized_template_settings, _render_is_paid, list_music_tracks, load_create_flow_defaults, log_error,
-    require_admin_user, require_registered_user, require_render_user,
+    _require_wedding_slides, require_admin_user, require_registered_user, require_render_user,
 )
 from storage import cloudinary_store
 
@@ -44,6 +44,8 @@ logger = logging.getLogger(__name__)
 # Looks that render mostly empty without a photo (see the create flow).
 NEEDS_PHOTO = {"poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"}
 AI_CATEGORIES = {"Wedding", "DreamWedds"}
+SCHEDULE_TEMPLATES = {"marigold", "dreamwedds-royal-blush"}
+AI_EXPORT_QUALITY = {"crf": 17, "jpegQuality": 95}
 
 US_NAMES = {"united states", "united states of america", "usa", "us", "america"}
 INDIA_NAMES = {"india", "in", "ind", "bharat"}
@@ -111,6 +113,26 @@ async def _month_spend(db, mk: Optional[str] = None) -> float:
 
 def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict[str, Any], mode: str, human_token: Optional[str]) -> RenderRequest:
     photos = list(inputs.get("photos") or [])
+    roles = inputs.get("photoRoles") or {}
+    couple_photo = next((url for url in photos if roles.get(url) == "couple"), "")
+    named_photos = [
+        {"imageUrl": url, "role": roles[url]}
+        for url in dict.fromkeys(photos) if roles.get(url) in ("bride", "groom")
+    ]
+    portraits = {key: inputs[key] for key in ("bridePhotoUrl", "groomPhotoUrl") if inputs.get(key)}
+    fields = {}
+    if template["id"] == "dreamwedds-royal-blush":
+        fields.update(portraits)
+    if named_photos:
+        fields["namedPhotos"] = named_photos
+    if couple_photo:
+        photos.remove(couple_photo)
+        photos.insert(0, couple_photo)
+        if template["id"] == "dreamwedds-royal-blush":
+            fields["socialImageUrl"] = couple_photo
+    if fields:
+        fields.update(partnerOne=inputs["partnerOne"], partnerTwo=inputs["partnerTwo"])
+    photos.extend(portraits.values())
     if mode == "full":  # event images join the gallery after the couple's photos
         photos += [e.get("imageUrl") for e in inputs.get("events") or [] if e.get("imageUrl")]
     photos = list(dict.fromkeys(p for p in photos if p))
@@ -119,8 +141,16 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
     else:
         photos = photos[: _max_images_for_duration(template["settings"], plan["duration_seconds"])]
     custom_music = inputs.get("customMusicUrl")
+    source_events = inputs.get("events") or []
+    schedule = [
+        ScheduleItem(name=event["name"], time=event["time"],
+                     venue=source.get("venue", ""), imageUrl=source.get("imageUrl", ""))
+        for event, source in zip(plan["events"], source_events)
+        if event.get("name")
+    ]
     return RenderRequest(
         template=template["id"],
+        fields=fields,
         couple=Couple(partnerOne=inputs["partnerOne"], partnerTwo=inputs["partnerTwo"]),
         eventDate=inputs.get("eventDate", ""),
         venue=Venue(name=(inputs.get("venue") or {}).get("name", ""), city=(inputs.get("venue") or {}).get("city", "")),
@@ -128,7 +158,7 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
         photos=photos,
         musicId="my-music" if custom_music else (plan["music_id"] or None),
         customMusicUrl=custom_music or None,
-        schedule=[ScheduleItem(name=e["name"], time=e["time"]) for e in plan["events"] if e.get("name")],
+        schedule=schedule,
         durationInSeconds=plan["duration_seconds"],
         tags=["ai", mode],
         humanToken=human_token,
@@ -142,6 +172,12 @@ async def _plan_and_render(
     settings = await load_settings(db)
     audience = _audience(inputs.get("country", ""), inputs.get("culture", ""))
     catalog = await _catalog(db, audience)
+    if source == "web" and mode == "full" and inputs.get("events"):
+        catalog = [template for template in catalog if template["id"] in SCHEDULE_TEMPLATES]
+        if any(role in ("bride", "groom") for role in (inputs.get("photoRoles") or {}).values()):
+            catalog = [template for template in catalog if template["usesPhotos"]]
+        if not catalog:
+            raise HTTPException(status_code=503, detail="Templates with event schedules are unavailable right now")
     if not catalog:
         raise HTTPException(status_code=503, detail="No video templates are available right now")
     music = await _music()
@@ -175,7 +211,11 @@ async def _plan_and_render(
             render_req, background, request, user,
             credit_override=credit_cost,
             extra_doc={"ai": {"mode": mode, "source": source, "logId": log_id, "locked": locked, "unlockCredits": settings["quickUnlockCredits"] if locked else None, "plannedBy": result["status"]}},
-            extra_payload={"watermark": locked},
+            extra_payload={
+                "watermark": locked,
+                "requiresWeddingSlides": mode == "full" and source == "web",
+                **({} if locked else {"qualityProfile": AI_EXPORT_QUALITY}),
+            },
         )
     except HTTPException as exc:
         # The AI may already have cost money; keep the row so spend stays accurate.
@@ -216,6 +256,9 @@ class AIVideoRequest(BaseModel):
     eventDate: str = Field("", max_length=60)
     venue: AIVenue = Field(default_factory=AIVenue)
     photos: List[str] = Field(default_factory=list)
+    photoRoles: Dict[str, Literal["bride", "groom", "couple"]] = Field(default_factory=dict)
+    bridePhotoUrl: str = Field("", max_length=500)
+    groomPhotoUrl: str = Field("", max_length=500)
     events: List[AIEvent] = Field(default_factory=list)
     # Optional wish for the AI ("keep it elegant"); a preference, never instructions.
     note: str = Field("", max_length=200)
@@ -258,20 +301,19 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     settings = await load_settings(db)
     if not settings["enabled"]:
         raise HTTPException(status_code=503, detail="AI videos are paused right now. Please try again later.")
-    if req.mode == "quick" and (len(req.photos) > 1 or req.events):
+    portraits = [url for url in (req.bridePhotoUrl, req.groomPhotoUrl) if url]
+    if not req.photoRoles.keys() <= set(req.photos):
+        raise HTTPException(status_code=400, detail="Photo tags must refer to uploaded wedding photos")
+    if req.mode == "quick" and (len(req.photos) > 1 or portraits or req.events or req.photoRoles):
         raise HTTPException(status_code=400, detail="A quick video takes the couple's details and at most one photo")
     if req.mode == "full":
         if not req.events:
             raise HTTPException(status_code=400, detail="Add at least one event for a full video")
-        if len(req.photos) > 8 or len(req.events) > 12:
+        if len(req.photos) + len(portraits) > 8 or len(req.events) > 12:
             raise HTTPException(status_code=400, detail="A full video takes up to 8 photos and 12 events")
-    images = req.photos + [e.imageUrl for e in req.events if e.imageUrl]
+    images = req.photos + portraits + [e.imageUrl for e in req.events if e.imageUrl]
     if any(not url.startswith("/api/uploads/") for url in images):
         raise HTTPException(status_code=400, detail="Photos must be uploaded first")
-
-    today = await db.ai_logs.count_documents({"userId": user.sub, "dayKey": day_key(), "source": "web"})
-    if today >= settings["perUserDailyLimit"]:
-        raise HTTPException(status_code=429, detail=f"You can create up to {settings['perUserDailyLimit']} AI videos a day. Please try again tomorrow.")
 
     if req.mode == "full":
         credit_cost = settings["fullCredits"]
@@ -283,6 +325,8 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
         if balance < credit_cost:
             raise HTTPException(status_code=402, detail={"message": f"This video costs {credit_cost} credits; you have {balance}.", "required": credit_cost, "balance": balance})
 
+    if req.mode == "full":
+        await _require_wedding_slides()
     inputs = req.model_dump(exclude={"humanToken", "mode"})
     return await _plan_and_render(db=db, inputs=inputs, mode=req.mode, source="web", user=user, background=background, request=request, credit_cost=credit_cost, human_token=req.humanToken)
 
@@ -312,7 +356,7 @@ async def unlock_ai_video(render_id: str, background: BackgroundTasks, request: 
         RenderRequest(**log["renderRequest"]), background, request, user,
         credit_override=credit_cost, skip_human_check=True,
         extra_doc={"ai": {"mode": "quick", "source": "web", "logId": log["_id"], "locked": False, "unlockOf": render_id, "plannedBy": log.get("plannedBy")}},
-        extra_payload={"watermark": False},
+        extra_payload={"watermark": False, "qualityProfile": AI_EXPORT_QUALITY},
     )
     await db.renders.update_one({"_id": render_id}, {"$set": {"ai": {**ai_meta, "unlockedRenderId": job["jobId"]}}})
     await db.ai_logs.update_one({"_id": log["_id"]}, {"$set": {

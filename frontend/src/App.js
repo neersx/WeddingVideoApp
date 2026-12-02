@@ -204,7 +204,7 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
     }
 
     // Injected only once the page has finished loading, so the sign-in script
-    // never competes with the first paint (the header renders this button).
+    // never competes with the first paint.
     const loadGsi = () => {
       const gsiSrc = "https://accounts.google.com/gsi/client";
       if (document.querySelector(`script[src="${gsiSrc}"]`)) return;
@@ -264,15 +264,16 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
     );
   }
 
-  return <div ref={buttonRef} className={className} />;
+  return (
+    <div className={className}>
+      <div ref={buttonRef} />
+      {!scriptReady && <p role="status" className="text-sm text-neutral-600">Loading Google sign-in…</p>}
+    </div>
+  );
 }
 
 function UserMenu() {
   const { user, signOut } = useAuth();
-
-  if (!user) {
-    return <GoogleSignInButton className="min-h-[40px] min-w-[190px]" />;
-  }
 
   return (
     <div className="flex items-center gap-2 rounded-full border border-[#EBD3E0] bg-white px-2 py-1 shadow-sm">
@@ -420,7 +421,11 @@ function SiteHeader() {
         </nav>
 
         <div className="order-2 flex items-center gap-2 sm:order-3">
-          <UserMenu />
+          {user ? <UserMenu /> : pathname !== "/login" && (
+            <NavLink to="/login" className="shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5]">
+              Sign in
+            </NavLink>
+          )}
           <Link
             to="/create-video"
             className={`items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D] ${focused ? "hidden sm:inline-flex" : "inline-flex"}`}
@@ -924,9 +929,8 @@ function LoginPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#FFF0F7] text-[#A4176D]">
             <KeyRound className="h-6 w-6" aria-hidden="true" />
           </div>
-          <div className="section-label mt-6 text-[#9B256D]">Sign in required</div>
-          <h1 className="mt-2 font-heading text-3xl font-extrabold text-[#32113A]">Sign in to continue</h1>
-          <p className="mt-3 text-sm leading-6 text-neutral-600">Use your Google account to securely continue to the requested page.</p>
+          <h1 className="mt-6 font-heading text-3xl font-extrabold text-[#32113A]">Sign in to Invita Videos</h1>
+          <p className="mt-3 text-sm leading-6 text-neutral-600">Use your Google account to create and manage your invitation videos.</p>
           <div className="mt-6 flex justify-center">
             <GoogleSignInButton
               className="min-h-[40px]"

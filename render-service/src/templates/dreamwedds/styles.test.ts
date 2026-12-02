@@ -1,6 +1,8 @@
 import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
 import {resolveWeddingStyle} from './styles';
+import {resolveDreamWeddsDetails} from './types';
+import {defaultProps, namedPhotoSlides} from '../types';
 
 const style = (weddingCulture: string, weddingTradition = '', videoStyle = '') =>
   resolveWeddingStyle({fields: {weddingCulture, weddingTradition, videoStyle}}).id;
@@ -31,4 +33,24 @@ test('normalized payloads preserve tradition and explicit flat fields override n
   assert.equal(resolveWeddingStyle({fields:{dreamwedds}}).id, 'english-garden');
   assert.equal(resolveWeddingStyle({fields:{dreamwedds, weddingTradition:'Hindu'}}).id, 'indian-royal');
   assert.equal(resolveWeddingStyle({fields:{dreamwedds:{...dreamwedds,videoStyle:'forest-gold'}}}).id, 'forest-gold');
+});
+
+test('explicit portrait tags win regardless of gallery order', () => {
+  const props = {
+    ...defaultProps,
+    couple: {partnerOne: 'Richa', partnerTwo: 'Neeraj'},
+    photos: ['couple-1.jpg', 'couple-2.jpg', 'bride.jpg', 'groom.jpg'],
+    fields: {namedPhotos: [
+      {role: 'couple', imageUrl: 'couple-2.jpg'},
+      {role: 'bride', imageUrl: 'bride.jpg'},
+      {role: 'groom', imageUrl: 'groom.jpg'},
+    ]},
+  };
+  assert.deepEqual(namedPhotoSlides(props), [
+    {bride: true, name: 'Richa', src: 'bride.jpg'},
+    {bride: false, name: 'Neeraj', src: 'groom.jpg'},
+  ]);
+  const untagged = resolveDreamWeddsDetails({...props, fields: {}});
+  assert.equal(untagged.bride.imageUrl, '');
+  assert.equal(untagged.groom.imageUrl, '');
 });

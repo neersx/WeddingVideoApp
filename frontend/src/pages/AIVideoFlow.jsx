@@ -107,6 +107,7 @@ function useAIVideo() {
   const [date, setDate] = useState("");
   const [venue, setVenue] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [photoRoles, setPhotoRoles] = useState({});
   const [events, setEvents] = useState(() => [newEvent()]);
   const [note, setNote] = useState("");
   const [uploading, setUploading] = useState(null); // "couple" | event key
@@ -235,6 +236,7 @@ function useAIVideo() {
       partnerOne: partnerOne.trim(), partnerTwo: partnerTwo.trim(),
       eventDate: formatDate(main.date), venue: { name: main.venue.trim(), city: "" },
       photos: photos.slice(0, MAX_COUPLE_PHOTOS),
+      photoRoles: Object.fromEntries(photos.filter((url) => photoRoles[url]).map((url) => [url, photoRoles[url]])),
       events: filledEvents.map((e) => ({ name: e.name.trim(), date: shortDate(e.date), time: shortTime(e.time), venue: e.venue.trim(), imageUrl: e.imageUrl })),
       note: note.trim().slice(0, NOTE_MAX), humanToken,
     };
@@ -400,7 +402,7 @@ function useAIVideo() {
     user, credential, signedIn, mode, setMode, step, setStep,
     country, setCountry, culture, setCulture, language, setLanguage,
     partnerOne, setPartnerOne, partnerTwo, setPartnerTwo, date, setDate, venue, setVenue,
-    photos, setPhotos, addPhotos, events, addEvent, updateEvent, removeEvent, setEventPhoto, filledEvents, photoCount,
+    photos, setPhotos, addPhotos, photoRoles, setPhotoRoles, events, addEvent, updateEvent, removeEvent, setEventPhoto, filledEvents, photoCount,
     note, setNote, uploading, audience,
     pricing, quote, balance, cost, unlockCost, names,
     phase, progress, result, video, unlocking,
@@ -478,12 +480,36 @@ function CouplePhotos({ a }) {
   const max = a.mode === "quick" ? 1 : MAX_COUPLE_PHOTOS;
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      {a.photos.map((url) => <Thumb key={url} url={url} onRemove={() => a.setPhotos(a.photos.filter((p) => p !== url))} />)}
+      {a.photos.map((url, index) => (
+        <div key={url} className="space-y-2 rounded-xl border border-[#ECD5E2] p-2">
+          <Thumb url={url} onRemove={() => {
+            a.setPhotos((photos) => photos.filter((photo) => photo !== url));
+            a.setPhotoRoles((roles) => {
+              const next = { ...roles };
+              delete next[url];
+              return next;
+            });
+          }} />
+          {a.mode === "full" && (
+            <div role="group" aria-label={`Photo ${index + 1} role`} className="flex gap-1">
+              {["Bride", "Groom", "Couple"].map((label) => {
+                const role = label.toLowerCase();
+                const selected = a.photoRoles[url] === role;
+                return <button key={role} type="button" aria-pressed={selected}
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${selected ? "bg-[#8D1B63] text-white" : "bg-[#F3E8F0] text-[#674453]"}`}
+                  onClick={() => a.setPhotoRoles((roles) => ({ ...roles, [url]: roles[url] === role ? undefined : role }))}>
+                  {label}
+                </button>;
+              })}
+            </div>
+          )}
+        </div>
+      ))}
       {a.photos.length < max && (
         <label className="flex cursor-pointer items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[#D9A9C6] bg-[#FFF6FB] px-4 py-3 text-left">
-          <input type="file" accept="image/*" multiple={max > 1} className="sr-only" onChange={(e) => { a.addPhotos(e.target.files); e.target.value = ""; }} />
+          <input type="file" accept="image/*" disabled={Boolean(a.uploading)} multiple={max > 1} className="sr-only" onChange={(e) => { a.addPhotos(e.target.files); e.target.value = ""; }} />
           {a.uploading === "couple" ? <Loader2 className="h-5 w-5 animate-spin text-[#C80A76]" /> : <ImagePlus className="h-5 w-5 text-[#C80A76]" aria-hidden="true" />}
-          <span><span className="block text-sm font-semibold text-[#32113A]">{a.mode === "quick" ? "Add a photo" : "Add couple photos"}</span><span className="text-xs text-[#7A6478]">Optional · {max === 1 ? "makes it personal" : `up to ${max}`}</span></span>
+          <span><span className="block text-sm font-semibold text-[#32113A]">{a.mode === "quick" ? "Add a photo" : "Add wedding photos"}</span><span className="text-xs text-[#7A6478]">Optional · {max === 1 ? "makes it personal" : `up to ${max}`}</span></span>
         </label>
       )}
     </div>

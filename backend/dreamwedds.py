@@ -227,6 +227,7 @@ def dreamwedds_ai_inputs(payload: Mapping[str, Any]) -> Dict[str, Any]:
         })
     events.sort(key=lambda e: e["date"] or "")
     fields = base.get("fields") or {}
+    details = fields.get("dreamwedds") or {}
     primary_venue = base.get("venue") or {}
     country = _clean(payload.get("country") or wedding.get("country") or "")
     return {
@@ -238,6 +239,8 @@ def dreamwedds_ai_inputs(payload: Mapping[str, Any]) -> Dict[str, Any]:
         "culture": fields.get("weddingCulture") or "",
         "tradition": fields.get("weddingTradition") or "",
         "photos": base.get("photos") or [],
+        "bridePhotoUrl": details["bride"]["imageUrl"],
+        "groomPhotoUrl": details["groom"]["imageUrl"],
         "events": events[:12],
         "weddingId": (fields.get("dreamwedds") or {}).get("weddingId"),
         "customMusicUrl": base.get("customMusicUrl"),

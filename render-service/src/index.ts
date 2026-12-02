@@ -97,7 +97,7 @@ const buildInputProps = (body: any) => {
     displayMessage: body.displayMessage || '',
     photos: Array.isArray(body.photos) ? body.photos.slice(0, Number(body.settings?.maxImages) || 6) : [],
     musicUrl: body.musicUrl || null,
-    schedule: Array.isArray(body.schedule) ? body.schedule.slice(0, 6) : [],
+    schedule: Array.isArray(body.schedule) ? body.schedule.slice(0, Array.isArray(body.tags) && body.tags.includes('ai') ? 12 : 6) : [],
     tags: Array.isArray(body.tags) ? body.tags.slice(0, 12) : [],
     durationInSeconds: Math.min(60, Math.max(5, Number(body.durationInSeconds) || 30)),
     // Frame rate chosen by the backend (free videos render at a lower fps).
@@ -194,8 +194,10 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000);
 
+const weddingSlidesVersion = 1;
+
 app.get('/health', (_req, res) => {
-  res.json({status: 'ok', bundled: serveUrl !== null, jobs: jobs.size});
+  res.json({status: 'ok', bundled: serveUrl !== null, jobs: jobs.size, weddingSlidesVersion});
 });
 
 // Legacy synchronous endpoint - kept for backwards compatibility.
@@ -233,7 +235,7 @@ app.post('/render-async', (req, res) => {
   jobs.set(job.id, job);
   // fire and forget
   runRender(job, body).catch((e) => logEvent('render.unexpected_error', {jobId: job.id, renderId, error: errorDetails(e)}, true));
-  res.json({jobId: job.id, status: job.status});
+  res.json({jobId: job.id, status: job.status, weddingSlidesVersion});
 });
 
 app.get('/jobs/:id', (req, res) => {

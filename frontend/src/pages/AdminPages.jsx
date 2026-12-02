@@ -1116,7 +1116,6 @@ const thisMonth = () => new Date().toISOString().slice(0, 7);
 const GOVERNANCE_FIELDS = [
   ["monthlyBudgetUsd", "Monthly AI budget (USD)", "When reached, videos are still made but planned by built-in rules instead of AI.", 0.5],
   ["alertThresholdPct", "Alert at % of budget", "Shows a warning on this page.", 1],
-  ["perUserDailyLimit", "AI videos per user per day", "Website users only. DreamWedds isn't limited here.", 1],
   ["freeQuickPerUser", "Free quick videos per user", "Lifetime. After this, a quick video costs the regenerate price.", 1],
   ["quickRegenerateCredits", "Quick video after free ones (credits)", "", 1],
   ["quickUnlockCredits", "Unlock a quick video (credits)", "Needed to download or share. Re-renders without the watermark.", 1],

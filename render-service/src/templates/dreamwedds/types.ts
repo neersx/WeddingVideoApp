@@ -74,13 +74,17 @@ export const resolveDreamWeddsDetails = (props: DreamWeddsWeddingProps): DreamWe
   const nested = props.fields?.dreamwedds;
   const details = (props.dreamwedds ?? (nested && typeof nested === 'object' ? nested : null)) as Partial<DreamWeddsDetails> | null;
   const photos = props.photos ?? [];
+  const portraitUrl = (key: 'bridePhotoUrl' | 'groomPhotoUrl') => {
+    const value = props.fields?.[key];
+    return typeof value === 'string' ? value.trim() : '';
+  };
   const eventTitle = typeof props.fields?.eventTitle === 'string' ? props.fields.eventTitle : 'Wedding Celebration';
   if (!details) {
     return {
       ...fallbackDetails,
       title: `${props.couple.partnerOne} & ${props.couple.partnerTwo}`,
-      bride: {name: props.couple.partnerOne, imageUrl: photos[1] || photos[0]},
-      groom: {name: props.couple.partnerTwo, imageUrl: photos[2] || photos[1] || photos[0]},
+      bride: {name: props.couple.partnerOne, imageUrl: portraitUrl('bridePhotoUrl')},
+      groom: {name: props.couple.partnerTwo, imageUrl: portraitUrl('groomPhotoUrl')},
       date: props.eventDate,
       formattedDate: formatWeddingDate(props.eventDate),
       event: {
@@ -101,8 +105,8 @@ export const resolveDreamWeddsDetails = (props: DreamWeddsWeddingProps): DreamWe
   return {
     ...fallbackDetails,
     ...details,
-    bride: {...fallbackDetails.bride, ...(details.bride ?? {}), name: details.bride?.name || props.couple.partnerOne, imageUrl: details.bride?.imageUrl || photos[1] || photos[0]},
-    groom: {...fallbackDetails.groom, ...(details.groom ?? {}), name: details.groom?.name || props.couple.partnerTwo, imageUrl: details.groom?.imageUrl || photos[2] || photos[1] || photos[0]},
+    bride: {...fallbackDetails.bride, ...(details.bride ?? {}), name: details.bride?.name || props.couple.partnerOne, imageUrl: details.bride?.imageUrl || portraitUrl('bridePhotoUrl')},
+    groom: {...fallbackDetails.groom, ...(details.groom ?? {}), name: details.groom?.name || props.couple.partnerTwo, imageUrl: details.groom?.imageUrl || portraitUrl('groomPhotoUrl')},
     event: {
       ...fallbackDetails.event,
       ...(details.event ?? {}),

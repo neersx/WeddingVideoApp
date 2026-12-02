@@ -1173,6 +1173,8 @@ class Venue(BaseModel):
 class ScheduleItem(BaseModel):
     name: str
     time: str
+    venue: str = ""
+    imageUrl: str = ""
 
 
 class RenderImage(BaseModel):
@@ -3968,6 +3970,22 @@ async def admin_update_error_log(
     return {"id": log_id, "resolved": req.resolved}
 
 
+WEDDING_SLIDES_VERSION = 1
+WEDDING_SLIDES_UNAVAILABLE = "The video renderer is being updated. No credits were charged. Please try again shortly."
+
+
+async def _require_wedding_slides():
+    async with httpx.AsyncClient(timeout=5) as client:
+        try:
+            response = await client.get(f"{RENDER_SERVICE_URL}/health")
+            response.raise_for_status()
+            ready = response.json().get("weddingSlidesVersion") == WEDDING_SLIDES_VERSION
+        except (httpx.HTTPError, ValueError, AttributeError):
+            ready = False
+    if not ready:
+        raise HTTPException(status_code=503, detail=WEDDING_SLIDES_UNAVAILABLE)
+
+
 async def _run_render_job(job_id: str, payload: dict, user_id: Optional[str] = None, credit_cost: int = 0):
     """Background worker: dispatch to render-service, poll progress, download mp4, update Mongo doc.
 
@@ -4006,7 +4024,12 @@ async def _run_render_job(job_id: str, payload: dict, user_id: Optional[str] = N
             await current_db.renders.update_one({"_id": job_id}, {"$set": {"status": "failed", "error": detail}})
             await record_render_error("Render service rejected job", detail=detail, status_code=start.status_code, source="render-service")
             return
-        internal_id = start.json()["jobId"]
+        accepted = start.json()
+        if payload.get("requiresWeddingSlides") and accepted.get("weddingSlidesVersion") != WEDDING_SLIDES_VERSION:
+            await current_db.renders.update_one({"_id": job_id}, {"$set": {"status": "failed", "error": WEDDING_SLIDES_UNAVAILABLE}})
+            await record_render_error("Render worker does not support the required wedding slides", source="render-service")
+            return
+        internal_id = accepted["jobId"]
         logger.info("render.accepted renderId=%s jobId=%s", job_id, internal_id)
         stage = "poll"
         await current_db.renders.update_one({"_id": job_id}, {"$set": {"status": "rendering", "internal_id": internal_id}})
@@ -4297,9 +4320,15 @@ async def _create_render(
     if req.fields:
         def _absolutize(url):
             return f"{INTERNAL_BASE_URL}{url}" if isinstance(url, str) and url.startswith("/api/uploads/") else url
-        for image_key in ("introBackgroundImage", "finalBackgroundImage"):
+        for image_key in ("introBackgroundImage", "finalBackgroundImage", "socialImageUrl", "bridePhotoUrl", "groomPhotoUrl"):
             if req.fields.get(image_key):
                 req.fields[image_key] = _absolutize(req.fields[image_key])
+        named_photos = req.fields.get("namedPhotos")
+        if isinstance(named_photos, list):
+            req.fields["namedPhotos"] = [
+                {**photo, "imageUrl": _absolutize(photo.get("imageUrl"))}
+                for photo in named_photos if isinstance(photo, dict)
+            ][:8]
         timeline_rows = req.fields.get("timelineItems")
         if isinstance(timeline_rows, list):
             for row in timeline_rows:
@@ -4328,12 +4357,18 @@ async def _create_render(
         ]
 
     payload = req.model_dump(exclude={"recaptchaToken", "humanToken"})
+    for event in payload["schedule"]:
+        if event["imageUrl"].startswith("/api/uploads/"):
+            event["imageUrl"] = f'{INTERNAL_BASE_URL}{event["imageUrl"]}'
     payload["tags"] = list(dict.fromkeys(tag.strip() for tag in req.tags if tag.strip()))[:12]
     payload["resolved"] = resolve_render_copy(req.template, req.category, req.fields)
     payload["settings"] = template_settings
     payload["theme"] = await resolve_template_theme(template_doc)
     payload["templateVersion"] = int((template_doc or {}).get("assetSetVersion", 1))
-    payload["qualityProfile"] = dict((template_doc or {}).get("qualityProfile") or {})
+    payload["qualityProfile"] = {
+        **((extra_payload or {}).get("qualityProfile") or {}),
+        **((template_doc or {}).get("qualityProfile") or {}),
+    }
 
     effective_music_id = req.musicId
     if not effective_music_id:
@@ -4391,7 +4426,7 @@ async def _create_render(
     render_fps = PAID_VIDEO_FPS if (credit_cost > 0 or _is_api_client(user)) else FREE_VIDEO_FPS
     payload["fps"] = render_fps
     if extra_payload:
-        payload.update(extra_payload)
+        payload.update({key: value for key, value in extra_payload.items() if key != "qualityProfile"})
     if credit_cost > 0:
         try:
             await wallet.reserve(db, user.sub, credit_cost, render_id)

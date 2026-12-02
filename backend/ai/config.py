@@ -39,8 +39,6 @@ DEFAULT_AI_SETTINGS: Dict[str, Any] = {
     # still made but planned by the built-in rules instead of the AI.
     "monthlyBudgetUsd": 50.0,
     "alertThresholdPct": 80,
-    # Abuse guardrail: AI videos a signed-in website user may start per day.
-    "perUserDailyLimit": 5,
     # Credits. Quick: free the first N times per user, then `quickRegenerateCredits`;
     # downloading or sharing a quick video always needs `quickUnlockCredits`.
     # Full: `fullCredits` up front. DreamWedds (partner API) is never charged.
@@ -66,7 +64,7 @@ Writing
 - Use the couple's language if given; otherwise US English.
 
 Events (full videos)
-- Keep every event the couple listed, in date order. Shorten names to 1-3 words (e.g. "Mehndi", "Sangeet", "Nikah", "Walima", "Ceremony", "Reception") and times to a compact form (e.g. "Fri · 4 PM").
+- Allow more reading time for several events. The event details come from the couple’s schedule.
 
 Music
 - Pick a track that suits the mood and culture: romantic ballads for elegant looks, upbeat tracks for playful or destination looks."""
@@ -128,7 +126,7 @@ def validate_settings(values: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("monthlyBudgetUsd can't be negative")
     if not 1 <= out["alertThresholdPct"] <= 100:
         raise ValueError("alertThresholdPct must be between 1 and 100")
-    for key in ("perUserDailyLimit", "freeQuickPerUser", "quickRegenerateCredits", "quickUnlockCredits", "fullCredits"):
+    for key in ("freeQuickPerUser", "quickRegenerateCredits", "quickUnlockCredits", "fullCredits"):
         if out[key] < 0:
             raise ValueError(f"{key} can't be negative")
     return out

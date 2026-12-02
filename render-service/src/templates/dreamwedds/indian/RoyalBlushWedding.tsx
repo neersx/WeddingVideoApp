@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, cancelRender } from 'remotion';
 import { DreamWeddsWeddingProps, resolveDreamWeddsDetails } from '../types';
+import {EventSchedule, schedulePageCount} from '../../EventSchedule';
+import {namedPhotoSlides} from '../../types';
+import {KineticText, MotionCaption} from '../../motion/kit';
 import {resolveWeddingStyle} from '../styles';
 import {StyleOrnaments} from '../StyleOrnaments';
 // Adapted from DreamWedds' Charlotte & Liam 30-second 3D invitation sample.
@@ -101,23 +104,28 @@ function Shine() {
 }
 function Photo({
   src,
-  position = 'center'
+  position = 'center',
+  fit = 'cover'
 }: {
   src?: string;
   position?: string;
+  fit?: React.CSSProperties["objectFit"];
 }) {
   const style = useStyle();
   const C = style.colors;
-  return src ? <Img src={src} style={{
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    objectPosition: position,
-    display: 'block'
-  }} /> : <div style={{
-    height: '100%',
-    background: `linear-gradient(135deg,${C.bg},${C.gold})`
-  }} />;
+  if (!src) {
+    return <div style={{height: '100%', background: `linear-gradient(135deg,${C.bg},${C.gold})`}} />;
+  }
+  return <div style={{position: 'relative', width: '100%', height: '100%', overflow: 'hidden'}}>
+    {fit === 'contain' ? <Img src={src} aria-hidden style={{
+      position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
+      filter: 'blur(32px)', transform: 'scale(1.12)', opacity: .44
+    }} /> : null}
+    <Img src={src} style={{
+      position: 'relative', width: '100%', height: '100%', objectFit: fit,
+      objectPosition: position, display: 'block'
+    }} />
+  </div>;
 }
 function Frame({
   children,
@@ -148,27 +156,22 @@ function Caption({
 }) {
   const style = useStyle();
   const C = style.colors;
-  const f = useMotionFrame();
-  const p = ease(f - 12);
+  const {fps} = useVideoConfig();
+  const p = ease(useMotionFrame() - 15);
   return <div style={{
     position: 'absolute',
     left: 80,
     right: 80,
-    bottom: 210,
+    bottom: sub ? 210 : 235,
     textAlign: 'center',
-    opacity: p,
-    transform: `translateY(${(1 - p) * 40}px)`,
     color: C.text
-  }}><div style={{
-      fontSize: fitName(title),
-      lineHeight: 1.2,
-      overflowWrap: 'anywhere'
-    }}>{title}</div><div style={{
-      fontFamily: 'Arial',
-      fontSize: 25,
-      marginTop: 28,
-      letterSpacing: 3
-    }}>{sub}</div></div>;
+  }}>
+    <KineticText text={title} start={Math.round(fps * .13)} stagger={Math.round(fps * .055)}
+      motion="rise" style={{fontSize: fitName(title), lineHeight: 1.2, overflowWrap: 'anywhere'}}
+      unitStyle={() => ({maxWidth: '100%'})} />
+    {sub && <div style={{fontFamily: 'Arial', fontSize: 25, marginTop: 28, letterSpacing: 3,
+      opacity: p, transform: `translateY(${(1 - p) * 16}px)`}}>{sub}</div>}
+  </div>;
 }
 function Folio() {
   const style = useStyle();
@@ -178,8 +181,17 @@ function Folio() {
     data
   } = useWedding();
   const names = `${data.bride.name} & ${data.groom.name}`;
+  const portraits = [
+    data.bride.imageUrl, data.groom.imageUrl, ...namedPhotoSlides(props).map(slide => slide.src)
+  ].filter((src): src is string => Boolean(src));
+  const groupPhoto = field(props, 'socialImageUrl') ||
+    [...data.banners, ...(props.photos ?? [])].find(src => !portraits.includes(src));
+  const openingPhotos = groupPhoto ? [groupPhoto] : [...new Set(portraits)].slice(0, 2);
+  const cardHeight = 1280;
   const f = useMotionFrame();
   const open = ease(f - 28);
+  const {fps} = useVideoConfig();
+  const details = ease(f - 44);
   return <>
  <div style={{
       position: 'absolute',
@@ -187,13 +199,13 @@ function Folio() {
       width: '100%',
       textAlign: 'center',
       color: C.accent
-    }}><Eyebrow>{style.copy.opening}</Eyebrow></div>
+    }}><MotionCaption text={style.copy.opening} color={C.accent} rule={C.gold} fontFamily="Arial" size={22} /></div>
  <div style={{
       position: 'absolute',
       left: 110,
-      top: 390,
+      top: 310,
       width: 860,
-      height: 1160,
+      height: cardHeight,
       perspective: 2000,
       transformStyle: 'preserve-3d',
       transform: `rotateX(${5 - Math.min(f, 130) * .03}deg)`
@@ -206,39 +218,51 @@ function Folio() {
         boxShadow: '0 45px 100px #0009',
         color: C.ink,
         textAlign: 'center',
-        padding: '65px 30px',
+        padding: '48px 30px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: openingPhotos.length ? 'flex-start' : 'center',
         boxSizing: 'border-box'
       }}>
-   <Eyebrow>Together with our families</Eyebrow><div style={{
-          fontSize: fitName(names, 73),
-          lineHeight: 1.2,
-          overflowWrap: 'anywhere',
-          marginTop: 35
-        }}>{data.bride.name} <i>&</i> {data.groom.name}</div>
-   <div style={{
-          height: 430,
-          marginTop: 50,
-          overflow: 'hidden',
-          boxShadow: '0 10px 30px #142d2625'
-        }}><Photo src={field(props, 'socialImageUrl') || data.banners[0] || props.photos?.[0]} /></div>
+   <div style={{opacity: open}}><Eyebrow>Together with our families</Eyebrow></div>
+   <KineticText text={names} start={Math.round(fps * .95)} stagger={Math.round(fps * .06)}
+     motion="rise" style={{fontSize: fitName(names, 73), lineHeight: 1.2, overflowWrap: 'anywhere', marginTop: 24}}
+     unitStyle={() => ({maxWidth: '100%'})} />
+   {openingPhotos.length ? <div style={{
+          flex: '1 1 0',
+          minHeight: 0,
+          marginTop: 30,
+          display: 'grid',
+          gridTemplateColumns: `repeat(${openingPhotos.length}, minmax(0, 1fr))`,
+          gap: 12
+        }}>{openingPhotos.map(src => <div key={src} style={{
+            minHeight: 0,
+            overflow: 'hidden',
+            background: C.bg,
+            boxShadow: '0 10px 30px #142d2625'
+          }}><Photo src={src} fit="contain" /></div>)}</div> : null}
+   <div style={{opacity: details, transform: `translateY(${(1 - details) * 18}px)`}}>
    <div style={{
           fontSize: 35,
-          marginTop: 55
+          marginTop: 30
         }}>{data.formattedDate || props.eventDate}</div><div style={{
           fontSize: 29,
-          marginTop: 25
+          marginTop: 17,
+          overflowWrap: 'anywhere'
         }}>{data.event.venue || props.venue.name || 'Venue to be announced'}</div><div style={{
           fontFamily: 'Arial',
           fontSize: 22,
-          marginTop: 20
+          marginTop: 12,
+          overflowWrap: 'anywhere'
         }}>{data.event.city || props.venue.city}</div>
+   </div>
   </div>
   {[false, true].map(right => <div key={String(right)} style={{
         position: 'absolute',
         top: 0,
         left: right ? 430 : 0,
         width: 430,
-        height: 1160,
+        height: cardHeight,
         transformOrigin: right ? 'right center' : 'left center',
         transform: `rotateY(${open * (right ? 145 : -145)}deg)`,
         backfaceVisibility: 'hidden',
@@ -328,9 +352,10 @@ function Gallery() {
  </>;
 }
 function Portrait({
-  bride
+  bride, src
 }: {
   bride: boolean;
+  src?: string;
 }) {
   const style = useStyle();
   const C = style.colors;
@@ -339,7 +364,7 @@ function Portrait({
   } = useWedding();
   const person = bride ? data.bride : data.groom;
   const f = useMotionFrame();
-  const p = ease(f);
+  const p = ease(src ? f + 18 : f);
   const angle = (1 - p) * (bride ? -68 : 68) + Math.sin(f / 50) * (bride ? 4 : -4);
   return <>
  <div style={{
@@ -348,7 +373,7 @@ function Portrait({
       width: '100%',
       textAlign: 'center',
       color: C.accent
-    }}><Eyebrow>{bride ? 'Meet the bride' : 'Meet the groom'}</Eyebrow></div><Ring />
+    }}><MotionCaption text={bride ? 'Meet the bride' : 'Meet the groom'} color={C.accent} rule={C.gold} fontFamily="Arial" size={22} /></div><Ring />
  <div style={{
       position: 'absolute',
       inset: 0,
@@ -364,11 +389,20 @@ function Portrait({
           position: 'relative',
           height: '100%',
           overflow: 'hidden',
-          borderRadius: style.portraitRadius
-        }}><Photo src={person.imageUrl} /><Shine /></div></Frame></div>
- <Caption title={person.name} sub={bride ? 'A KIND HEART. AN ADVENTUROUS SOUL.' : 'HER FAVOURITE PERSON. HER FOREVER.'} />
+          background: C.bg,
+          borderRadius: 12
+        }}><Photo src={src || person.imageUrl} fit="contain" /><Shine /></div></Frame></div>
+ <Caption title={person.name} sub={src ? '' : bride ? 'A KIND HEART. AN ADVENTUROUS SOUL.' : 'HER FAVOURITE PERSON. HER FOREVER.'} />
  </>;
 }
+function Schedule() {
+  const {props} = useWedding();
+  const {colors, fontFamily} = useStyle();
+  const {durationInFrames} = useVideoConfig();
+  return <EventSchedule events={props.schedule ?? []} duration={durationInFrames} fontFamily={fontFamily}
+    colors={{paper: colors.paper, ink: colors.ink, accent: colors.accent, rule: colors.gold}} />;
+}
+
 function Event() {
   const style = useStyle();
   const C = style.colors;
@@ -525,10 +559,6 @@ function Closing() {
           marginTop: 35
         }}>DREAMWEDDS.COM</div></div></div></>;
 }
-const BrideScene = () => <Portrait bride />;
-const GroomScene = () => <Portrait bride={false} />;
-const scenes = [Folio, Gallery, BrideScene, GroomScene, Event, Invite, Closing];
-const sceneSeconds = [0, 5, 10, 14, 18, 24, 28, 30];
 export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
   const [handle] = useState(() => delayRender('Load Royal Blush invitation font'));
   useEffect(() => {
@@ -543,7 +573,24 @@ export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
     durationInFrames,
     fps
   } = useVideoConfig();
-  const boundaries = sceneSeconds.map(seconds => Math.round(seconds / 30 * durationInFrames));
+  const slides = namedPhotoSlides(props);
+  const pageCount = props.tags?.includes('ai') ? schedulePageCount(props.schedule ?? []) : 0;
+  const data = resolveDreamWeddsDetails(props);
+  const portraitSlides = slides.length ? slides : [
+    {bride: true, src: data.bride.imageUrl},
+    {bride: false, src: data.groom.imageUrl},
+  ].filter(slide => Boolean(slide.src));
+  const track = [<Folio />, <Gallery />, ...portraitSlides.map(slide => <Portrait bride={slide.bride} src={slide.src} />),
+    pageCount ? <Schedule /> : <Event />, <Invite />, <Closing />];
+  const weights = slides.length ? [5, 4, ...portraitSlides.map(() => 2.5), 5, 3, 2] :
+    [5, 5, ...portraitSlides.map(() => 4), 6, 4, 2];
+  if (pageCount) weights[2 + portraitSlides.length] = Math.max(weights[2 + portraitSlides.length], pageCount * 4);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let elapsed = 0;
+  const boundaries = [0, ...weights.map(weight => {
+    elapsed += weight;
+    return Math.round(elapsed / total * durationInFrames);
+  })];
   const volume = interpolate(frame, [0, fps, durationInFrames - fps * 2, durationInFrames], [0, .65, .65, 0], clamp);
   return <SceneContext.Provider value={props}>
     <AbsoluteFill style={{
@@ -552,7 +599,7 @@ export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
     }}>
       <Backdrop />
       {props.musicUrl ? <Audio src={props.musicUrl} volume={volume} /> : null}
-      {scenes.map((Scene, index) => <Sequence key={index} from={boundaries[index]} durationInFrames={boundaries[index + 1] - boundaries[index]}><Scene /></Sequence>)}
+      {track.map((scene, index) => <Sequence key={index} from={boundaries[index]} durationInFrames={boundaries[index + 1] - boundaries[index]}>{scene}</Sequence>)}
     </AbsoluteFill>
   </SceneContext.Provider>;
 };
