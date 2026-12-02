@@ -633,6 +633,26 @@ Renders accumulate. Add a cron to prune files older than 30 days:
 
 ---
 
+## 5b. AI videos and saved videos (optional keys)
+
+AI videos work without any keys: they are then planned by built-in rules and
+logged with a cost of $0. Add keys when you're ready; no code change is needed.
+
+| Variable | Used for |
+|---|---|
+| `ANTHROPIC_API_KEY` | The Claude "director" that plans AI videos (look, music, wording, event order). Model, effort, monthly budget and credit prices are set in **Admin → AI videos**. |
+| `CLOUDINARY_URL` (`cloudinary://<key>:<secret>@<cloud>`) or `CLOUDINARY_CLOUD_NAME` + `CLOUDINARY_API_KEY` + `CLOUDINARY_API_SECRET` | Permanent storage when a user saves a paid video ("Save video"). `CLOUDINARY_FOLDER` defaults to `invitavideos/saved`. |
+
+Set them once on the server, then restart the backend:
+
+```bash
+sudo ANTHROPIC_API_KEY=sk-ant-... CLOUDINARY_URL=cloudinary://KEY:SECRET@CLOUD \
+  bash /var/www/invitawedds/WeddingVideoApp/deploy/redeploy-app.sh
+```
+
+The redeploy summary prints whether each is configured. Every AI video is
+logged with its token usage and USD cost in Admin → AI videos.
+
 ## 6. Updating / Redeploying
 
 ```bash

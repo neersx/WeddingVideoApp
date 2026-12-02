@@ -114,6 +114,8 @@ export type WeddingProps = {
   // when there is no music or it couldn't be analysed: templates fall back to
   // a steady beat grid.
   rhythm?: Rhythm;
+  // Locked AI quick previews render with a "PREVIEW" watermark (see Watermark.tsx).
+  watermark?: boolean;
 };
 
 export const defaultProps: WeddingProps = {

@@ -888,6 +888,7 @@ const AdminRendersPage = lazyAdminPage("AdminRendersPage");
 const AdminErrorLogsPage = lazyAdminPage("AdminErrorLogsPage");
 const AdminSettingsPage = lazyAdminPage("AdminSettingsPage");
 const AdminAudiencesPage = lazyAdminPage("AdminAudiencesPage");
+const AdminAIPage = lazyAdminPage("AdminAIPage");
 
 function RequireUserGate({ children }) {
   const { user, credential } = useAuth();
@@ -941,11 +942,41 @@ function LoginPage() {
 function MyDownloadsPage() {
   const { credential } = useAuth();
   const [renders, setRenders] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const authHeader = useMemo(() => ({ headers: { Authorization: `Bearer ${credential}` } }), [credential]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     axios.get(`${API}/renders/mine`, authHeader).then((r) => setRenders(r.data)).catch(() => setRenders([]));
   }, [authHeader]);
+  useEffect(() => { load(); }, [load]);
+
+  // Paid videos can be kept permanently (copied to cloud storage).
+  const saveVideo = async (id) => {
+    setBusyId(id);
+    try {
+      await axios.post(`${API}/renders/${id}/save`, {}, authHeader);
+      toast.success("Saved. This video will stay in your downloads.");
+      load();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save the video");
+    } finally {
+      setBusyId(null);
+    }
+  };
+  // AI quick previews are watermarked; unlocking charges credits and makes a clean copy.
+  const unlockVideo = async (r) => {
+    setBusyId(r.id);
+    try {
+      await axios.post(`${API}/ai-videos/${r.id}/unlock`, {}, authHeader);
+      toast.success("Unlocking — your clean video will appear here in a minute.");
+      load();
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not unlock the video");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const daysLeft = (expiresAt) => {
     if (!expiresAt) return null;
@@ -981,7 +1012,11 @@ function MyDownloadsPage() {
                       Created {r.created_at ? new Date(r.created_at).toLocaleString() : "—"} · {r.creditCost > 0 ? `${r.creditCost} credits` : "Free"}
                     </div>
                     <div className="mt-1 text-xs">
-                      {r.expired ? (
+                      {r.savedUrl ? (
+                        <span className="font-semibold text-emerald-700">Saved · kept permanently</span>
+                      ) : r.locked ? (
+                        <span className="font-semibold text-[#8D1B63]">Preview with watermark · unlock to download or share</span>
+                      ) : r.expired ? (
                         <span className="font-semibold text-red-600">Expired — file removed</span>
                       ) : isDone && r.expiresAt ? (
                         <span className={left <= 2 ? "font-semibold text-amber-600" : "text-neutral-500"}>
@@ -996,7 +1031,12 @@ function MyDownloadsPage() {
                     {isDone && !r.expired ? (
                       <>
                         <a href={`${BACKEND_URL}${r.video_url}`} target="_blank" rel="noreferrer" className="rounded-full border border-[#ECD5E2] px-4 py-2 text-xs font-bold text-[#8D1B63] hover:bg-[#FFF0F7]">Preview</a>
-                        <a href={`${BACKEND_URL}${r.video_url}?download=true`} className="rounded-full bg-[#C80A76] px-4 py-2 text-xs font-bold text-white hover:bg-[#A4176D]">Download</a>
+                        {r.locked ? (
+                          <button type="button" disabled={busyId === r.id || Boolean(r.unlockedRenderId)} onClick={() => unlockVideo(r)} className="rounded-full bg-[#C80A76] px-4 py-2 text-xs font-bold text-white hover:bg-[#A4176D] disabled:opacity-60">{r.unlockedRenderId ? "Unlocked — see below" : `Unlock · ${r.unlockCredits} credits`}</button>
+                        ) : (
+                          <a href={`${BACKEND_URL}${r.video_url}?download=true`} className="rounded-full bg-[#C80A76] px-4 py-2 text-xs font-bold text-white hover:bg-[#A4176D]">Download</a>
+                        )}
+                        {r.canSave && <button type="button" disabled={busyId === r.id} onClick={() => saveVideo(r.id)} className="rounded-full border border-[#ECD5E2] px-4 py-2 text-xs font-bold text-[#32113A] hover:bg-[#FFF0F7] disabled:opacity-60">{busyId === r.id ? "Saving…" : "Save video"}</button>}
                       </>
                     ) : (
                       <span className="rounded-full border border-[#ECD5E2] px-4 py-2 text-xs font-bold text-neutral-400">{r.expired ? "Unavailable" : "Not ready"}</span>
@@ -1284,6 +1324,7 @@ function App() {
           <Route path="/admin/error-logs" element={<AdminGate><AdminErrorLogsPage /></AdminGate>} />
           <Route path="/admin/settings" element={<AdminGate><AdminSettingsPage /></AdminGate>} />
           <Route path="/admin/audiences" element={<AdminGate><AdminAudiencesPage /></AdminGate>} />
+          <Route path="/admin/ai" element={<AdminGate><AdminAIPage /></AdminGate>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>

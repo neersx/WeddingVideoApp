@@ -202,3 +202,43 @@ def normalize_dreamwedds_request(payload: Mapping[str, Any]) -> Dict[str, Any]:
 
 def available_dreamwedds_templates() -> List[Dict[str, str]]:
     return [{"culture": culture, "template": template, "templateId": template_id} for (culture, template), template_id in sorted(_TEMPLATE_REGISTRY.items())]
+
+
+def dreamwedds_ai_inputs(payload: Mapping[str, Any]) -> Dict[str, Any]:
+    """Inputs for an AI ("full details") video from a DreamWedds payload.
+
+    Unlike the template path, keeps every active event (with its own image and
+    venue when present) so the AI can plan up to the full 45 seconds.
+    """
+    base = normalize_dreamwedds_request(payload)
+    wrapped_wedding = payload.get("wedding")
+    wedding = wrapped_wedding if isinstance(wrapped_wedding, Mapping) else payload
+    events = []
+    for row in (wedding.get("weddingEvents") or []):
+        if not isinstance(row, Mapping) or not row.get("isActive", True):
+            continue
+        venue = row.get("venue") if isinstance(row.get("venue"), Mapping) else {}
+        events.append({
+            "name": _clean(row.get("title")) or "Wedding Event",
+            "date": _format_date(row.get("eventDate")),
+            "time": _clean(row.get("eventTime") or row.get("startTime")),
+            "venue": ", ".join(part for part in (_clean(venue.get("name")), _clean(venue.get("city"))) if part),
+            "imageUrl": _clean(row.get("imageUrl") or row.get("backGroundImage")),
+        })
+    events.sort(key=lambda e: e["date"] or "")
+    fields = base.get("fields") or {}
+    primary_venue = base.get("venue") or {}
+    country = _clean(payload.get("country") or wedding.get("country") or "")
+    return {
+        "partnerOne": base["couple"]["partnerOne"],
+        "partnerTwo": base["couple"]["partnerTwo"],
+        "eventDate": _format_date(base.get("eventDate")) or base.get("eventDate") or "",
+        "venue": {"name": primary_venue.get("name", ""), "city": primary_venue.get("city", "")},
+        "country": country,
+        "culture": fields.get("weddingCulture") or "",
+        "tradition": fields.get("weddingTradition") or "",
+        "photos": base.get("photos") or [],
+        "events": events[:12],
+        "weddingId": (fields.get("dreamwedds") or {}).get("weddingId"),
+        "customMusicUrl": base.get("customMusicUrl"),
+    }

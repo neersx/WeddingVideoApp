@@ -231,6 +231,7 @@ function useCreateFlow() {
   const [jobStatus, setJobStatus] = useState("idle");
   const [jobProgress, setJobProgress] = useState(0);
   const [videoUrl, setVideoUrl] = useState(null);
+  const [renderMeta, setRenderMeta] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [resumeAfterLogin, setResumeAfterLogin] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);
@@ -414,6 +415,7 @@ function useCreateFlow() {
         if (status === "done") {
           clearInterval(interval);
           pollRef.current = null;
+          setRenderMeta({ id, canSave: Boolean(response.data.canSave), savedUrl: response.data.savedUrl || null });
           track("invitation_video_ready");
           setVideoUrl(`${BACKEND_URL}${response.data.video_url}?t=${Date.now()}`);
           refreshWallet();
@@ -547,6 +549,7 @@ function useCreateFlow() {
   };
 
   return {
+    renderMeta, setRenderMeta,
     user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
     partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, uploading, musicId,
     cost, costOf, insufficientCredits, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
@@ -990,6 +993,20 @@ function RenderingView({ f }) {
 
 function ResultView({ f }) {
   const [downloading, setDownloading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // Paid videos can be copied to permanent storage (they'd otherwise expire after 10 days).
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data } = await axios.post(`${API}/renders/${f.renderMeta.id}/save`, {}, { headers: { Authorization: `Bearer ${f.credential}` } });
+      f.setRenderMeta({ ...f.renderMeta, savedUrl: data.savedUrl, canSave: false });
+      toast.success("Saved. Find it any time in My Downloads.");
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save the video");
+    } finally {
+      setSaving(false);
+    }
+  };
   const download = async () => {
     setDownloading(true);
     try {
@@ -1019,6 +1036,10 @@ function ResultView({ f }) {
           {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} {downloading ? "Preparing download…" : "Download video"}
         </PrimaryButton>
         <button type="button" onClick={share} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E8C9DB] bg-white px-6 py-3 text-base font-semibold text-[#8D1B63] transition hover:bg-[#FFF0F7]"><Share2 className="h-4 w-4" /> Share</button>
+        {f.renderMeta?.canSave && !f.renderMeta.savedUrl && (
+          <button type="button" onClick={save} disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E8C9DB] bg-white px-6 py-3 text-sm font-semibold text-[#32113A] transition hover:bg-[#FFF0F7] disabled:opacity-60" data-testid="save-video-btn">{saving ? "Saving…" : "Save to my videos (kept permanently)"}</button>
+        )}
+        {f.renderMeta?.savedUrl && <p className="text-xs font-semibold text-emerald-700">Saved · it will stay in My Downloads</p>}
         <button type="button" onClick={f.reset} className="text-sm font-semibold text-[#C80A76]" data-testid="create-new-reel-btn">Make another video</button>
       </div>
     </div>

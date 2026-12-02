@@ -1,5 +1,5 @@
 from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Header, Depends, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -1152,6 +1152,8 @@ class _InMemoryDB:
         self.error_logs = _InMemoryCollection()
         self.api_clients = _InMemoryCollection(unique_fields=[("hashedKey",)])
         self.app_config = _InMemoryCollection()
+        self.ai_logs = _InMemoryCollection()
+        self.ai_prompts = _InMemoryCollection()
 
 
 client = None
@@ -4147,6 +4149,26 @@ async def create_render(
     key issued via `POST /admin/api-clients` (`sk_live_...`). API-key callers
     skip reCAPTCHA and credit charges but are rate limited — see
     `requestsPerMinute` / `maxConcurrentRenders` on the issuing client."""
+    return await _create_render(req, background, request, user)
+
+
+async def _create_render(
+    req: RenderRequest,
+    background: BackgroundTasks,
+    request: Request,
+    user: GoogleUser,
+    *,
+    credit_override: Optional[int] = None,
+    skip_human_check: bool = False,
+    extra_doc: Optional[Dict[str, Any]] = None,
+    extra_payload: Optional[Dict[str, Any]] = None,
+):
+    """The render lifecycle behind POST /renders, shared with the AI video and
+    DreamWedds flows. The keyword-only overrides are for server-side callers:
+    `credit_override` replaces the template's credit price (partners stay free),
+    `skip_human_check` is for re-renders the server starts itself (e.g. an AI
+    preview unlock), and `extra_doc` / `extra_payload` add fields to the render
+    record and the render-service payload (e.g. `ai` metadata, `watermark`)."""
     # Guests (signed-out native users) get a small daily render allowance keyed
     # by their on-device id — enough to try the app under Guideline 5.1.1(v)
     # without needing an account, but not an unlimited free render farm.
@@ -4171,7 +4193,7 @@ async def create_render(
     # clients are server-to-server with no browser at all — both are exempt.
     # See _is_native_client — this must not test `azp` directly, which is
     # absent from the session JWTs the app actually sends.
-    if _is_native_client(user) or _is_api_client(user):
+    if skip_human_check or _is_native_client(user) or _is_api_client(user):
         recaptcha_result = None
     else:
         # Preferred path: a pass from /verify-human, redeemed while the user was
@@ -4351,6 +4373,8 @@ async def create_render(
     # dangling hold. Settled (captured or released) by _run_render_job once
     # the job finishes.
     credit_cost = pricing.cost_in_credits(template_settings, req.durationInSeconds)
+    if credit_override is not None:
+        credit_cost = max(0, int(credit_override))
     # Mobile app renders are free for now: the native app has no top-up flow, so
     # never charge (or credit-gate) a native client, whatever the template price.
     # This also gives them the free-tier frame rate below, like every free render.
@@ -4366,6 +4390,8 @@ async def create_render(
     # recomputes durationInFrames so the real-time length is unchanged.
     render_fps = PAID_VIDEO_FPS if (credit_cost > 0 or _is_api_client(user)) else FREE_VIDEO_FPS
     payload["fps"] = render_fps
+    if extra_payload:
+        payload.update(extra_payload)
     if credit_cost > 0:
         try:
             await wallet.reserve(db, user.sub, credit_cost, render_id)
@@ -4413,6 +4439,8 @@ async def create_render(
             "action": recaptcha_result.get("action"),
             "hostname": recaptcha_result.get("hostname"),
         }
+    if extra_doc:
+        doc.update(extra_doc)
     await db.renders.insert_one(doc)
 
     background.add_task(_run_render_job, render_id, payload, user.sub, credit_cost)
@@ -4506,11 +4534,26 @@ async def list_my_renders(user: GoogleUser = Depends(require_registered_user)):
             "created_at": d.get("created_at"),
             "finished_at": d.get("finished_at"),
             "expiresAt": d.get("expiresAt"),
-            "expired": bool(d.get("fileRemoved")),
+            "expired": bool(d.get("fileRemoved")) and not (d.get("saved") or {}).get("url"),
             "video_url": _render_video_url(d),
+            "aiMode": (d.get("ai") or {}).get("mode"),
+            "locked": bool((d.get("ai") or {}).get("locked")),
+            "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
+            "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
+            "savedUrl": (d.get("saved") or {}).get("url"),
+            "canSave": _render_is_paid(d) and not (d.get("saved") or {}).get("url"),
         }
         for d in docs
     ]
+
+
+def _render_is_paid(d: dict) -> bool:
+    """Paid videos (credits captured, or an unlocked/full AI video) may be saved
+    to permanent storage; free and locked ones may not."""
+    ai_meta = d.get("ai") or {}
+    if ai_meta.get("locked"):
+        return False
+    return bool(d.get("paid") and d.get("creditCost", 0) > 0) or ai_meta.get("mode") == "full" or bool(ai_meta.get("unlockOf"))
 
 
 @api_router.delete("/account")
@@ -4554,8 +4597,15 @@ async def get_render(render_id: str):
         "isPremium": bool(d.get("isPremium", False)),
         # Lets clients (e.g. the mobile app's on-device guest library) show the
         # same "expired" state /renders/mine does, without needing an account.
-        "expired": bool(d.get("fileRemoved")),
+        "expired": bool(d.get("fileRemoved")) and not (d.get("saved") or {}).get("url"),
         "video_url": _render_video_url(d),
+        # AI quick previews are watermarked and locked until unlocked with credits.
+        "aiMode": (d.get("ai") or {}).get("mode"),
+        "locked": bool((d.get("ai") or {}).get("locked")),
+        "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
+        "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
+        "savedUrl": (d.get("saved") or {}).get("url"),
+        "canSave": _render_is_paid(d) and not (d.get("saved") or {}).get("url"),
     }
 
 
@@ -4574,8 +4624,17 @@ def _stream_file_range(path: Path, start: int, end: int, chunk_size: int = 1024 
 @api_router.get("/renders/{render_id}/video")
 async def get_render_video(render_id: str, request: Request, download: bool = False):
     path = RENDERS_DIR / f"{Path(render_id).name}.mp4"
+    meta = await db.renders.find_one({"_id": Path(render_id).name}) or {}
+    ai_meta = meta.get("ai") or {}
+    # AI quick videos are free to make but watermarked and locked: watching
+    # works, downloading needs credits (POST /ai-videos/{id}/unlock).
+    if download and ai_meta.get("locked"):
+        raise HTTPException(status_code=402, detail={"message": "Unlock this video to download or share it.", "unlockCredits": ai_meta.get("unlockCredits")})
+    saved_url = (meta.get("saved") or {}).get("url")
+    if not path.exists() and saved_url:
+        return RedirectResponse(saved_url, status_code=302)
     if not path.exists():
-        doc = await db.renders.find_one({"_id": Path(render_id).name})
+        doc = meta
         if doc and doc.get("fileRemoved"):
             await log_error(
                 "download", "Requested video has expired", severity="warning", status_code=410,
@@ -4641,6 +4700,12 @@ from billing.routes import router as billing_router  # noqa: E402
 import billing.db as billing_db  # noqa: E402
 
 app.include_router(billing_router)
+
+# AI videos (quick / full, DreamWedds AI renders, admin logs and governance).
+# Imported late for the same reason as billing: it needs names defined above.
+from ai.routes import router as ai_router  # noqa: E402
+
+app.include_router(ai_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -4732,6 +4797,8 @@ async def initialize_storage():
         await db.coupon_redemptions.create_index([("couponId", 1), ("userId", 1)], unique=True)
         await db.pack_discounts.create_index("packId")
         await db.api_clients.create_index("hashedKey", unique=True)
+        await db.ai_logs.create_index([("monthKey", 1), ("created_at", -1)])
+        await db.ai_logs.create_index([("userId", 1), ("dayKey", 1)])
         await migrate_heartfelt_rename()
         await seed_default_templates()
         await seed_bundled_template_assets()

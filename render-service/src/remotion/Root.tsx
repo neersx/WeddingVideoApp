@@ -20,6 +20,7 @@ import {Journey} from '../templates/Journey';
 import {Cascade} from '../templates/Cascade';
 import {BrandOutro} from '../templates/BrandOutro';
 import {defaultProps, FPS, WeddingProps} from '../templates/types';
+import {withWatermark} from '../templates/Watermark';
 import {RoyalBlushWedding} from '../templates/dreamwedds/indian/RoyalBlushWedding';
 import {EmeraldNikah} from '../templates/dreamwedds/muslim/EmeraldNikah';
 import {defaultDreamWeddsProps} from '../templates/dreamwedds/types';
@@ -67,7 +68,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={component}
+        component={withWatermark(component)}
         width={1080}
         height={1920}
         fps={FPS}
@@ -78,7 +79,7 @@ export const Root: React.FC = () => (
     ))}
     <Composition
       id="DreamWeddsRoyalBlush"
-      component={RoyalBlushWedding}
+      component={withWatermark(RoyalBlushWedding)}
       width={1080}
       height={1920}
       fps={FPS}
@@ -88,7 +89,7 @@ export const Root: React.FC = () => (
     />
     <Composition
       id="DreamWeddsEmeraldNikah"
-      component={EmeraldNikah}
+      component={withWatermark(EmeraldNikah)}
       width={1080}
       height={1920}
       fps={FPS}

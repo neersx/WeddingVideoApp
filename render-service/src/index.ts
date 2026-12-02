@@ -117,6 +117,7 @@ const buildInputProps = (body: any) => {
     theme: body.theme || {version: 1, screens: {}},
     templateVersion: Number(body.templateVersion) || 1,
     qualityProfile: body.qualityProfile || {},
+    watermark: Boolean(body.watermark),
   };
   return {compositionId, inputProps};
 };

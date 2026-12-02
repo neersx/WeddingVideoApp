@@ -52,6 +52,15 @@ RAZORPAY_KEY_SECRET="${RAZORPAY_KEY_SECRET:-}"
 RAZORPAY_WEBHOOK_SECRET="${RAZORPAY_WEBHOOK_SECRET:-}"
 BILLING_ENABLED="${BILLING_ENABLED:-}"
 BILLING_USD_ENABLED="${BILLING_USD_ENABLED:-}"
+# AI videos (Claude) and saved-video storage (Cloudinary). Both are optional:
+# without ANTHROPIC_API_KEY, AI videos are planned by built-in rules; without
+# Cloudinary, "Save video" is unavailable. Values are saved to the env file.
+ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-}"
+CLOUDINARY_URL="${CLOUDINARY_URL:-}"
+CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME:-}"
+CLOUDINARY_API_KEY="${CLOUDINARY_API_KEY:-}"
+CLOUDINARY_API_SECRET="${CLOUDINARY_API_SECRET:-}"
+CLOUDINARY_FOLDER="${CLOUDINARY_FOLDER:-}"
 # Auth: first-party session tokens + Sign in with Apple. SESSION_SECRET must be a
 # strong random string in production (used to sign session JWTs). APPLE_BUNDLE_IDS
 # is the comma-separated list of bundle ids accepted as the Apple token audience.
@@ -169,6 +178,12 @@ if [[ -f "$ENV_FILE" ]]; then
   if [[ -z "$(read_env_value BILLING_USD_ENABLED)" ]]; then
     upsert_env_value BILLING_USD_ENABLED true
   fi
+  upsert_env_value ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+  upsert_env_value CLOUDINARY_URL "$CLOUDINARY_URL"
+  upsert_env_value CLOUDINARY_CLOUD_NAME "$CLOUDINARY_CLOUD_NAME"
+  upsert_env_value CLOUDINARY_API_KEY "$CLOUDINARY_API_KEY"
+  upsert_env_value CLOUDINARY_API_SECRET "$CLOUDINARY_API_SECRET"
+  upsert_env_value CLOUDINARY_FOLDER "$CLOUDINARY_FOLDER"
   upsert_env_value SESSION_SECRET "$SESSION_SECRET"
   upsert_env_value SESSION_TTL_DAYS "$SESSION_TTL_DAYS"
   upsert_env_value APPLE_BUNDLE_IDS "$APPLE_BUNDLE_IDS"
@@ -186,4 +201,6 @@ printf 'Services:      %s %s\n' "$BACKEND_SERVICE" "$RENDER_SERVICE"
 printf 'Google login:  %s\n' "$([[ -n "$GOOGLE_CLIENT_ID" ]] && printf configured || printf not-configured)"
 printf 'reCAPTCHA:     %s\n' "$([[ -n "$RECAPTCHA_SITE_KEY" ]] && printf configured || printf not-configured)"
 printf 'RazorPay:      %s\n' "$([[ -n "$(read_env_value RAZORPAY_KEY_ID)" ]] && printf configured || printf not-configured)"
+printf 'Claude (AI):   %s\n' "$([[ -n "$(read_env_value ANTHROPIC_API_KEY)" ]] && printf configured || printf 'not configured (AI videos use built-in rules)')"
+printf 'Cloudinary:    %s\n' "$([[ -n "$(read_env_value CLOUDINARY_URL)" || -n "$(read_env_value CLOUDINARY_API_SECRET)" ]] && printf configured || printf 'not configured (saving videos unavailable)')"
 printf 'USD billing:   %s\n' "$([[ "$(read_env_value BILLING_USD_ENABLED | tr -d "\"'" | tr '[:upper:]' '[:lower:]')" =~ ^(1|true|yes|on)$ ]] && printf enabled || printf 'disabled (INR only)')"

@@ -1,0 +1,501 @@
+"""AI video endpoints: website (quick / full), DreamWedds partner API, unlock,
+saving paid videos to Cloudinary, and the admin log / governance / prompt APIs.
+
+Billing rules
+- Quick (30 s): free the first `freeQuickPerUser` times per user, then
+  `quickRegenerateCredits`. Rendered with a watermark and locked; downloading or
+  sharing needs `quickUnlockCredits`, which re-renders a clean copy from the
+  saved plan (no second AI call).
+- Full (up to 45 s): `fullCredits` up front (held, captured when the render
+  succeeds, released if it fails). Never watermarked.
+- DreamWedds (partner API key): never charged; AI cost is still logged.
+
+Every AI video writes one row to `ai_logs` with tokens and USD cost.
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Literal, Optional
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from ai.config import (
+    ALLOWED_EFFORTS, ALLOWED_MODELS, DEFAULT_AI_SETTINGS, DEFAULT_PROMPT_GUIDANCE, MODEL_PRICES_PER_MTOK,
+    active_prompt, anthropic_configured, day_key, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
+)
+from ai.director import plan_video
+from billing import wallet
+from billing.db import get_db
+from dreamwedds import dreamwedds_ai_inputs
+from server import (
+    RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
+    _max_images_for_duration, _normalized_template_settings, _render_is_paid, list_music_tracks, load_create_flow_defaults, log_error,
+    require_admin_user, require_registered_user, require_render_user,
+)
+from storage import cloudinary_store
+
+router = APIRouter(prefix="/api")
+logger = logging.getLogger(__name__)
+
+# Looks that render mostly empty without a photo (see the create flow).
+NEEDS_PHOTO = {"poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"}
+AI_CATEGORIES = {"Wedding", "DreamWedds"}
+
+US_NAMES = {"united states", "united states of america", "usa", "us", "america"}
+INDIA_NAMES = {"india", "in", "ind", "bharat"}
+MUSLIM_MAJORITY = {
+    "pakistan", "pk", "bangladesh", "bd", "united arab emirates", "uae", "ae", "saudi arabia", "sa", "ksa", "qatar", "kuwait",
+    "bahrain", "oman", "indonesia", "malaysia", "egypt", "turkey", "türkiye", "morocco", "jordan", "algeria", "tunisia",
+}
+
+
+def _audience(country: str, culture: str) -> Optional[str]:
+    """Map country/culture to the templates' audience tags (us / indian / muslim).
+    Uses only what the couple told us — never guesses from names."""
+    c, k = (culture or "").lower(), (country or "").strip().lower()
+    if any(word in c for word in ("muslim", "islam", "nikah")):
+        return "muslim"
+    if any(word in c for word in ("hindu", "indian", "sikh", "jain", "punjabi", "gujarati", "tamil", "telugu", "bengali", "marathi")):
+        return "indian"
+    if k in INDIA_NAMES:
+        return "indian"
+    if k in MUSLIM_MAJORITY:
+        return "muslim"
+    if k in US_NAMES:
+        return "us"
+    return None
+
+
+async def _catalog(db, audience: Optional[str]) -> List[Dict[str, Any]]:
+    templates = await db.templates.find({"isActive": True}).to_list(200)
+    out = []
+    for t in templates:
+        if t.get("category") not in AI_CATEGORIES:
+            continue
+        # Same normalisation the render path uses: older built-in templates store
+        # no settings and get the defaults (durations, photo caps) at runtime.
+        settings = _normalized_template_settings(t)
+        durations = [int(d) for d in (settings.get("durations") or []) if int(d) >= 10]
+        if not durations:
+            continue
+        cultures = ((t.get("facets") or {}).get("cultures")) or []
+        out.append({
+            "id": t["_id"], "name": t.get("name", t["_id"]), "desc": t.get("desc", ""), "cultures": cultures,
+            "durations": sorted(durations), "needsPhoto": t["_id"] in NEEDS_PHOTO,
+            "usesPhotos": settings.get("usesPhotos", True) is not False,
+            "defaultMusicId": t.get("defaultMusicId") or "", "settings": settings,
+        })
+    # Looks made for this audience first, then universal ones.
+    rank = lambda t: 0 if audience and audience in t["cultures"] else 1 if (not t["cultures"] or "universal" in t["cultures"]) else 2  # noqa: E731
+    return sorted(out, key=rank)
+
+
+async def _music() -> List[Dict[str, Any]]:
+    tracks = await list_music_tracks()
+    return [t for t in tracks if not t.get("isCustomUrl")]
+
+
+async def _preferred_template(audience: Optional[str]) -> str:
+    defaults = (await load_create_flow_defaults()).get("wedding", {})
+    return (audience and defaults.get(audience)) or defaults.get("default") or "royal-palace"
+
+
+async def _month_spend(db, mk: Optional[str] = None) -> float:
+    rows = await db.ai_logs.find({"monthKey": mk or month_key()}).to_list(100000)
+    return round(sum(float(r.get("costUsd") or 0) for r in rows), 6)
+
+
+def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict[str, Any], mode: str, human_token: Optional[str]) -> RenderRequest:
+    photos = list(inputs.get("photos") or [])
+    if mode == "full":  # event images join the gallery after the couple's photos
+        photos += [e.get("imageUrl") for e in inputs.get("events") or [] if e.get("imageUrl")]
+    photos = list(dict.fromkeys(p for p in photos if p))
+    if not template["usesPhotos"]:
+        photos = []
+    else:
+        photos = photos[: _max_images_for_duration(template["settings"], plan["duration_seconds"])]
+    custom_music = inputs.get("customMusicUrl")
+    return RenderRequest(
+        template=template["id"],
+        couple=Couple(partnerOne=inputs["partnerOne"], partnerTwo=inputs["partnerTwo"]),
+        eventDate=inputs.get("eventDate", ""),
+        venue=Venue(name=(inputs.get("venue") or {}).get("name", ""), city=(inputs.get("venue") or {}).get("city", "")),
+        message=plan["message"],
+        photos=photos,
+        musicId="my-music" if custom_music else (plan["music_id"] or None),
+        customMusicUrl=custom_music or None,
+        schedule=[ScheduleItem(name=e["name"], time=e["time"]) for e in plan["events"] if e.get("name")],
+        durationInSeconds=plan["duration_seconds"],
+        tags=["ai", mode],
+        humanToken=human_token,
+    )
+
+
+async def _plan_and_render(
+    *, db, inputs: Dict[str, Any], mode: str, source: str, user: GoogleUser, background: BackgroundTasks, request: Request,
+    credit_cost: int, human_token: Optional[str], partner: Optional[str] = None,
+) -> Dict[str, Any]:
+    settings = await load_settings(db)
+    audience = _audience(inputs.get("country", ""), inputs.get("culture", ""))
+    catalog = await _catalog(db, audience)
+    if not catalog:
+        raise HTTPException(status_code=503, detail="No video templates are available right now")
+    music = await _music()
+    preferred = await _preferred_template(audience)
+    spend = await _month_spend(db)
+    within_budget = settings["monthlyBudgetUsd"] > 0 and spend < settings["monthlyBudgetUsd"]
+    prompt = await active_prompt(db)
+    result = await plan_video(inputs, mode, catalog, music, settings, prompt["text"], preferred, use_ai=within_budget)
+    if not within_budget and result["status"] == "rules":
+        result["fallbackReason"] = f"Monthly AI budget reached (${spend:.2f} of ${settings['monthlyBudgetUsd']:.2f})"
+    plan = result["plan"]
+    template = next(t for t in catalog if t["id"] == plan["template_id"])
+    render_req = _render_request(inputs, plan, template, mode, human_token)
+
+    now = datetime.now(timezone.utc)
+    log_id = uuid.uuid4().hex
+    log = {
+        "_id": log_id, "created_at": now.isoformat(), "monthKey": month_key(now), "dayKey": day_key(now),
+        "userId": user.sub, "userEmail": user.email if source == "web" else None, "partner": partner,
+        "source": source, "mode": mode, "audience": audience, "plannedBy": result["status"],
+        "fallbackReason": result.get("fallbackReason"), "promptVersion": prompt.get("version"),
+        **result["usage"],
+        "template": plan["template_id"], "durationInSeconds": plan["duration_seconds"], "musicId": render_req.musicId,
+        "plan": plan, "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
+        "creditsCharged": credit_cost, "renderId": None, "status": "planned", "error": None,
+    }
+    locked = mode == "quick" and source == "web"
+    try:
+        job = await _create_render(
+            render_req, background, request, user,
+            credit_override=credit_cost,
+            extra_doc={"ai": {"mode": mode, "source": source, "logId": log_id, "locked": locked, "unlockCredits": settings["quickUnlockCredits"] if locked else None, "plannedBy": result["status"]}},
+            extra_payload={"watermark": locked},
+        )
+    except HTTPException as exc:
+        # The AI may already have cost money; keep the row so spend stays accurate.
+        log.update(status="failed", error=str(exc.detail)[:300], creditsCharged=0)
+        await db.ai_logs.insert_one(log)
+        raise
+    log.update(renderId=job["jobId"], status="queued")
+    await db.ai_logs.insert_one(log)
+    return {
+        **job, "aiLogId": log_id, "plannedBy": result["status"], "locked": locked,
+        "unlockCredits": settings["quickUnlockCredits"] if locked else None,
+        "plan": {k: plan[k] for k in ("template_id", "music_id", "duration_seconds", "message", "events")},
+    }
+
+
+# ───────────────────────────── website ─────────────────────────────
+
+class AIEvent(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    date: str = Field("", max_length=60)
+    time: str = Field("", max_length=40)
+    venue: str = Field("", max_length=120)
+    imageUrl: str = Field("", max_length=500)
+
+
+class AIVenue(BaseModel):
+    name: str = Field("", max_length=120)
+    city: str = Field("", max_length=80)
+
+
+class AIVideoRequest(BaseModel):
+    mode: Literal["quick", "full"]
+    country: str = Field("", max_length=60)
+    culture: str = Field("", max_length=60)
+    language: str = Field("", max_length=30)
+    partnerOne: str = Field(min_length=1, max_length=40)
+    partnerTwo: str = Field(min_length=1, max_length=40)
+    eventDate: str = Field("", max_length=60)
+    venue: AIVenue = Field(default_factory=AIVenue)
+    photos: List[str] = Field(default_factory=list)
+    events: List[AIEvent] = Field(default_factory=list)
+    humanToken: Optional[str] = None
+
+
+@router.post("/ai-videos", tags=["AI videos"], summary="Create an AI-planned invitation video")
+async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_registered_user)):
+    db = get_db()
+    settings = await load_settings(db)
+    if not settings["enabled"]:
+        raise HTTPException(status_code=503, detail="AI videos are paused right now. Please try again later.")
+    if req.mode == "quick" and (len(req.photos) > 1 or req.events):
+        raise HTTPException(status_code=400, detail="A quick video takes the couple's details and at most one photo")
+    if req.mode == "full":
+        if not req.events:
+            raise HTTPException(status_code=400, detail="Add at least one event for a full video")
+        if len(req.photos) > 8 or len(req.events) > 12:
+            raise HTTPException(status_code=400, detail="A full video takes up to 8 photos and 12 events")
+    images = req.photos + [e.imageUrl for e in req.events if e.imageUrl]
+    if any(not url.startswith("/api/uploads/") for url in images):
+        raise HTTPException(status_code=400, detail="Photos must be uploaded first")
+
+    today = await db.ai_logs.count_documents({"userId": user.sub, "dayKey": day_key(), "source": "web"})
+    if today >= settings["perUserDailyLimit"]:
+        raise HTTPException(status_code=429, detail=f"You can create up to {settings['perUserDailyLimit']} AI videos a day. Please try again tomorrow.")
+
+    if req.mode == "full":
+        credit_cost = settings["fullCredits"]
+    else:
+        made = await db.ai_logs.count_documents({"userId": user.sub, "source": "web", "mode": "quick", "status": {"$ne": "failed"}})
+        credit_cost = 0 if made < settings["freeQuickPerUser"] else settings["quickRegenerateCredits"]
+    # Check credits before spending any AI money on a video that can't be paid for.
+    if credit_cost > 0:
+        balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
+        if balance < credit_cost:
+            raise HTTPException(status_code=402, detail={"message": f"This video costs {credit_cost} credits; you have {balance}.", "required": credit_cost, "balance": balance})
+
+    inputs = req.model_dump(exclude={"humanToken", "mode"})
+    return await _plan_and_render(db=db, inputs=inputs, mode=req.mode, source="web", user=user, background=background, request=request, credit_cost=credit_cost, human_token=req.humanToken)
+
+
+@router.post("/ai-videos/{render_id}/unlock", tags=["AI videos"], summary="Unlock a quick AI video for download and sharing")
+async def unlock_ai_video(render_id: str, background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_registered_user)):
+    db = get_db()
+    doc = await db.renders.find_one({"_id": render_id})
+    if not doc or doc.get("userId") != user.sub:
+        raise HTTPException(status_code=404, detail="Video not found")
+    ai_meta = doc.get("ai") or {}
+    if ai_meta.get("mode") != "quick" or not ai_meta.get("locked"):
+        raise HTTPException(status_code=400, detail="This video doesn't need unlocking")
+    if doc.get("status") != "done":
+        raise HTTPException(status_code=409, detail="Wait for the preview to finish first")
+    previous = ai_meta.get("unlockedRenderId")
+    if previous:
+        prior = await db.renders.find_one({"_id": previous}) or {}
+        if prior.get("status") in ("queued", "rendering", "done"):
+            return {"jobId": previous, "status": prior.get("status"), "poll_url": f"/api/renders/{previous}", "video_url": f"/api/renders/{previous}/video.mp4", "unlockedFrom": render_id}
+    log = await db.ai_logs.find_one({"_id": ai_meta.get("logId")})
+    if not log or not log.get("renderRequest"):
+        raise HTTPException(status_code=409, detail="This preview can't be unlocked; please create it again")
+    settings = await load_settings(db)
+    credit_cost = settings["quickUnlockCredits"]
+    job = await _create_render(
+        RenderRequest(**log["renderRequest"]), background, request, user,
+        credit_override=credit_cost, skip_human_check=True,
+        extra_doc={"ai": {"mode": "quick", "source": "web", "logId": log["_id"], "locked": False, "unlockOf": render_id, "plannedBy": log.get("plannedBy")}},
+        extra_payload={"watermark": False},
+    )
+    await db.renders.update_one({"_id": render_id}, {"$set": {"ai": {**ai_meta, "unlockedRenderId": job["jobId"]}}})
+    await db.ai_logs.update_one({"_id": log["_id"]}, {"$set": {
+        "unlockRenderId": job["jobId"], "unlockCredits": credit_cost,
+        "creditsCharged": int(log.get("creditsCharged") or 0) + credit_cost,
+        "unlocked_at": datetime.now(timezone.utc).isoformat(),
+    }})
+    return {**job, "unlockedFrom": render_id}
+
+
+@router.post("/renders/{render_id}/save", tags=["Renders"], summary="Save a paid video to permanent storage")
+async def save_render(render_id: str, user: GoogleUser = Depends(require_registered_user)):
+    db = get_db()
+    doc = await db.renders.find_one({"_id": render_id})
+    if not doc or doc.get("userId") != user.sub:
+        raise HTTPException(status_code=404, detail="Video not found")
+    saved = doc.get("saved") or {}
+    if saved.get("url"):
+        return {"savedUrl": saved["url"], "alreadySaved": True}
+    if not _render_is_paid(doc):
+        raise HTTPException(status_code=402, detail="Only paid videos can be saved. Unlock or buy this video first.")
+    if doc.get("status") != "done":
+        raise HTTPException(status_code=409, detail="The video isn't ready yet")
+    if not cloudinary_store.configured():
+        raise HTTPException(status_code=503, detail="Saving videos isn't available yet")
+    path = RENDERS_DIR / f"{Path(render_id).name}.mp4"
+    if not path.exists():
+        raise HTTPException(status_code=410, detail="This video has expired and can't be saved")
+    try:
+        uploaded = await cloudinary_store.upload_video(path, f"{user.sub[:24]}-{render_id}")
+    except RuntimeError as exc:
+        await log_error("download", f"Cloudinary save failed: {exc}", severity="error", status_code=502, path="/renders/{render_id}/save", user=user, context={"renderId": render_id})
+        raise HTTPException(status_code=502, detail="Saving failed. Please try again.") from exc
+    record = {**uploaded, "savedAt": datetime.now(timezone.utc).isoformat()}
+    await db.renders.update_one({"_id": render_id}, {"$set": {"saved": record}})
+    return {"savedUrl": record["url"], "alreadySaved": False}
+
+
+# ───────────────────────────── DreamWedds (partner API) ─────────────────────────────
+
+@router.post("/integrations/dreamwedds/ai-renders", tags=["Renders"], summary="Queue an AI-planned video from a DreamWedds payload")
+async def create_dreamwedds_ai_render(payload: Dict[str, Any], background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_render_user)):
+    """Full-details AI video (up to 45 s) from a DreamWedds wedding payload.
+    Free for the partner; the AI cost is logged per video. Send
+    `{"mode": "quick"}` alongside the payload for a 30-second cut."""
+    if not _is_api_client(user):
+        raise HTTPException(status_code=403, detail="A partner API key is required")
+    db = get_db()
+    if not (await load_settings(db))["enabled"]:
+        raise HTTPException(status_code=503, detail="AI videos are paused right now")
+    try:
+        inputs = dreamwedds_ai_inputs(payload)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    mode = "quick" if payload.get("mode") == "quick" else "full"
+    result = await _plan_and_render(db=db, inputs=inputs, mode=mode, source="dreamwedds", user=user, background=background, request=request, credit_cost=0, human_token=None, partner=user.name or user.api_client_id)
+    result["weddingId"] = inputs.get("weddingId")
+    return result
+
+
+# ───────────────────────────── admin ─────────────────────────────
+
+def _serialize_log(row: Dict[str, Any], render_status: Optional[str] = None) -> Dict[str, Any]:
+    keys = ("created_at", "userId", "userEmail", "partner", "source", "mode", "audience", "plannedBy", "fallbackReason", "promptVersion",
+            "model", "servedBy", "inputTokens", "outputTokens", "cacheReadTokens", "cacheWriteTokens", "costUsd", "latencyMs",
+            "template", "durationInSeconds", "musicId", "creditsCharged", "renderId", "unlockRenderId", "unlockCredits", "status", "error")
+    out = {"id": row["_id"], **{k: row.get(k) for k in keys}}
+    out["renderStatus"] = render_status
+    out["plan"] = {k: (row.get("plan") or {}).get(k) for k in ("message", "events", "rationale")}
+    return out
+
+
+@router.get("/admin/ai/overview", tags=["Admin"])
+async def admin_ai_overview(_: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    settings = await load_settings(db)
+    now = datetime.now(timezone.utc)
+    rows = await db.ai_logs.find({"monthKey": month_key(now)}).to_list(100000)
+    spend = round(sum(float(r.get("costUsd") or 0) for r in rows), 4)
+    budget = float(settings["monthlyBudgetUsd"])
+    pct = round(100 * spend / budget, 1) if budget else 0.0
+    by = lambda key: {v: sum(1 for r in rows if r.get(key) == v) for v in sorted({r.get(key) for r in rows if r.get(key)})}  # noqa: E731
+    cost_by_source = {}
+    for r in rows:
+        cost_by_source[r.get("source") or "unknown"] = round(cost_by_source.get(r.get("source") or "unknown", 0) + float(r.get("costUsd") or 0), 4)
+    since = (now - timedelta(days=29)).strftime("%Y-%m-%d")
+    recent = [r for r in await db.ai_logs.find({}).sort("created_at", -1).to_list(20000) if (r.get("dayKey") or "") >= since]
+    daily: Dict[str, Dict[str, float]] = {}
+    for r in recent:
+        bucket = daily.setdefault(r["dayKey"], {"costUsd": 0.0, "videos": 0})
+        bucket["costUsd"] = round(bucket["costUsd"] + float(r.get("costUsd") or 0), 4)
+        bucket["videos"] += 1
+    return {
+        "configured": {"anthropic": anthropic_configured(), "cloudinary": cloudinary_store.configured()},
+        "settings": settings,
+        "month": month_key(now),
+        "spendUsd": spend, "budgetUsd": budget, "budgetUsedPct": pct,
+        "alert": bool(budget) and pct >= settings["alertThresholdPct"],
+        "videos": len(rows), "avgCostUsd": round(spend / len(rows), 5) if rows else 0.0,
+        "creditsCharged": sum(int(r.get("creditsCharged") or 0) for r in rows),
+        "bySource": by("source"), "byMode": by("mode"), "byPlannedBy": by("plannedBy"), "costBySource": cost_by_source,
+        "daily": [{"day": d, **v} for d, v in sorted(daily.items())],
+    }
+
+
+@router.get("/admin/ai/settings", tags=["Admin"])
+async def admin_ai_settings(_: GoogleUser = Depends(require_admin_user)):
+    return {"settings": await load_settings(get_db()), "defaults": DEFAULT_AI_SETTINGS, "models": ALLOWED_MODELS, "efforts": ALLOWED_EFFORTS, "prices": MODEL_PRICES_PER_MTOK}
+
+
+@router.put("/admin/ai/settings", tags=["Admin"])
+async def admin_update_ai_settings(values: Dict[str, Any], admin: GoogleUser = Depends(require_admin_user)):
+    try:
+        return {"settings": await save_settings(get_db(), values, admin.email)}
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class PromptRequest(BaseModel):
+    text: str
+    note: str = ""
+
+
+def _serialize_prompt(doc: Dict[str, Any]) -> Dict[str, Any]:
+    return {"id": doc.get("_id"), "version": doc.get("version"), "text": doc.get("text"), "note": doc.get("note"), "createdBy": doc.get("createdBy"), "created_at": doc.get("created_at")}
+
+
+@router.get("/admin/ai/prompt", tags=["Admin"])
+async def admin_ai_prompt(_: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    return {"active": _serialize_prompt(await active_prompt(db)), "versions": [_serialize_prompt(v) for v in await list_prompt_versions(db)], "default": DEFAULT_PROMPT_GUIDANCE}
+
+
+@router.put("/admin/ai/prompt", tags=["Admin"])
+async def admin_save_ai_prompt(req: PromptRequest, admin: GoogleUser = Depends(require_admin_user)):
+    try:
+        return {"active": _serialize_prompt(await save_prompt(get_db(), req.text, req.note, admin.email))}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/admin/ai/logs", tags=["Admin"])
+async def admin_ai_logs(month: str = "", source: str = "", mode: str = "", q: str = "", limit: int = 50, offset: int = 0, _: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    query: Dict[str, Any] = {"monthKey": month or month_key()}
+    if source:
+        query["source"] = source
+    if mode:
+        query["mode"] = mode
+    rows = await db.ai_logs.find(query).sort("created_at", -1).to_list(100000)
+    if q:
+        needle = q.lower()
+        rows = [r for r in rows if needle in (r.get("userEmail") or "").lower() or needle in (r.get("partner") or "").lower() or needle in (r.get("renderId") or "") or needle in (r.get("userId") or "")]
+    limit = max(1, min(200, limit))
+    page = rows[offset: offset + limit]
+    statuses = {}
+    for r in page:
+        if r.get("renderId"):
+            render = await db.renders.find_one({"_id": r["renderId"]}) or {}
+            statuses[r["_id"]] = render.get("status")
+    return {
+        "total": len(rows),
+        "totals": {"costUsd": round(sum(float(r.get("costUsd") or 0) for r in rows), 4), "creditsCharged": sum(int(r.get("creditsCharged") or 0) for r in rows)},
+        "items": [_serialize_log(r, statuses.get(r["_id"])) for r in page],
+    }
+
+
+@router.get("/admin/ai/users", tags=["Admin"])
+async def admin_ai_users(month: str = "", _: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    rows = await db.ai_logs.find({"monthKey": month or month_key()}).to_list(100000)
+    users: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        key = r.get("userId") or "unknown"
+        u = users.setdefault(key, {"userId": key, "label": r.get("userEmail") or r.get("partner") or key, "source": r.get("source"), "videos": 0, "quick": 0, "full": 0, "costUsd": 0.0, "creditsCharged": 0, "lastAt": None})
+        u["videos"] += 1
+        u[r.get("mode") or "quick"] = u.get(r.get("mode") or "quick", 0) + 1
+        u["costUsd"] = round(u["costUsd"] + float(r.get("costUsd") or 0), 5)
+        u["creditsCharged"] += int(r.get("creditsCharged") or 0)
+        u["lastAt"] = max(u["lastAt"] or "", r.get("created_at") or "")
+    return sorted(users.values(), key=lambda u: u["costUsd"], reverse=True)
+
+
+class PromptTestRequest(BaseModel):
+    mode: Literal["quick", "full"] = "full"
+    country: str = "India"
+    culture: str = "Hindu"
+
+
+@router.post("/admin/ai/test", tags=["Admin"])
+async def admin_ai_test(req: PromptTestRequest, admin: GoogleUser = Depends(require_admin_user)):
+    """Plans (doesn't render) a sample video with the current prompt and settings,
+    so admins can check guidance changes. Logged with source "admin-test"."""
+    db = get_db()
+    settings = await load_settings(db)
+    audience = _audience(req.country, req.culture)
+    catalog = await _catalog(db, audience)
+    inputs = {
+        "partnerOne": "Aisha", "partnerTwo": "Rohan", "eventDate": "June 12, 2027", "venue": {"name": "Umaid Bhawan Palace", "city": "Jodhpur"},
+        "country": req.country, "culture": req.culture, "language": "", "photos": [],
+        "events": [] if req.mode == "quick" else [
+            {"name": "Mehendi ceremony", "date": "June 10, 2027", "time": "4:00 PM"},
+            {"name": "Sangeet night", "date": "June 10, 2027", "time": "8:00 PM"},
+            {"name": "Wedding ceremony", "date": "June 12, 2027", "time": "11:00 AM"},
+            {"name": "Reception dinner", "date": "June 12, 2027", "time": "8:00 PM"},
+        ],
+    }
+    prompt = await active_prompt(db)
+    result = await plan_video(inputs, req.mode, catalog, await _music(), settings, prompt["text"], await _preferred_template(audience), use_ai=True)
+    now = datetime.now(timezone.utc)
+    await db.ai_logs.insert_one({
+        "_id": uuid.uuid4().hex, "created_at": now.isoformat(), "monthKey": month_key(now), "dayKey": day_key(now),
+        "userId": admin.sub, "userEmail": admin.email, "source": "admin-test", "mode": req.mode, "audience": audience,
+        "plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "promptVersion": prompt.get("version"),
+        **result["usage"], "template": result["plan"]["template_id"], "durationInSeconds": result["plan"]["duration_seconds"],
+        "plan": result["plan"], "creditsCharged": 0, "renderId": None, "status": "test",
+    })
+    return {"plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "usage": result["usage"], "plan": result["plan"], "promptVersion": prompt.get("version")}

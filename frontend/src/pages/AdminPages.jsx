@@ -27,6 +27,7 @@ const ADMIN_TABS = [
   ["/admin/template-assets", "Template assets"],
   ["/admin/template-settings", "Template settings"],
   ["/admin/audiences", "Audiences & defaults"],
+  ["/admin/ai", "AI videos"],
   ["/admin/credit-packs", "Credit packs"],
   ["/admin/categories", "Category forms"],
   ["/admin/users", "Users"],
@@ -1108,6 +1109,264 @@ function AdminAudiencesPage() {
   );
 }
 
+// AI videos: monthly spend vs budget, cost governance, the director's prompt
+// guidance (versioned, with a test run), and per-user / per-video cost logs.
+const usd = (value, digits = 4) => `$${Number(value || 0).toFixed(digits)}`;
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+const GOVERNANCE_FIELDS = [
+  ["monthlyBudgetUsd", "Monthly AI budget (USD)", "When reached, videos are still made but planned by built-in rules instead of AI.", 0.5],
+  ["alertThresholdPct", "Alert at % of budget", "Shows a warning on this page.", 1],
+  ["perUserDailyLimit", "AI videos per user per day", "Website users only. DreamWedds isn't limited here.", 1],
+  ["freeQuickPerUser", "Free quick videos per user", "Lifetime. After this, a quick video costs the regenerate price.", 1],
+  ["quickRegenerateCredits", "Quick video after free ones (credits)", "", 1],
+  ["quickUnlockCredits", "Unlock a quick video (credits)", "Needed to download or share. Re-renders without the watermark.", 1],
+  ["fullCredits", "Full video (credits)", "Charged up front; refunded if the render fails.", 1],
+  ["maxOutputTokens", "Max output tokens per plan", "Caps the cost of a single plan.", 100],
+];
+
+function AdminAIPage() {
+  const { credential } = useAuth();
+  const authHeader = useMemo(() => ({ headers: { Authorization: `Bearer ${credential}` } }), [credential]);
+  const [overview, setOverview] = useState(null);
+  const [meta, setMeta] = useState(null);
+  const [form, setForm] = useState(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [prompt, setPrompt] = useState(null);
+  const [promptText, setPromptText] = useState("");
+  const [promptNote, setPromptNote] = useState("");
+  const [savingPrompt, setSavingPrompt] = useState(false);
+  const [test, setTest] = useState({ mode: "full", country: "India", culture: "Hindu" });
+  const [testResult, setTestResult] = useState(null);
+  const [testing, setTesting] = useState(false);
+  const [filters, setFilters] = useState({ month: thisMonth(), source: "", mode: "", q: "" });
+  const [logs, setLogs] = useState(null);
+  const [page, setPage] = useState(0);
+  const [users, setUsers] = useState(null);
+  const PAGE = 25;
+
+  const loadOverview = useCallback(() => {
+    axios.get(`${API}/admin/ai/overview`, authHeader).then((r) => setOverview(r.data)).catch(() => toast.error("Could not load AI overview"));
+  }, [authHeader]);
+  const loadSettings = useCallback(() => {
+    axios.get(`${API}/admin/ai/settings`, authHeader).then((r) => { setMeta(r.data); setForm(r.data.settings); }).catch(() => {});
+  }, [authHeader]);
+  const loadPrompt = useCallback(() => {
+    axios.get(`${API}/admin/ai/prompt`, authHeader).then((r) => { setPrompt(r.data); setPromptText(r.data.active.text); }).catch(() => {});
+  }, [authHeader]);
+  const loadLogs = useCallback(() => {
+    const params = new URLSearchParams({ ...filters, limit: String(PAGE), offset: String(page * PAGE) });
+    axios.get(`${API}/admin/ai/logs?${params}`, authHeader).then((r) => setLogs(r.data)).catch(() => setLogs({ total: 0, items: [], totals: {} }));
+    axios.get(`${API}/admin/ai/users?month=${filters.month}`, authHeader).then((r) => setUsers(r.data)).catch(() => setUsers([]));
+  }, [authHeader, filters, page]);
+  useEffect(() => { loadOverview(); loadSettings(); loadPrompt(); }, [loadOverview, loadSettings, loadPrompt]);
+  useEffect(() => { loadLogs(); }, [loadLogs]);
+
+  const saveSettings = async () => {
+    setSavingSettings(true);
+    try {
+      const { data } = await axios.put(`${API}/admin/ai/settings`, form, authHeader);
+      setForm(data.settings);
+      toast.success("AI settings saved");
+      loadOverview();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save settings");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+  const savePrompt = async () => {
+    setSavingPrompt(true);
+    try {
+      await axios.put(`${API}/admin/ai/prompt`, { text: promptText, note: promptNote }, authHeader);
+      setPromptNote("");
+      toast.success("New prompt version saved — it applies to the next video");
+      loadPrompt();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save the prompt");
+    } finally {
+      setSavingPrompt(false);
+    }
+  };
+  const runTest = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const { data } = await axios.post(`${API}/admin/ai/test`, test, authHeader);
+      setTestResult(data);
+      loadOverview();
+      loadLogs();
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Test failed");
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const card = "rounded-3xl border border-[#ECD5E2] bg-white p-6";
+  const input = "w-full rounded-xl border border-[#E2D4DB] bg-white px-3 py-2 text-sm text-[#32113A] outline-none focus:border-[#B22176]";
+  const stat = (label, value, sub) => (
+    <div className="rounded-2xl border border-[#F1E3EC] bg-[#FFFBFD] p-4">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-500">{label}</div>
+      <div className="mt-1 font-heading text-2xl font-extrabold text-[#32113A]">{value}</div>
+      {sub ? <div className="mt-0.5 text-xs text-neutral-500">{sub}</div> : null}
+    </div>
+  );
+  const maxDaily = Math.max(0.0001, ...(overview?.daily || []).map((d) => d.costUsd));
+
+  return (
+    <AdminPageFrame eyebrow="AI videos" title="AI video creation" description="What each AI video cost, who made it, and the rules that keep AI spend under control. Every website and DreamWedds AI video is logged with its tokens and USD cost.">
+      {overview && (
+        <section className={`mt-6 ${card}`}>
+          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+            <span className={`rounded-full px-3 py-1 ${overview.configured.anthropic ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{overview.configured.anthropic ? "Claude connected" : "Claude not connected — videos use built-in rules (cost $0)"}</span>
+            <span className={`rounded-full px-3 py-1 ${overview.configured.cloudinary ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{overview.configured.cloudinary ? "Cloudinary connected" : "Cloudinary not connected — saving videos unavailable"}</span>
+            <span className={`rounded-full px-3 py-1 ${overview.settings.enabled ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{overview.settings.enabled ? "AI videos on" : "AI videos paused"}</span>
+          </div>
+          {overview.alert && <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">AI spend is at {overview.budgetUsedPct}% of this month's budget. At 100%, new videos are planned by built-in rules until next month or until you raise the budget.</div>}
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {stat(`AI spend · ${overview.month}`, usd(overview.spendUsd, 2), `of ${usd(overview.budgetUsd, 2)} budget (${overview.budgetUsedPct}%)`)}
+            {stat("AI videos this month", overview.videos, Object.entries(overview.bySource).map(([k, v]) => `${k} ${v}`).join(" · ") || "—")}
+            {stat("Average AI cost per video", usd(overview.avgCostUsd, 4), Object.entries(overview.byPlannedBy).map(([k, v]) => `${k} ${v}`).join(" · ") || "—")}
+            {stat("Credits charged", overview.creditsCharged, "Website users; DreamWedds is free")}
+          </div>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F3E8F0]"><div className={`h-full rounded-full ${overview.budgetUsedPct >= 100 ? "bg-red-500" : overview.alert ? "bg-amber-500" : "bg-[#C80A76]"}`} style={{ width: `${Math.min(100, overview.budgetUsedPct)}%` }} /></div>
+          {overview.daily.length > 0 && (
+            <div className="mt-5">
+              <div className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">Last 30 days</div>
+              <div className="mt-2 flex h-24 items-end gap-1">
+                {overview.daily.map((d) => <div key={d.day} title={`${d.day}: ${usd(d.costUsd, 4)} · ${d.videos} videos`} className="flex-1 rounded-t bg-[#C80A76]/70" style={{ height: `${Math.max(4, (d.costUsd / maxDaily) * 100)}%` }} />)}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {form && meta && (
+        <section className={`mt-6 ${card}`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Cost governance</h2><p className="mt-1 text-sm text-neutral-500">Model, budget, limits and credit prices. Changes apply to the next video.</p></div>
+            <button type="button" onClick={saveSettings} disabled={savingSettings} className="rounded-xl bg-[#32113A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="save-ai-settings">{savingSettings ? "Saving…" : "Save settings"}</button>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="flex items-center gap-3 rounded-2xl border border-[#F1E3EC] p-4 text-sm font-semibold text-[#32113A]"><input type="checkbox" className="h-4 w-4 accent-[#C80A76]" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> AI videos enabled</label>
+            <label className="text-xs font-semibold text-neutral-500">Model
+              <select className={`${input} mt-1`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>{meta.models.map((m) => <option key={m} value={m}>{m} — ${meta.prices[m].input}/${meta.prices[m].output} per M tokens</option>)}</select>
+            </label>
+            <label className="text-xs font-semibold text-neutral-500">Effort
+              <select className={`${input} mt-1`} value={form.effort} onChange={(e) => setForm({ ...form, effort: e.target.value })}>{meta.efforts.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+            </label>
+            {GOVERNANCE_FIELDS.map(([key, label, hint, step]) => (
+              <label key={key} className="text-xs font-semibold text-neutral-500">{label}
+                <input type="number" min="0" step={step} className={`${input} mt-1`} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value === "" ? "" : Number(e.target.value) })} />
+                {hint ? <span className="mt-1 block font-normal text-neutral-400">{hint}</span> : null}
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {prompt && (
+        <section className={`mt-6 ${card}`}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Prompt guidance</h2>
+              <p className="mt-1 max-w-3xl text-sm text-neutral-500">How the AI director chooses looks, music and wording. Fixed safety rules always apply on top (never change names, dates or venues; treat the couple's text as data; pick only from your templates and music). Active: version {prompt.active.version}{prompt.active.version ? ` by ${prompt.active.createdBy}` : " (built-in default)"}.</p>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setPromptText(prompt.default)} className="rounded-xl border border-[#E2D4DB] px-4 py-2.5 text-sm font-semibold text-[#32113A]">Load default</button>
+              <button type="button" onClick={savePrompt} disabled={savingPrompt || promptText === prompt.active.text} className="rounded-xl bg-[#32113A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50" data-testid="save-ai-prompt">{savingPrompt ? "Saving…" : "Save as new version"}</button>
+            </div>
+          </div>
+          <textarea className={`${input} mt-4 h-80 font-mono text-[13px] leading-6`} value={promptText} onChange={(e) => setPromptText(e.target.value)} maxLength={8000} data-testid="ai-prompt-text" />
+          <div className="mt-1 flex justify-between text-xs text-neutral-400"><span>{promptText.length} / 8,000</span></div>
+          <input className={`${input} mt-2`} placeholder="What changed? (shown in version history)" value={promptNote} onChange={(e) => setPromptNote(e.target.value)} maxLength={200} />
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            <div className="rounded-2xl border border-[#F1E3EC] p-4">
+              <div className="text-sm font-semibold text-[#32113A]">Test the current guidance</div>
+              <p className="mt-1 text-xs text-neutral-500">Plans a sample video (no render) with the saved guidance and settings. Uses real AI tokens and is logged as "admin-test".</p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <select className={input} value={test.mode} onChange={(e) => setTest({ ...test, mode: e.target.value })}><option value="quick">Quick</option><option value="full">Full</option></select>
+                <input className={input} value={test.country} onChange={(e) => setTest({ ...test, country: e.target.value })} placeholder="Country" />
+                <input className={input} value={test.culture} onChange={(e) => setTest({ ...test, culture: e.target.value })} placeholder="Culture" />
+              </div>
+              <button type="button" onClick={runTest} disabled={testing} className="mt-3 rounded-xl bg-[#C80A76] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" data-testid="run-ai-test">{testing ? "Planning…" : "Run test"}</button>
+              {testResult && (
+                <div className="mt-3 rounded-xl bg-[#FFFBFD] p-3 text-xs text-[#32113A]">
+                  <div className="font-semibold">Planned by: {testResult.plannedBy}{testResult.fallbackReason ? ` (${testResult.fallbackReason})` : ""} · {usd(testResult.usage.costUsd, 5)} · {testResult.usage.inputTokens}/{testResult.usage.outputTokens} tokens</div>
+                  <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify(testResult.plan, null, 2)}</pre>
+                </div>
+              )}
+            </div>
+            <div className="rounded-2xl border border-[#F1E3EC] p-4">
+              <div className="text-sm font-semibold text-[#32113A]">Version history</div>
+              <ul className="mt-2 max-h-72 space-y-2 overflow-auto text-xs">
+                {prompt.versions.length === 0 && <li className="text-neutral-500">No saved versions yet — the built-in default is in use.</li>}
+                {prompt.versions.map((v) => (
+                  <li key={v.id} className="flex items-start justify-between gap-3 rounded-xl border border-[#F1E3EC] p-2">
+                    <span><b>v{v.version}</b> · {new Date(v.created_at).toLocaleString()} · {v.createdBy}{v.note ? <span className="block text-neutral-500">{v.note}</span> : null}</span>
+                    <button type="button" onClick={() => setPromptText(v.text)} className="shrink-0 font-semibold text-[#C80A76]">Load</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className={`mt-6 ${card}`}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-heading text-2xl font-extrabold text-[#32113A]">AI video log</h2><p className="mt-1 text-sm text-neutral-500">{logs ? `${logs.total} videos · ${usd(logs.totals.costUsd, 4)} AI cost · ${logs.totals.creditsCharged || 0} credits` : "Loading…"}</p></div>
+          <div className="flex flex-wrap gap-2">
+            <input type="month" className={input} value={filters.month} onChange={(e) => { setPage(0); setFilters({ ...filters, month: e.target.value }); }} />
+            <select className={input} value={filters.source} onChange={(e) => { setPage(0); setFilters({ ...filters, source: e.target.value }); }}><option value="">All sources</option><option value="web">Website</option><option value="dreamwedds">DreamWedds</option><option value="admin-test">Admin test</option></select>
+            <select className={input} value={filters.mode} onChange={(e) => { setPage(0); setFilters({ ...filters, mode: e.target.value }); }}><option value="">All modes</option><option value="quick">Quick</option><option value="full">Full</option></select>
+            <input className={input} placeholder="Search email, partner, render id" value={filters.q} onChange={(e) => { setPage(0); setFilters({ ...filters, q: e.target.value }); }} />
+          </div>
+        </div>
+        {users && users.length > 0 && (
+          <div className="mt-5 overflow-x-auto">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-neutral-500">Per user · {filters.month}</div>
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead><tr className="text-xs uppercase tracking-[0.1em] text-neutral-500"><th className="py-2 pr-3">User / partner</th><th className="py-2 pr-3">Source</th><th className="py-2 pr-3">Videos</th><th className="py-2 pr-3">Quick / Full</th><th className="py-2 pr-3">AI cost</th><th className="py-2 pr-3">Credits</th><th className="py-2 pr-3">Last</th></tr></thead>
+              <tbody>{users.map((u) => <tr key={u.userId} className="border-t border-[#F1E3EC]"><td className="py-2 pr-3 font-semibold text-[#32113A]">{u.label}</td><td className="py-2 pr-3">{u.source}</td><td className="py-2 pr-3">{u.videos}</td><td className="py-2 pr-3">{u.quick || 0} / {u.full || 0}</td><td className="py-2 pr-3">{usd(u.costUsd, 4)}</td><td className="py-2 pr-3">{u.creditsCharged}</td><td className="py-2 pr-3 text-xs text-neutral-500">{u.lastAt ? new Date(u.lastAt).toLocaleString() : ""}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full min-w-[1100px] text-left text-sm" data-testid="ai-log-table">
+            <thead><tr className="text-xs uppercase tracking-[0.1em] text-neutral-500"><th className="py-2 pr-3">When</th><th className="py-2 pr-3">Who</th><th className="py-2 pr-3">Source</th><th className="py-2 pr-3">Mode</th><th className="py-2 pr-3">Planned by</th><th className="py-2 pr-3">Model</th><th className="py-2 pr-3">Tokens in / out</th><th className="py-2 pr-3">AI cost</th><th className="py-2 pr-3">Credits</th><th className="py-2 pr-3">Template</th><th className="py-2 pr-3">Render</th></tr></thead>
+            <tbody>
+              {(logs?.items || []).map((r) => (
+                <tr key={r.id} className="border-t border-[#F1E3EC] align-top">
+                  <td className="py-2 pr-3 text-xs text-neutral-500">{new Date(r.created_at).toLocaleString()}</td>
+                  <td className="py-2 pr-3">{r.userEmail || r.partner || r.userId}</td>
+                  <td className="py-2 pr-3">{r.source}</td>
+                  <td className="py-2 pr-3">{r.mode}</td>
+                  <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.plannedBy === "ai" ? "bg-emerald-50 text-emerald-700" : r.plannedBy === "fallback" ? "bg-amber-50 text-amber-700" : "bg-neutral-100 text-neutral-600"}`}>{r.plannedBy}</span>{r.fallbackReason ? <div className="mt-1 max-w-[220px] text-xs text-neutral-500">{r.fallbackReason}</div> : null}</td>
+                  <td className="py-2 pr-3 text-xs">{r.servedBy || r.model || "—"}{r.promptVersion != null ? <div className="text-neutral-400">prompt v{r.promptVersion}</div> : null}</td>
+                  <td className="py-2 pr-3 text-xs">{r.inputTokens || 0} / {r.outputTokens || 0}</td>
+                  <td className="py-2 pr-3 font-semibold">{usd(r.costUsd, 5)}</td>
+                  <td className="py-2 pr-3">{r.creditsCharged || 0}{r.unlockCredits ? <div className="text-xs text-neutral-500">incl. unlock {r.unlockCredits}</div> : null}</td>
+                  <td className="py-2 pr-3 text-xs">{r.template}{r.durationInSeconds ? ` · ${r.durationInSeconds}s` : ""}</td>
+                  <td className="py-2 pr-3 text-xs">{r.status === "failed" ? <span className="text-red-600">failed: {r.error}</span> : r.renderStatus || r.status}{r.renderId ? <div className="font-mono text-neutral-400">{r.renderId.slice(0, 8)}</div> : null}</td>
+                </tr>
+              ))}
+              {logs && logs.items.length === 0 && <tr><td colSpan={11} className="py-8 text-center text-neutral-500">No AI videos for these filters yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {logs && logs.total > PAGE && (
+          <div className="mt-4 flex items-center justify-end gap-3 text-sm">
+            <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-xl border border-[#E2D4DB] px-3 py-1.5 disabled:opacity-40">Previous</button>
+            <span className="text-neutral-500">{page * PAGE + 1}–{Math.min(logs.total, (page + 1) * PAGE)} of {logs.total}</span>
+            <button type="button" disabled={(page + 1) * PAGE >= logs.total} onClick={() => setPage(page + 1)} className="rounded-xl border border-[#E2D4DB] px-3 py-1.5 disabled:opacity-40">Next</button>
+          </div>
+        )}
+      </section>
+    </AdminPageFrame>
+  );
+}
+
 function AdminSettingsPage() {
   return <AdminPageFrame eyebrow="Settings" title="Platform settings" description="Review the environment-backed settings used by the Invita Videos platform."><div className="mt-6 grid gap-4 sm:grid-cols-2"><div className="rounded-3xl border border-[#ECD5E2] bg-white p-6"><div className="section-label text-left text-[#9B256D]">Access</div><h2 className="mt-2 font-heading text-2xl font-extrabold text-[#32113A]">Admin protection</h2><p className="mt-3 text-sm leading-6 text-neutral-600">Admin access is protected by the configured administrator email list. Backend API checks remain active even when the navigation is hidden.</p></div><div className="rounded-3xl border border-[#ECD5E2] bg-white p-6"><div className="section-label text-left text-[#9B256D]">Rendering</div><h2 className="mt-2 font-heading text-2xl font-extrabold text-[#32113A]">Video pipeline</h2><p className="mt-3 text-sm leading-6 text-neutral-600">Templates, music, uploads, MongoDB storage, reCAPTCHA, and the render worker are configured through deployment environment files.</p></div></div></AdminPageFrame>;
 }
@@ -1909,4 +2168,5 @@ export {
   AdminErrorLogsPage,
   AdminSettingsPage,
   AdminAudiencesPage,
+  AdminAIPage,
 };
