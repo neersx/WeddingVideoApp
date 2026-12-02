@@ -1,0 +1,97 @@
+{
+  "birthday-era-v1": {
+    "video": "/previews/birthday-era-v1.065f0232.webm",
+    "poster": "/previews/birthday-era-v1.065f0232.webp",
+    "duration": 20
+  },
+  "boarding-pass": {
+    "video": "/previews/boarding-pass.48a3954f.webm",
+    "poster": "/previews/boarding-pass.48a3954f.webp",
+    "duration": 15
+  },
+  "circle-the-date": {
+    "video": "/previews/circle-the-date.a71376a6.webm",
+    "poster": "/previews/circle-the-date.a71376a6.webp",
+    "duration": 15
+  },
+  "confetti-pop": {
+    "video": "/previews/confetti-pop.118a4889.webm",
+    "poster": "/previews/confetti-pop.118a4889.webp",
+    "duration": 20
+  },
+  "dreamwedds-emerald-nikah": {
+    "video": "/previews/dreamwedds-emerald-nikah.707c77ae.webm",
+    "poster": "/previews/dreamwedds-emerald-nikah.707c77ae.webp",
+    "duration": 30
+  },
+  "dreamwedds-royal-blush": {
+    "video": "/previews/dreamwedds-royal-blush.0bf2bb12.webm",
+    "poster": "/previews/dreamwedds-royal-blush.0bf2bb12.webp",
+    "duration": 30
+  },
+  "engagement-glow": {
+    "video": "/previews/engagement-glow.4349a2d6.webm",
+    "poster": "/previews/engagement-glow.4349a2d6.webp",
+    "duration": 20
+  },
+  "golden-hour": {
+    "video": "/previews/golden-hour.08d7a598.webm",
+    "poster": "/previews/golden-hour.08d7a598.webp",
+    "duration": 20
+  },
+  "heartbeat": {
+    "video": "/previews/heartbeat.ffda1013.webm",
+    "poster": "/previews/heartbeat.ffda1013.webp",
+    "duration": 20
+  },
+  "marigold": {
+    "video": "/previews/marigold.b9363516.webm",
+    "poster": "/previews/marigold.b9363516.webp",
+    "duration": 20
+  },
+  "midnight": {
+    "video": "/previews/midnight.35c4a40a.webm",
+    "poster": "/previews/midnight.35c4a40a.webp",
+    "duration": 20
+  },
+  "moonlit-garden": {
+    "video": "/previews/moonlit-garden.d50baeee.webm",
+    "poster": "/previews/moonlit-garden.d50baeee.webp",
+    "duration": 20
+  },
+  "poster": {
+    "video": "/previews/poster.f4f087f7.webm",
+    "poster": "/previews/poster.f4f087f7.webp",
+    "duration": 20
+  },
+  "ring-reveal": {
+    "video": "/previews/ring-reveal.c87bec82.webm",
+    "poster": "/previews/ring-reveal.c87bec82.webp",
+    "duration": 20
+  },
+  "royal-palace": {
+    "video": "/previews/royal-palace.35802460.webm",
+    "poster": "/previews/royal-palace.35802460.webp",
+    "duration": 20
+  },
+  "royal-scroll": {
+    "video": "/previews/royal-scroll.02050cf5.webm",
+    "poster": "/previews/royal-scroll.02050cf5.webp",
+    "duration": 20
+  },
+  "showcase": {
+    "video": "/previews/showcase.f7f7ba6f.webm",
+    "poster": "/previews/showcase.f7f7ba6f.webp",
+    "duration": 20
+  },
+  "story": {
+    "video": "/previews/story.6600dab4.webm",
+    "poster": "/previews/story.6600dab4.webp",
+    "duration": 20
+  },
+  "text-message": {
+    "video": "/previews/text-message.17e84eaf.webm",
+    "poster": "/previews/text-message.17e84eaf.webp",
+    "duration": 15
+  }
+}

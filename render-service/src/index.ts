@@ -108,7 +108,10 @@ const buildInputProps = (body: any) => {
     // DreamWedds compositions also have top-level defaults for Studio previews.
     // Pass the normalized nested payload explicitly so those defaults cannot
     // override the real partner wedding data at render time.
-    dreamwedds: body.dreamwedds || body.fields?.dreamwedds,
+    // Explicit null (not undefined): an undefined key is dropped when props are
+    // serialised, and the composition's demo couple in defaultProps would then
+    // replace the user's names (this hit web renders of Emerald Nikah).
+    dreamwedds: body.dreamwedds || body.fields?.dreamwedds || null,
     resolved: body.resolved || {},
     settings: body.settings || {},
     theme: body.theme || {version: 1, screens: {}},
@@ -118,9 +121,10 @@ const buildInputProps = (body: any) => {
   return {compositionId, inputProps};
 };
 
-// A render is valid if it carries a couple OR a data-driven fields bag.
+// A render is valid if it carries at least one name (birthdays have a single
+// person; the last name is optional) OR a data-driven fields bag.
 const hasRenderableSubject = (body: any) =>
-  (body?.couple?.partnerOne && body?.couple?.partnerTwo) ||
+  Boolean(String(body?.couple?.partnerOne || '').trim()) ||
   (body?.fields && Object.keys(body.fields).length > 0);
 
 const runRender = async (job: Job, body: any) => {

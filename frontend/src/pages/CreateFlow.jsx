@@ -30,10 +30,14 @@ import {
   Plus,
   Share2,
   Sparkles,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
+// Sample clip + thumbnail per template, made by scripts/generate_template_previews.py.
+import TEMPLATE_PREVIEWS from "@/templatePreviews.json";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
 
 // ───────────────────────────── configuration ─────────────────────────────
@@ -715,13 +719,19 @@ function PhotosSection({ f }) {
 
 function LookTile({ look, selected, needsPhoto, onSelect }) {
   const [c0, c1, c2] = [look.bg || "#32113A", look.swatch?.[1] || look.bg || "#6D3B63", look.swatch?.[2] || "#D4AF37"];
+  const poster = TEMPLATE_PREVIEWS[look.id]?.poster;
+  const [posterFailed, setPosterFailed] = useState(false);
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} className="w-[92px] shrink-0 text-center" data-testid={`look-${look.id}`}>
+    <button type="button" onClick={onSelect} aria-pressed={selected} className="w-[96px] shrink-0 text-center" data-testid={`look-${look.id}`}>
       <span
-        className={`relative block h-[128px] w-[92px] overflow-hidden rounded-2xl border-[2.5px] transition ${selected ? "border-[#C80A76] shadow-[0_0_0_3px_rgba(200,10,118,0.12)]" : "border-transparent"}`}
+        className={`relative block h-[170px] w-[96px] overflow-hidden rounded-2xl border-[2.5px] transition ${selected ? "border-[#C80A76] shadow-[0_0_0_3px_rgba(200,10,118,0.12)]" : "border-transparent"}`}
         style={{ background: `linear-gradient(165deg, ${c0} 0%, ${c1} 70%, ${c2} 130%)` }}
       >
-        <span className="absolute inset-x-0 top-[40%] px-1 text-center text-[17px] leading-5" style={{ color: look.text || "#fff", fontFamily: look.font || "serif" }}>{look.name}</span>
+        {poster && !posterFailed ? (
+          <img src={poster} alt="" loading="lazy" width="96" height="170" onError={() => setPosterFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <span className="absolute inset-x-0 top-[40%] px-1 text-center text-[17px] leading-5" style={{ color: look.text || "#fff", fontFamily: look.font || "serif" }}>{look.name}</span>
+        )}
         {selected && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-[#C80A76] text-white"><Check className="h-3 w-3" /></span>}
         {needsPhoto && <span className="absolute inset-x-1 bottom-1.5 rounded-full bg-black/45 px-1 py-0.5 text-[9px] font-semibold text-white">Needs a photo</span>}
       </span>
@@ -900,6 +910,51 @@ function LivePreview({ f, className = "" }) {
   );
 }
 
+/**
+ * The preview area: the selected look's real sample video ("Sample"), or the
+ * live mock-up with the user's own words ("Yours"). Falls back to "Yours" for
+ * templates without a generated preview.
+ */
+function PreviewPanel({ f, className = "" }) {
+  const preview = f.template ? TEMPLATE_PREVIEWS[f.template] : null;
+  const [tab, setTab] = useState("sample");
+  const [muted, setMuted] = useState(true);
+  const videoRef = useRef(null);
+  const showSample = Boolean(preview) && tab === "sample";
+  const toggleSound = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !muted;
+    setMuted(!muted);
+    if (muted) video.play().catch(() => {});
+  };
+  return (
+    <div className={className}>
+      {preview && (
+        <div className="mb-3 flex justify-center">
+          <div className="inline-flex rounded-full border border-[#ECD5E2] bg-white p-1 text-xs font-semibold" role="tablist" aria-label="Preview">
+            {[["sample", "Sample video"], ["yours", "With your details"]].map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-full px-3 py-1.5 transition ${tab === key ? "bg-[#32113A] text-white" : "text-[#7A6478]"}`} data-testid={`preview-tab-${key}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {showSample ? (
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.6rem] bg-[#32113A] shadow-[0_24px_60px_rgba(67,26,53,0.28)]">
+          <video key={preview.video} ref={videoRef} src={preview.video} poster={preview.poster} autoPlay muted={muted} loop playsInline preload="metadata" className="h-full w-full object-cover" aria-label={`Sample ${f.look?.name || ""} video`} data-testid="sample-video" />
+          <button type="button" onClick={toggleSound} className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur" aria-label={muted ? "Play sample with sound" : "Mute sample"}>
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} {muted ? "Sound" : "Mute"}
+          </button>
+          <span className="absolute left-3 top-3 rounded-full bg-black/45 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur">Sample · {f.look?.name}</span>
+        </div>
+      ) : (
+        <LivePreview f={f} />
+      )}
+      <p className="mt-2 text-center text-[11px] text-[#7A6478]">{showSample ? "A sample made with this look. Yours will use your names, date, photos and music." : "A quick mock-up with your details. The real video is animated with music."}</p>
+    </div>
+  );
+}
+
 function CreateBar({ f }) {
   const label = f.cost > 0 ? `Create my video · ${f.cost} credits` : "Create my video";
   return (
@@ -1015,7 +1070,7 @@ function MobileFlow({ f }) {
         {name === "photos" && (<><LookSection f={f} /><div><SectionTitle title="Photos" badge={f.usesPhotos ? <Optional /> : null} /><PhotosSection f={f} /></div></>)}
         {name === "review" && (
           <>
-            <LivePreview f={f} className="mx-auto max-w-[260px]" />
+            <PreviewPanel f={f} className="mx-auto max-w-[260px]" />
             <div><SectionTitle title="Look" /><LookSection f={f} /></div>
             <div><SectionTitle title="Music" badge={<Optional />} /><MusicSection f={f} /></div>
             <MoreOptions f={f} />
@@ -1050,9 +1105,7 @@ function DesktopFlow({ f }) {
       </div>
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="rounded-[2rem] bg-gradient-to-b from-[#FFF1F7] to-[#FFF8EE] p-6">
-          <div className="mb-3 flex justify-center"><span className="rounded-full border border-[#ECD5E2] bg-white px-3 py-1 text-xs font-medium text-[#32113A]">● Live preview · updates as you type</span></div>
-          <LivePreview f={f} className="mx-auto max-w-[300px]" />
-          <p className="mt-3 text-center text-xs text-[#7A6478]">9:16 · ready for Reels, Stories and WhatsApp</p>
+          <PreviewPanel f={f} className="mx-auto max-w-[300px]" />
         </div>
       </aside>
     </div>
