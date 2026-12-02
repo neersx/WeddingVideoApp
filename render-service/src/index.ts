@@ -5,6 +5,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import {bundle} from '@remotion/bundler';
 import {renderMedia, selectComposition} from '@remotion/renderer';
+import {rhythmForVideo} from './rhythm/analyze';
 import {DREAMWEDDS_COMPOSITION_BY_TEMPLATE} from './templates/dreamwedds/catalog';
 
 const PORT = Number(process.env.PORT || 4001);
@@ -125,7 +126,12 @@ const runRender = async (job: Job, body: any) => {
   try {
     const url = await bundling;
     stage = 'input_props';
-    const {compositionId, inputProps} = buildInputProps(body);
+    const {compositionId, inputProps} = buildInputProps(body) as {compositionId: string; inputProps: ReturnType<typeof buildInputProps>['inputProps'] & {rhythm?: Awaited<ReturnType<typeof rhythmForVideo>>}};
+    stage = 'rhythm';
+    // Beat map so templates can cut on the music. Never fatal: without it the
+    // templates use a steady grid.
+    inputProps.rhythm = await rhythmForVideo(inputProps.musicUrl, inputProps.durationInSeconds).catch(() => undefined);
+    if (inputProps.rhythm) logEvent('render.rhythm', {jobId: job.id, bpm: inputProps.rhythm.bpm, offsetSeconds: inputProps.rhythm.offsetSeconds, beats: inputProps.rhythm.beats.length});
     const requestedPreset = String(inputProps.qualityProfile?.x264Preset || '');
     const renderPreset = (X264_PRESETS.has(requestedPreset) ? requestedPreset : X264_PRESET) as any;
     const requestedCrf = Number(inputProps.qualityProfile?.crf);

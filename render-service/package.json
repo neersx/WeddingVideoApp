@@ -5,7 +5,8 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "studio": "remotion studio src/remotion/index.ts",
-    "test:styles": "node --import tsx --test src/templates/dreamwedds/styles.test.ts"
+    "test:styles": "node --import tsx --test src/templates/dreamwedds/styles.test.ts",
+    "test:rhythm": "node --import tsx --test src/rhythm/core.test.ts"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.290",

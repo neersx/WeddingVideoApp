@@ -70,6 +70,10 @@ export type ResolvedTheme = {
   }>;
 };
 
+import type {Rhythm} from '../rhythm/core';
+
+export type {Rhythm};
+
 export type WeddingProps = {
   couple: {partnerOne: string; partnerTwo: string};
   eventDate: string;
@@ -106,6 +110,10 @@ export type WeddingProps = {
   theme?: ResolvedTheme;
   templateVersion?: number;
   qualityProfile?: Record<string, unknown>;
+  // Beat map of the soundtrack for this video, from the render service. Absent
+  // when there is no music or it couldn't be analysed: templates fall back to
+  // a steady beat grid.
+  rhythm?: Rhythm;
 };
 
 export const defaultProps: WeddingProps = {

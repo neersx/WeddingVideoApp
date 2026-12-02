@@ -49,7 +49,7 @@ Works on Linux and macOS. Steps assume you cloned the repo to `~/dreamwedds`.
 | Node.js | 20.x LTS | Frontend + render-service |
 | Yarn | 1.22+ | Node package manager |
 | MongoDB | 6.x or 7.x | Database |
-| ffmpeg | any recent | Optional — for track re-encoding |
+| ffmpeg | any recent | Render service: beat-syncs videos to the music (without it, videos use a steady beat). Also used for track re-encoding |
 | Google Chrome / Chromium | any recent | Only needed if you skip Remotion's managed shell |
 
 #### Install prerequisites
