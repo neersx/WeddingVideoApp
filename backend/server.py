@@ -304,6 +304,54 @@ async def find_music_track(music_id: str):
 
 DEFAULT_TEMPLATE_DOCUMENTS = [
     {
+        "_id": "circle-the-date",
+        "id": "circle-the-date",
+        "name": "Circle the Date",
+        "desc": "Save-the-date: the wedding month builds in, the date is circled by hand, then bold editorial type lands on the beat.",
+        "category": "Wedding",
+        "style": "Editorial Save the Date",
+        "swatch": ["#FBF7F0", "#E9C3C0", "#C8323C", "#2B2420"],
+        "bg": "#FBF7F0",
+        "text": "#2B2420",
+        "font": "'Playfair Display', serif",
+        "defaultMusicId": "romantic",
+        "settings": {"minImages": 0, "maxImages": 1, "durations": [15, 20, 30], "usesPhotos": False, "pricing": {"default": 0, "byDuration": {}}},
+        "isActive": True,
+        "sortOrder": 1,
+    },
+    {
+        "_id": "text-message",
+        "id": "text-message",
+        "name": "Text Message",
+        "desc": "Save-the-date told as a text conversation: typing dots, a save-the-date card in the thread, and a delighted reply.",
+        "category": "Wedding",
+        "style": "Chat Save the Date",
+        "swatch": ["#F6F3EF", "#F3D9DC", "#3478F6", "#C9A15B"],
+        "bg": "#F6F3EF",
+        "text": "#1C1B1F",
+        "font": "'Inter', sans-serif",
+        "defaultMusicId": "wedding-romantic",
+        "settings": {"minImages": 0, "maxImages": 1, "durations": [15, 20, 30], "usesPhotos": False, "pricing": {"default": 0, "byDuration": {}}},
+        "isActive": True,
+        "sortOrder": 2,
+    },
+    {
+        "_id": "boarding-pass",
+        "id": "boarding-pass",
+        "name": "Boarding Pass",
+        "desc": "Destination save-the-date: a plane draws its route, a boarding pass fills itself in and a Save the Date stamp lands.",
+        "category": "Wedding",
+        "style": "Destination Save the Date",
+        "swatch": ["#BFE1F2", "#F7E6D6", "#1F2A44", "#E4572E"],
+        "bg": "#BFE1F2",
+        "text": "#1F2A44",
+        "font": "'Space Mono', monospace",
+        "defaultMusicId": "romantic-adventure",
+        "settings": {"minImages": 0, "maxImages": 1, "durations": [15, 20, 30], "usesPhotos": False, "pricing": {"default": 0, "byDuration": {}}},
+        "isActive": True,
+        "sortOrder": 3,
+    },
+    {
         "_id": "marigold",
         "id": "marigold",
         "name": "Marigold",
@@ -398,7 +446,7 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "royal-palace",
         "id": "royal-palace",
         "name": "Royal Palace",
-        "desc": "Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",
+        "desc": "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
         "category": "Wedding",
         "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"],
         "bg": "#0D3028",
@@ -406,6 +454,38 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "font": "'Cormorant Garamond', serif",
         "isActive": True,
         "sortOrder": 70,
+    },
+    {
+        "_id": "royal-scroll",
+        "id": "royal-scroll",
+        "name": "Royal Scroll",
+        "desc": "A royal proclamation: the wax seal splits, the parchment unrolls and the invitation, date and programme are written in calligraphy.",
+        "category": "Wedding",
+        "style": "Royal Proclamation",
+        "swatch": ["#4A0C1C", "#A3192F", "#F3E2BE", "#C9A15B"],
+        "bg": "#4A0C1C",
+        "text": "#F2DDA0",
+        "font": "'Allura', cursive",
+        "defaultMusicId": "tere-sang",
+        "settings": {"minImages": 0, "maxImages": 1, "durations": [20, 30], "pricing": {"default": 0, "byDuration": {}}},
+        "isActive": True,
+        "sortOrder": 71,
+    },
+    {
+        "_id": "moonlit-garden",
+        "id": "moonlit-garden",
+        "name": "Moonlit Garden",
+        "desc": "A night palace mirrored in a garden pool: moonrise, floating diyas, a walk through arches, portraits in a moonlit arch and sky lanterns.",
+        "category": "Wedding",
+        "style": "Moonlit Mughal Garden",
+        "swatch": ["#081428", "#1C3A5E", "#F4E2A6", "#E8D7A8"],
+        "bg": "#081428",
+        "text": "#F4E2A6",
+        "font": "'Allura', cursive",
+        "defaultMusicId": "romantic",
+        "settings": {"minImages": 0, "maxImages": 4, "durations": [20, 30], "pricing": {"default": 0, "byDuration": {}}},
+        "isActive": True,
+        "sortOrder": 72,
     },
     {
         "_id": "dreamwedds-royal-blush",
@@ -1071,6 +1151,7 @@ class _InMemoryDB:
         self.pack_discounts = _InMemoryCollection()
         self.error_logs = _InMemoryCollection()
         self.api_clients = _InMemoryCollection(unique_fields=[("hashedKey",)])
+        self.app_config = _InMemoryCollection()
 
 
 client = None
@@ -1238,6 +1319,15 @@ class MusicUpdateRequest(BaseModel):
 
 class TemplateSettingsRequest(BaseModel):
     settings: Dict[str, Any] = Field(default_factory=dict)
+
+
+class CreateFlowConfigRequest(BaseModel):
+    # {event: {"default" | audience: templateId | null}}; null/"" clears an override.
+    defaults: Dict[str, Dict[str, Optional[str]]]
+
+
+class TemplateAudiencesRequest(BaseModel):
+    audiences: List[str]
 
 
 class CategoryFormRequest(BaseModel):
@@ -2182,10 +2272,48 @@ async def _attach_template_render_counts(templates):
     return templates
 
 
+# Audience tags (facets.cultures) for the built-in templates. The create flow
+# shows looks tagged for the visitor's region first, then "universal" ones.
+# Values: "us", "indian", "muslim", "universal". Admins can change them per
+# template; seeding only fills them in where they are still empty.
+DEFAULT_TEMPLATE_CULTURES = {
+    "circle-the-date": ["us"],
+    "text-message": ["us"],
+    "boarding-pass": ["us"],
+    "marigold": ["indian"],
+    "royal-palace": ["indian", "muslim"],
+    "royal-scroll": ["indian", "muslim"],
+    "moonlit-garden": ["indian", "muslim"],
+    "dreamwedds-royal-blush": ["indian"],
+    "dreamwedds-emerald-nikah": ["muslim"],
+    "midnight": ["universal"],
+    "heartbeat": ["universal"],
+    "story": ["universal"],
+    "poster": ["universal"],
+    "showcase": ["universal"],
+    "engagement-glow": ["universal"],
+    "ring-reveal": ["universal"],
+    "confetti-pop": ["universal"],
+    "birthday-era-v1": ["universal"],
+    "golden-hour": ["universal"],
+    "from-my-heart-cinematic": ["universal"],
+    "forever-special": ["universal"],
+    "journey": ["universal"],
+    "cascade": ["universal"],
+}
+
+
+# Previous built-in descriptions, replaced on startup when still unedited.
+REPLACED_TEMPLATE_DESCRIPTIONS = {
+    "royal-palace": ("Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",),
+}
+
+
 async def seed_default_templates():
     now = datetime.now(timezone.utc).isoformat()
     for template in DEFAULT_TEMPLATE_DOCUMENTS:
         existing = await db.templates.find_one({"_id": template["_id"]})
+        cultures = DEFAULT_TEMPLATE_CULTURES.get(template["_id"], [])
         if existing:
             # Backfill additive template metadata. The legacy category remains
             # authoritative for form selection until every client has migrated.
@@ -2196,6 +2324,12 @@ async def seed_default_templates():
                 updates["primaryCategoryId"] = re.sub(r"[^a-z0-9]+", "-", str(existing.get("category") or "Wedding").lower()).strip("-")
             if not existing.get("facets"):
                 updates["facets"] = _serialize_template(existing)["facets"]
+            # Refresh built-in copy that changed in a redesign, unless an admin edited it.
+            if existing.get("desc") in REPLACED_TEMPLATE_DESCRIPTIONS.get(template["_id"], ()):
+                updates["desc"] = template["desc"]
+            existing_facets = updates.get("facets") or existing.get("facets") or {}
+            if cultures and not existing_facets.get("cultures"):
+                updates["facets"] = {**existing_facets, "cultures": cultures}
             if not existing.get("screens"):
                 updates["screens"] = DEFAULT_TEMPLATE_SCREENS
             if template["_id"] == "dreamwedds-emerald-nikah":
@@ -2210,7 +2344,7 @@ async def seed_default_templates():
         doc = dict(template)
         serialized = _serialize_template(doc)
         doc["primaryCategoryId"] = serialized["primaryCategoryId"]
-        doc["facets"] = serialized["facets"]
+        doc["facets"] = {**serialized["facets"], "cultures": serialized["facets"].get("cultures") or cultures}
         doc["screens"] = DEFAULT_TEMPLATE_SCREENS
         doc["assetSetVersion"] = 1
         doc["created_at"] = now
@@ -2489,7 +2623,9 @@ def resolve_template_form(template_doc, category_doc):
                 "pricing": settings.get("pricing") or {"default": 0, "byDuration": {}},
             },
             "photos": {
-                "enabled": "photos" in shared_steps,
+                # A template can opt out of photos entirely (settings.usesPhotos
+                # = false), e.g. text-only save-the-dates.
+                "enabled": "photos" in shared_steps and settings.get("usesPhotos", True) is not False,
                 "minImages": int(settings.get("minImages") or 1),
                 "maxImages": int(settings.get("maxImages") or 6),
                 "imagesPerDuration": settings.get("imagesPerDuration") or {},
@@ -3024,6 +3160,97 @@ async def admin_list_templates(_: GoogleUser = Depends(require_admin_user)):
     templates = await _attach_template_render_counts([_serialize_template(d) for d in docs])
     templates.sort(key=lambda t: (t["category"].lower(), t["sortOrder"], t["name"].lower()))
     return templates
+
+
+# ───────────── Audiences and create-flow default looks ─────────────
+# Audience tags live on each template as facets.cultures. The website detects a
+# visitor's audience (us / indian / muslim) from their browser and shows looks
+# tagged for them first, then "universal" ones. Admins set the tags and the
+# default look per event and audience in Admin → Audiences & defaults.
+AUDIENCES = [
+    {"id": "us", "label": "United States", "detected": True},
+    {"id": "indian", "label": "Indian", "detected": True},
+    {"id": "muslim", "label": "Muslim", "detected": True},
+    {"id": "universal", "label": "Universal", "detected": False},
+]
+AUDIENCE_IDS = {a["id"] for a in AUDIENCES}
+DETECTED_AUDIENCE_IDS = {a["id"] for a in AUDIENCES if a["detected"]}
+CREATE_FLOW_EVENTS = [
+    {"id": "wedding", "label": "Wedding", "categories": ["Wedding", "DreamWedds"]},
+    {"id": "engagement", "label": "Engagement", "categories": ["Engagement"]},
+    {"id": "birthday", "label": "Birthday", "categories": ["Birthday"]},
+]
+# Built-in defaults; admin choices are layered on top.
+DEFAULT_CREATE_FLOW_LOOKS = {
+    "wedding": {"default": "royal-palace", "us": "circle-the-date"},
+    "engagement": {"default": "ring-reveal"},
+    "birthday": {"default": "confetti-pop"},
+}
+
+
+async def load_create_flow_defaults() -> Dict[str, Dict[str, str]]:
+    doc = await db.app_config.find_one({"_id": "create_flow"})
+    stored = (doc or {}).get("defaults") or {}
+    merged = {}
+    for event in CREATE_FLOW_EVENTS:
+        looks = dict(DEFAULT_CREATE_FLOW_LOOKS.get(event["id"], {}))
+        for key, value in (stored.get(event["id"]) or {}).items():
+            if value:
+                looks[key] = value
+            elif key != "default":
+                looks.pop(key, None)  # admin cleared this audience's override
+        merged[event["id"]] = looks
+    return merged
+
+
+@api_router.get("/create-flow/config")
+async def get_create_flow_config():
+    return {"audiences": AUDIENCES, "events": CREATE_FLOW_EVENTS, "defaults": await load_create_flow_defaults()}
+
+
+@api_router.put("/admin/create-flow/config")
+async def admin_update_create_flow_config(req: CreateFlowConfigRequest, _: GoogleUser = Depends(require_admin_user)):
+    events = {event["id"]: event for event in CREATE_FLOW_EVENTS}
+    cleaned: Dict[str, Dict[str, Optional[str]]] = {}
+    for event_id, looks in req.defaults.items():
+        event = events.get(event_id)
+        if not event:
+            raise HTTPException(status_code=400, detail=f"Unknown event: {event_id}")
+        cleaned[event_id] = {}
+        for key, template_id in looks.items():
+            if key != "default" and key not in DETECTED_AUDIENCE_IDS:
+                raise HTTPException(status_code=400, detail=f"Unknown audience: {key}")
+            template_id = (template_id or "").strip() or None
+            if key == "default" and not template_id:
+                raise HTTPException(status_code=400, detail=f"{event['label']} needs a default look for everyone")
+            if template_id:
+                template = await db.templates.find_one({"_id": template_id})
+                if not template or template.get("isActive") is False:
+                    raise HTTPException(status_code=400, detail=f"Template '{template_id}' is not an active template")
+                if template.get("category") not in event["categories"]:
+                    raise HTTPException(status_code=400, detail=f"'{template.get('name', template_id)}' is not a {event['label'].lower()} template")
+            cleaned[event_id][key] = template_id
+    now = datetime.now(timezone.utc).isoformat()
+    if await db.app_config.find_one({"_id": "create_flow"}):
+        await db.app_config.update_one({"_id": "create_flow"}, {"$set": {"defaults": cleaned, "updated_at": now}})
+    else:
+        await db.app_config.insert_one({"_id": "create_flow", "defaults": cleaned, "updated_at": now})
+    return {"audiences": AUDIENCES, "events": CREATE_FLOW_EVENTS, "defaults": await load_create_flow_defaults()}
+
+
+@api_router.put("/admin/templates/{template_id}/audiences")
+async def admin_update_template_audiences(template_id: str, req: TemplateAudiencesRequest, _: GoogleUser = Depends(require_admin_user)):
+    existing = await db.templates.find_one({"_id": template_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Template not found")
+    audiences = list(dict.fromkeys(a.strip().lower() for a in req.audiences if a and a.strip()))
+    unknown = [a for a in audiences if a not in AUDIENCE_IDS]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown audience: {', '.join(unknown)}")
+    facets = dict(_serialize_template(existing)["facets"])
+    facets["cultures"] = audiences
+    await db.templates.update_one({"_id": template_id}, {"$set": {"facets": facets, "updated_at": datetime.now(timezone.utc).isoformat()}})
+    return _serialize_template(await db.templates.find_one({"_id": template_id}))
 
 
 @api_router.patch("/admin/templates/{template_id}")

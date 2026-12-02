@@ -38,9 +38,10 @@ import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha
 
 // ───────────────────────────── configuration ─────────────────────────────
 
-// `defaultLook` is chosen for how well it reads with no photos at all, and is
-// free at every length. `categories` are the server template categories shown
-// as looks for the event.
+// `defaultLook` is the fallback default: it reads well with no photos at all
+// and is free at every length. `defaultLookFor` may pick an audience-specific
+// one instead (see AUDIENCE_DEFAULT_LOOKS). `categories` are the server
+// template categories shown as looks for the event.
 const EVENTS = [
   {
     id: "wedding",
@@ -95,6 +96,43 @@ const EVENT_BY_ID = Object.fromEntries(EVENTS.map((event) => [event.id, event]))
 
 // Looks that rely on the guest's own photos: without one they render mostly
 // empty. Checked by rendering every template with no photos.
+// Default look per event and audience. Admins set these in Admin → Audiences &
+// defaults (served by /create-flow/config); this table is only the fallback
+// if that request fails.
+const FALLBACK_DEFAULT_LOOKS = {
+  wedding: { us: "circle-the-date" },
+};
+const defaultLookFor = (event, audience, configured) =>
+  configured?.[event.id]?.[audience] || configured?.[event.id]?.default || FALLBACK_DEFAULT_LOOKS[event.id]?.[audience] || event.defaultLook;
+
+// Who the visitor probably is, from their browser's time zone and language
+// (no IP lookup). Matches the templates' `facets.cultures` tags: "us",
+// "indian", "muslim". `?audience=` overrides it, which also helps testing.
+const MUSLIM_MAJORITY_ZONES = /^(Asia\/(Karachi|Dhaka|Dubai|Riyadh|Qatar|Kuwait|Bahrain|Muscat|Jakarta|Kuala_Lumpur|Tehran|Baghdad|Amman|Beirut)|Africa\/(Cairo|Casablanca|Algiers|Tunis)|Europe\/Istanbul)$/;
+function detectAudience() {
+  try {
+    const param = new URLSearchParams(window.location.search).get("audience");
+    if (["us", "indian", "muslim"].includes(param)) return param;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const langs = (navigator.languages || [navigator.language || ""]).map((l) => l.toLowerCase());
+    if (zone === "Asia/Kolkata" || zone === "Asia/Calcutta" || langs.some((l) => l.endsWith("-in"))) return "indian";
+    if (MUSLIM_MAJORITY_ZONES.test(zone)) return "muslim";
+    if (zone.startsWith("America/") && (langs.some((l) => l === "en-us" || l === "es-us") || langs.every((l) => !l.includes("-")))) return "us";
+    if (langs.some((l) => l.endsWith("-us"))) return "us";
+  } catch {
+    // Fall through: no preference.
+  }
+  return null;
+}
+const AUDIENCE = detectAudience();
+// 0 = made for this visitor, 1 = universal or untagged, 2 = made for someone else.
+const audienceRank = (look) => {
+  const tags = look.facets?.cultures || [];
+  if (AUDIENCE && tags.includes(AUDIENCE)) return 0;
+  if (!tags.length || tags.includes("universal")) return 1;
+  return 2;
+};
+
 const NEEDS_PHOTO = new Set(["poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"]);
 
 const STEPS = ["event", "basics", "photos", "review"];
@@ -168,6 +206,7 @@ function useCreateFlow() {
   const [eventId, setEventId] = useState(EVENT_BY_ID[requestedEvent] ? requestedEvent : null);
   const [step, setStep] = useState(EVENT_BY_ID[requestedEvent] ? 1 : 0);
   const [templates, setTemplates] = useState(null);
+  const [lookDefaults, setLookDefaults] = useState(null);
   const [template, setTemplate] = useState(null);
   const [manifest, setManifest] = useState(null);
 
@@ -205,13 +244,16 @@ function useCreateFlow() {
     return templates
       .filter((item) => event.categories.includes(item.category) && item.isActive !== false)
       .sort((a, b) => {
-        if (a.id === event.defaultLook) return -1;
-        if (b.id === event.defaultLook) return 1;
+        const preferred = defaultLookFor(event, AUDIENCE, lookDefaults);
+        if (a.id === preferred) return -1;
+        if (b.id === preferred) return 1;
+        const audienceOrder = audienceRank(a) - audienceRank(b);
+        if (audienceOrder) return audienceOrder;
         const needA = NEEDS_PHOTO.has(a.id) ? 1 : 0;
         const needB = NEEDS_PHOTO.has(b.id) ? 1 : 0;
         return needA - needB || (a.sortOrder || 100) - (b.sortOrder || 100);
       });
-  }, [templates, event]);
+  }, [templates, event, lookDefaults]);
   const look = looks.find((item) => item.id === template) || null;
 
   // Server-resolved limits for the chosen look (lengths, photo caps, credit cost).
@@ -225,13 +267,21 @@ function useCreateFlow() {
   const cost = costOf(duration);
   const insufficientCredits = cost > 0 && (walletBalance == null || walletBalance < cost);
   const maxPhotos = Number(photoCfg?.imagesPerDuration?.[String(duration)]) || photoCfg?.maxImages || 6;
-  const needsPhoto = Boolean(template && NEEDS_PHOTO.has(template));
+  // Some looks (e.g. the text-message save-the-date) don't use photos at all.
+  const usesPhotos = photoCfg?.enabled !== false;
+  const needsPhoto = Boolean(template && usesPhotos && NEEDS_PHOTO.has(template));
   const signedIn = Boolean(user && credential && !isTokenExpired(credential));
 
   // ---- loading ----
   useEffect(() => {
     let cancelled = false;
-    axios.get(`${API}/templates`).then((r) => { if (!cancelled) setTemplates(Array.isArray(r.data) ? r.data : []); }).catch(() => { if (!cancelled) setTemplates([]); });
+    // Load the admin's default looks with the templates, so the pre-selected
+    // look is never picked before those settings arrive.
+    Promise.allSettled([axios.get(`${API}/templates`), axios.get(`${API}/create-flow/config`)]).then(([list, config]) => {
+      if (cancelled) return;
+      if (config.status === "fulfilled") setLookDefaults(config.value.data?.defaults || null);
+      setTemplates(list.status === "fulfilled" && Array.isArray(list.value.data) ? list.value.data : []);
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -252,8 +302,8 @@ function useCreateFlow() {
   useEffect(() => {
     if (!event || !looks.length) return;
     if (looks.some((item) => item.id === template)) return;
-    setTemplate((looks.find((item) => item.id === event.defaultLook) || looks[0]).id);
-  }, [event, looks, template]);
+    setTemplate((looks.find((item) => item.id === defaultLookFor(event, AUDIENCE, lookDefaults)) || looks.find((item) => item.id === event.defaultLook) || looks[0]).id);
+  }, [event, looks, template, lookDefaults]);
 
   useEffect(() => {
     if (!template) { setManifest(null); return undefined; }
@@ -389,7 +439,7 @@ function useCreateFlow() {
         venue: { name: venueName.trim(), city: city.trim() },
         message: message.trim(),
         displayMessage: event.displayMessage,
-        photos,
+        photos: usesPhotos ? photos : [],
         musicId: musicId || null,
         schedule: event.id === "wedding" ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
         durationInSeconds: Number(duration) || 20,
@@ -418,7 +468,7 @@ function useCreateFlow() {
         toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not start your video. Please try again.");
       }
     }
-  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, usesPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video": checks everything in the order the person would fix it.
   const create = async () => {
@@ -495,7 +545,7 @@ function useCreateFlow() {
   return {
     user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
     partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, uploading, musicId,
-    cost, costOf, insufficientCredits, maxPhotos, needsPhoto, walletBalance, loginOpen, topUpOpen,
+    cost, costOf, insufficientCredits, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
     setPartnerOne, setPartnerTwo, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
     setMusicId: (value) => { setMusicId(value); setMusicTouched(true); },
@@ -616,6 +666,14 @@ function BasicsSection({ f }) {
 function PhotosSection({ f }) {
   const inputRef = useRef(null);
   const { photos, maxPhotos, uploading } = f;
+  if (!f.usesPhotos) {
+    return (
+      <p className="rounded-2xl border border-[#ECD5E2] bg-white px-4 py-3 text-sm leading-6 text-[#7A6478]">
+        <span className="font-semibold text-[#32113A]">{f.look?.name || "This look"}</span> doesn't use photos — it's built from your names, date and city.
+        {photos.length ? " Your photos are kept in case you switch to another look." : ""}
+      </p>
+    );
+  }
   return (
     <div>
       {photos.length > 0 && (
@@ -928,7 +986,7 @@ function ProgressBar({ step }) {
 const MOBILE_COPY = {
   event: { title: "What are you celebrating?", hint: "Pick one. We'll choose a beautiful look and music for you." },
   basics: { title: "Tell us the basics", hint: "Just the essentials. You can fine-tune later." },
-  photos: { title: "Add photos", hint: "Optional — skip this and we'll use a designed background." },
+  photos: { title: "Choose a style", hint: "Pick a look. Some use your photos — adding them is optional." },
   review: { title: "Here's your video", hint: "Looks and music are already chosen. Change anything you like." },
 };
 
@@ -954,7 +1012,7 @@ function MobileFlow({ f }) {
       <div className="mt-5 space-y-5">
         {name === "event" && <EventPicker f={f} />}
         {name === "basics" && <BasicsSection f={f} />}
-        {name === "photos" && (<><PhotosSection f={f} /><div><SectionTitle title="Choose a style" /><LookSection f={f} /></div></>)}
+        {name === "photos" && (<><LookSection f={f} /><div><SectionTitle title="Photos" badge={f.usesPhotos ? <Optional /> : null} /><PhotosSection f={f} /></div></>)}
         {name === "review" && (
           <>
             <LivePreview f={f} className="mx-auto max-w-[260px]" />
@@ -965,7 +1023,7 @@ function MobileFlow({ f }) {
         )}
       </div>
       <div className="mt-7">
-        {name === "review" ? <CreateBar f={f} /> : name !== "event" && <PrimaryButton onClick={next} data-testid="continue-btn">{name === "photos" && !f.photos.length && !f.needsPhoto ? "Skip for now" : "Continue"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></PrimaryButton>}
+        {name === "review" ? <CreateBar f={f} /> : name !== "event" && <PrimaryButton onClick={next} data-testid="continue-btn">{name === "photos" && f.usesPhotos && !f.photos.length && !f.needsPhoto ? "Skip photos" : "Continue"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></PrimaryButton>}
       </div>
     </div>
   );

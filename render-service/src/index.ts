@@ -82,6 +82,11 @@ const buildInputProps = (body: any) => {
     'forever-special': 'ForeverSpecial',
     journey: 'Journey',
     cascade: 'Cascade',
+    'royal-scroll': 'RoyalScroll',
+    'moonlit-garden': 'MoonlitGarden',
+    'circle-the-date': 'ConceptCalendarCircle',
+    'text-message': 'ConceptTextInvite',
+    'boarding-pass': 'ConceptBoardingPass',
   };
   const compositionId = compMap[template] || 'Marigold';
   const inputProps = {

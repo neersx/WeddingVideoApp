@@ -887,6 +887,7 @@ const AdminApiClientsPage = lazyAdminPage("AdminApiClientsPage");
 const AdminRendersPage = lazyAdminPage("AdminRendersPage");
 const AdminErrorLogsPage = lazyAdminPage("AdminErrorLogsPage");
 const AdminSettingsPage = lazyAdminPage("AdminSettingsPage");
+const AdminAudiencesPage = lazyAdminPage("AdminAudiencesPage");
 
 function RequireUserGate({ children }) {
   const { user, credential } = useAuth();
@@ -1282,6 +1283,7 @@ function App() {
           <Route path="/admin/renders" element={<AdminGate><AdminRendersPage /></AdminGate>} />
           <Route path="/admin/error-logs" element={<AdminGate><AdminErrorLogsPage /></AdminGate>} />
           <Route path="/admin/settings" element={<AdminGate><AdminSettingsPage /></AdminGate>} />
+          <Route path="/admin/audiences" element={<AdminGate><AdminAudiencesPage /></AdminGate>} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>

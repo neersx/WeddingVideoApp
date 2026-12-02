@@ -26,6 +26,7 @@ const ADMIN_TABS = [
   ["/admin/music", "Music"],
   ["/admin/template-assets", "Template assets"],
   ["/admin/template-settings", "Template settings"],
+  ["/admin/audiences", "Audiences & defaults"],
   ["/admin/credit-packs", "Credit packs"],
   ["/admin/categories", "Category forms"],
   ["/admin/users", "Users"],
@@ -973,6 +974,140 @@ function AdminErrorLogsPage() {
   </AdminPageFrame>;
 }
 
+// Audience tags (facets.cultures) and the default look per event and audience.
+// The create flow shows looks tagged for the visitor's audience first, then
+// "Universal" ones; the default look is what's pre-selected for them.
+function AdminAudiencesPage() {
+  const { credential } = useAuth();
+  const authHeader = useMemo(() => ({ headers: { Authorization: `Bearer ${credential}` } }), [credential]);
+  const [config, setConfig] = useState(null);
+  const [templates, setTemplates] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [savingDefaults, setSavingDefaults] = useState(false);
+  const [savingTagId, setSavingTagId] = useState(null);
+  const [eventFilter, setEventFilter] = useState("wedding");
+
+  const load = useCallback(() => {
+    Promise.all([axios.get(`${API}/create-flow/config`), axios.get(`${API}/admin/templates`, authHeader)])
+      .then(([cfg, list]) => {
+        setConfig(cfg.data);
+        setDraft(cfg.data.defaults || {});
+        setTemplates(list.data);
+      })
+      .catch(() => { setConfig({ audiences: [], events: [], defaults: {} }); setTemplates([]); toast.error("Could not load audience settings"); });
+  }, [authHeader]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!config || !templates) {
+    return <AdminPageFrame eyebrow="Audiences" title="Audiences & defaults" description="Loading…"><div className="mt-6 h-40 animate-pulse rounded-3xl bg-[#F3E8F0]" /></AdminPageFrame>;
+  }
+
+  const detected = config.audiences.filter((a) => a.detected);
+  const looksFor = (event) => templates.filter((t) => event.categories.includes(t.category)).sort((a, b) => (a.sortOrder || 100) - (b.sortOrder || 100));
+  const setLook = (eventId, key, value) => setDraft((d) => ({ ...d, [eventId]: { ...(d[eventId] || {}), [key]: value || null } }));
+  const selectClass = "w-full rounded-xl border border-[#E2D4DB] bg-white px-3 py-2 text-sm text-[#32113A] outline-none focus:border-[#B22176]";
+
+  const saveDefaults = async () => {
+    setSavingDefaults(true);
+    try {
+      const payload = Object.fromEntries(config.events.map((event) => [event.id, Object.fromEntries(["default", ...detected.map((a) => a.id)].map((key) => [key, draft[event.id]?.[key] || null]))]));
+      const { data } = await axios.put(`${API}/admin/create-flow/config`, { defaults: payload }, authHeader);
+      setConfig(data);
+      setDraft(data.defaults);
+      toast.success("Default looks saved");
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save default looks");
+    } finally {
+      setSavingDefaults(false);
+    }
+  };
+
+  const toggleTag = async (template, audienceId) => {
+    const current = template.facets?.cultures || [];
+    const next = current.includes(audienceId) ? current.filter((a) => a !== audienceId) : [...current, audienceId];
+    setSavingTagId(template.id);
+    setTemplates((list) => list.map((t) => (t.id === template.id ? { ...t, facets: { ...(t.facets || {}), cultures: next } } : t)));
+    try {
+      await axios.put(`${API}/admin/templates/${template.id}/audiences`, { audiences: next }, authHeader);
+    } catch (error) {
+      setTemplates((list) => list.map((t) => (t.id === template.id ? template : t)));
+      toast.error(error?.response?.data?.detail || "Could not update tags");
+    } finally {
+      setSavingTagId(null);
+    }
+  };
+
+  const eventTabs = [...config.events, { id: "other", label: "Other", categories: [] }];
+  const filterEvent = eventTabs.find((e) => e.id === eventFilter) || eventTabs[0];
+  const eventCategories = config.events.flatMap((e) => e.categories);
+  const tagRows = (filterEvent.id === "other" ? templates.filter((t) => !eventCategories.includes(t.category)) : looksFor(filterEvent));
+
+  return (
+    <AdminPageFrame eyebrow="Audiences" title="Audiences & defaults" description="Tag templates for the audiences they suit, and choose which look is pre-selected for each event. Visitors are matched to an audience from their browser's time zone and language; they see looks tagged for them first, then Universal ones, then the rest.">
+      <section className="mt-6 rounded-3xl border border-[#ECD5E2] bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Default look per event</h2>
+            <p className="mt-1 text-sm text-neutral-500">"Everyone" applies when no audience is detected or no override is set.</p>
+          </div>
+          <button type="button" onClick={saveDefaults} disabled={savingDefaults} className="rounded-xl bg-[#32113A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60" data-testid="save-defaults-btn">{savingDefaults ? "Saving…" : "Save defaults"}</button>
+        </div>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead><tr className="text-xs uppercase tracking-[0.12em] text-neutral-500"><th className="py-2 pr-4">Event</th><th className="py-2 pr-4">Everyone</th>{detected.map((a) => <th key={a.id} className="py-2 pr-4">{a.label}</th>)}</tr></thead>
+            <tbody>
+              {config.events.map((event) => {
+                const options = looksFor(event);
+                return (
+                  <tr key={event.id} className="border-t border-[#F1E3EC]">
+                    <td className="py-3 pr-4 font-semibold text-[#32113A]">{event.label}</td>
+                    <td className="py-3 pr-4"><select className={selectClass} value={draft[event.id]?.default || ""} onChange={(e) => setLook(event.id, "default", e.target.value)} data-testid={`default-${event.id}-default`}>{options.map((t) => <option key={t.id} value={t.id} disabled={t.isActive === false}>{t.name}{t.isActive === false ? " (inactive)" : ""}</option>)}</select></td>
+                    {detected.map((a) => (
+                      <td key={a.id} className="py-3 pr-4">
+                        <select className={selectClass} value={draft[event.id]?.[a.id] || ""} onChange={(e) => setLook(event.id, a.id, e.target.value)} data-testid={`default-${event.id}-${a.id}`}>
+                          <option value="">Same as everyone</option>
+                          {options.map((t) => <option key={t.id} value={t.id} disabled={t.isActive === false}>{t.name}{(t.facets?.cultures || []).includes(a.id) ? " ★" : ""}</option>)}
+                        </select>
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs text-neutral-500">★ marks looks already tagged for that audience. Defaults that rely on photos (Poster, Story, Birthday Era, Golden Hour, Royal Blush, Emerald Nikah) ask the visitor for a photo.</p>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-[#ECD5E2] bg-white p-6">
+        <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Audience tags</h2>
+        <p className="mt-1 text-sm text-neutral-500">Changes save as you tick. A template can suit several audiences.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {eventTabs.map((e) => <button key={e.id} type="button" onClick={() => setEventFilter(e.id)} className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${eventFilter === e.id ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-600"}`}>{e.label}</button>)}
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead><tr className="text-xs uppercase tracking-[0.12em] text-neutral-500"><th className="py-2 pr-4">Template</th>{config.audiences.map((a) => <th key={a.id} className="py-2 pr-4 text-center">{a.label}</th>)}</tr></thead>
+            <tbody>
+              {tagRows.map((t) => (
+                <tr key={t.id} className="border-t border-[#F1E3EC]">
+                  <td className="py-3 pr-4"><div className="font-semibold text-[#32113A]">{t.name}</div><div className="text-xs text-neutral-500">{t.category}{t.isActive === false ? " · inactive" : ""}</div></td>
+                  {config.audiences.map((a) => (
+                    <td key={a.id} className="py-3 pr-4 text-center">
+                      <input type="checkbox" className="h-4 w-4 accent-[#C80A76]" checked={(t.facets?.cultures || []).includes(a.id)} disabled={savingTagId === t.id} onChange={() => toggleTag(t, a.id)} aria-label={`${t.name}: ${a.label}`} data-testid={`tag-${t.id}-${a.id}`} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {!tagRows.length && <tr><td colSpan={config.audiences.length + 1} className="py-6 text-center text-neutral-500">No templates in this group.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </AdminPageFrame>
+  );
+}
+
 function AdminSettingsPage() {
   return <AdminPageFrame eyebrow="Settings" title="Platform settings" description="Review the environment-backed settings used by the Invita Videos platform."><div className="mt-6 grid gap-4 sm:grid-cols-2"><div className="rounded-3xl border border-[#ECD5E2] bg-white p-6"><div className="section-label text-left text-[#9B256D]">Access</div><h2 className="mt-2 font-heading text-2xl font-extrabold text-[#32113A]">Admin protection</h2><p className="mt-3 text-sm leading-6 text-neutral-600">Admin access is protected by the configured administrator email list. Backend API checks remain active even when the navigation is hidden.</p></div><div className="rounded-3xl border border-[#ECD5E2] bg-white p-6"><div className="section-label text-left text-[#9B256D]">Rendering</div><h2 className="mt-2 font-heading text-2xl font-extrabold text-[#32113A]">Video pipeline</h2><p className="mt-3 text-sm leading-6 text-neutral-600">Templates, music, uploads, MongoDB storage, reCAPTCHA, and the render worker are configured through deployment environment files.</p></div></div></AdminPageFrame>;
 }
@@ -1077,7 +1212,7 @@ function AdminEditTemplateModal({ template, credential, musicTracks, onClose, on
 
           <section className="border-t border-[#EADCE3] pt-6">
             <h3 className="font-heading text-lg font-extrabold text-[#32113A]">Classification tags</h3>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[["contentTypes", "Content types"], ["occasions", "Occasions"], ["ceremonies", "Ceremonies"], ["cultures", "Cultures"], ["styles", "Styles"], ["themes", "Themes"]].map(([key, label]) => <label key={key} className="text-xs font-semibold text-neutral-500">{label}<input className={`${inputClass} mt-1`} value={draft.facets[key] || ""} onChange={(event) => setDraft((current) => ({ ...current, facets: { ...current.facets, [key]: event.target.value } }))} placeholder="Comma separated" /></label>)}</div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[["contentTypes", "Content types"], ["occasions", "Occasions"], ["ceremonies", "Ceremonies"], ["cultures", "Cultures"], ["styles", "Styles"], ["themes", "Themes"]].map(([key, label]) => <label key={key} className="text-xs font-semibold text-neutral-500">{label}<input className={`${inputClass} mt-1`} value={draft.facets[key] || ""} onChange={(event) => setDraft((current) => ({ ...current, facets: { ...current.facets, [key]: event.target.value } }))} placeholder={key === "cultures" ? "us, indian, muslim, universal" : "Comma separated"} /></label>)}</div>
           </section>
 
           <section className="border-t border-[#EADCE3] pt-6">
@@ -1773,4 +1908,5 @@ export {
   AdminRendersPage,
   AdminErrorLogsPage,
   AdminSettingsPage,
+  AdminAudiencesPage,
 };

@@ -25,7 +25,9 @@ export const KineticText: React.FC<{
   stagger?: number;
   motion?: TextMotion;
   style?: React.CSSProperties;
-}> = ({text, start = 0, stagger = 4, motion = 'rise', style}) => {
+  /** Extra style for each word/letter (e.g. a gold-foil gradient per letter). */
+  unitStyle?: (index: number) => React.CSSProperties;
+}> = ({text, start = 0, stagger = 4, motion = 'rise', style, unitStyle}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const units = motion === 'letters' ? Array.from(text) : text.split(/(\s+)/);
@@ -48,7 +50,7 @@ export const KineticText: React.FC<{
         }
         const settledUnit = local >= fps * 0.55 && (motion !== 'pop' || local >= fps * 1.2);
         return (
-          <span key={i} style={settledUnit ? {display: 'inline-block'} : local < 0 ? {display: 'inline-block', opacity: 0} : {display: 'inline-block', opacity: motion === 'pop' ? Math.min(1, t * 2) : t, transform, filter}}>
+          <span key={i} style={{...unitStyle?.(index - 1), ...(settledUnit ? {display: 'inline-block'} : local < 0 ? {display: 'inline-block', opacity: 0} : {display: 'inline-block', opacity: motion === 'pop' ? Math.min(1, t * 2) : t, transform, filter})}}>
             {unit}
           </span>
         );

@@ -8,6 +8,8 @@ import {Poster} from '../templates/Poster';
 import {Showcase} from '../templates/Showcase';
 import {EngagementGlow} from '../templates/EngagementGlow';
 import {RoyalPalace} from '../templates/RoyalPalace';
+import {RoyalScroll} from '../templates/RoyalScroll';
+import {MoonlitGarden} from '../templates/MoonlitGarden';
 import {RingReveal} from '../templates/RingReveal';
 import {ConfettiPop} from '../templates/ConfettiPop';
 import {BirthdayEra} from '../templates/BirthdayEra';
@@ -21,6 +23,10 @@ import {defaultProps, FPS, WeddingProps} from '../templates/types';
 import {RoyalBlushWedding} from '../templates/dreamwedds/indian/RoyalBlushWedding';
 import {EmeraldNikah} from '../templates/dreamwedds/muslim/EmeraldNikah';
 import {defaultDreamWeddsProps} from '../templates/dreamwedds/types';
+// Save-the-date templates (template ids circle-the-date, text-message, boarding-pass).
+import {ConceptTextInvite} from '../templates/concepts/TextInvite';
+import {ConceptBoardingPass} from '../templates/concepts/BoardingPass';
+import {ConceptCalendarCircle} from '../templates/concepts/CalendarCircle';
 
 const meta = ({props}: {props: WeddingProps}) => {
   // Free videos render at a lower fps to cut cost; paid keep the default FPS.
@@ -40,6 +46,8 @@ const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'Showcase', component: Showcase},
   {id: 'EngagementGlow', component: EngagementGlow},
   {id: 'RoyalPalace', component: RoyalPalace},
+  {id: 'RoyalScroll', component: RoyalScroll},
+  {id: 'MoonlitGarden', component: MoonlitGarden},
   {id: 'RingReveal', component: RingReveal},
   {id: 'ConfettiPop', component: ConfettiPop},
   {id: 'BirthdayEra', component: BirthdayEra},
@@ -48,6 +56,9 @@ const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'ForeverSpecial', component: ForeverSpecial},
   {id: 'Journey', component: Journey},
   {id: 'Cascade', component: Cascade},
+  {id: 'ConceptTextInvite', component: ConceptTextInvite},
+  {id: 'ConceptBoardingPass', component: ConceptBoardingPass},
+  {id: 'ConceptCalendarCircle', component: ConceptCalendarCircle},
 ];
 
 export const Root: React.FC = () => (
