@@ -177,10 +177,10 @@ async def _plan_and_render(
     settings = await load_settings(db)
     audience = _audience(inputs.get("country", ""), inputs.get("culture", ""))
     catalog = await _catalog(db, audience)
+    if source == "web" and any(role in ("bride", "groom") for role in (inputs.get("photoRoles") or {}).values()):
+        catalog = [template for template in catalog if template["usesPhotos"]]
     if source == "web" and mode == "full" and inputs.get("events"):
         catalog = [template for template in catalog if template["id"] in SCHEDULE_TEMPLATES]
-        if any(role in ("bride", "groom") for role in (inputs.get("photoRoles") or {}).values()):
-            catalog = [template for template in catalog if template["usesPhotos"]]
         if not catalog:
             raise HTTPException(status_code=503, detail="Templates with event schedules are unavailable right now")
     if not catalog:
@@ -343,7 +343,7 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     portraits = [url for url in (req.bridePhotoUrl, req.groomPhotoUrl) if url]
     if not req.photoRoles.keys() <= set(req.photos):
         raise HTTPException(status_code=400, detail="Photo tags must refer to uploaded wedding photos")
-    if req.mode == "quick" and (len(req.photos) > 1 or portraits or req.events or req.photoRoles):
+    if req.mode == "quick" and (len(req.photos) > 1 or portraits or req.events):
         raise HTTPException(status_code=400, detail="A quick video takes the couple's details and at most one photo")
     if req.mode == "full":
         if not req.events:

@@ -816,7 +816,7 @@ const Outro: React.FC<{duration: number; props: WeddingProps}> = ({duration, pro
           alignItems: 'center',
           justifyContent: 'center',
           gap: 34,
-          opacity: footerReveal,
+          opacity: props.managedPhotoEnding ? 0 : footerReveal,
           transform: `translateY(${(1 - footerReveal) * 18}px)`,
           zIndex: 3,
         }}
@@ -859,7 +859,7 @@ const StageBackdrop: React.FC<{colors: [string, string]}> = ({colors}) => (
 export const Showcase: React.FC<WeddingProps> = ({photos, ...wedding}) => {
   const props = {...wedding, photos: photos?.slice(0, 4)};
   const {durationInFrames, fps} = useVideoConfig();
-  const shortCut = durationInFrames <= 20 * fps;
+  const shortCut = (props.durationInSeconds ?? durationInFrames / fps) <= 20;
   const p = plan(durationInFrames, shortCut);
   const frame = useCurrentFrame();
   const musicVolume = interpolate(
@@ -910,7 +910,7 @@ export const Showcase: React.FC<WeddingProps> = ({photos, ...wedding}) => {
               </BrowserFrame>
             </Camera>
           </AbsoluteFill>
-          {shortCut && <div style={{position: 'absolute', left: 80, right: 80, bottom: props.watermark ? 134 : 38,
+          {shortCut && !props.managedPhotoEnding && <div style={{position: 'absolute', left: 80, right: 80, bottom: props.watermark ? 134 : 38,
             display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 22, padding: '17px 0',
             borderTop: '1px solid #B08D57', color: '#F5EFE2', fontSize: 30, fontWeight: 600}}>
             <Img src={staticFile(props.closingBrand === 'dreamwedds' ? 'dreamwedds/logo.png' : 'invita-videos-mark.png')}

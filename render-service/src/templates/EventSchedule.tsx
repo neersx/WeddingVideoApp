@@ -19,6 +19,13 @@ type ScheduleProps = {
 const ceremonyName = /\b(wedding|marriage|anand karaj|nikk?ah|pheras?|saptapadi|vivah|shaadi|chuppah)\b/i;
 const sideEventName = /\b(reception|rehearsal|welcome|party|dinner|haldi|meh[e]?ndi|sangeet|walima|engagement|cocktail|shower|brunch)\b/i;
 
+export function findMainWeddingEvent(events: ScheduleItem[]) {
+  const ceremonies = events.filter(event => !sideEventName.test(event.name));
+  return events.find(event => event.isMain)
+    ?? ceremonies.find(event => ceremonyName.test(event.name))
+    ?? ceremonies.find(event => /\bceremony\b/i.test(event.name));
+}
+
 function backgroundFile(style: ScheduleProps['fallbackStyle']) {
   if (style === 'daylight-gurdwara') return staticFile('daylight-gurdwara.jpg');
   if (style === 'midnight-palace') return staticFile('midnight-venue.jpg');
@@ -67,9 +74,7 @@ const CelebrationPanel: React.FC<{event: ScheduleItem; index?: number; fontFamil
 
 export const EventSchedule: React.FC<ScheduleProps> = (props) => {
   if (!props.events.some(e => e.backgroundStyle)) return <SchedulePage {...props} />;
-  const ceremonies = props.events.filter(event => !sideEventName.test(event.name));
-  const main = props.events.find(event => event.isMain) || ceremonies.find(event => ceremonyName.test(event.name))
-    || ceremonies.find(event => /\bceremony\b/i.test(event.name));
+  const main = findMainWeddingEvent(props.events);
   const sides = props.events.filter(event => event !== main);
   const mainDuration = main ? (sides.length ? Math.round(props.duration / (1 + sides.length)) : props.duration) : 0;
   // Older saved schedules can contain more than three side events.

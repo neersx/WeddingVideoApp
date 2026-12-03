@@ -2030,7 +2030,7 @@ def _normalized_template_settings(document):
     # Normalize the per-duration image map to string keys / int values.
     raw_map = settings.get("imagesPerDuration") or {}
     settings["imagesPerDuration"] = {str(k): int(v) for k, v in raw_map.items() if str(v).strip()}
-    if (document.get("_id") or document.get("id")) in {"showcase", "dreamwedds-royal-blush"}:
+    if (document.get("_id") or document.get("id")) in {"marigold", "showcase", "dreamwedds-royal-blush"}:
         settings["maxImages"] = min(int(settings["maxImages"]), 4)
         settings["imagesPerDuration"] = {
             duration: min(limit, settings["maxImages"])
@@ -4285,10 +4285,13 @@ async def _create_render(
         if len(captions) < len(req.photos) or any(not str(c).strip() for c in captions[: len(req.photos)]):
             raise HTTPException(status_code=400, detail="Each photo needs a message for this template")
 
-    # Data-driven submissions (fields/images payload): enforce required fields
-    # and maxLength limits from the manifest. Legacy couple-shaped payloads skip
-    # this — their category form is not what they submitted against.
+    # A couple-shaped request can include photo tags in fields while still
+    # supplying the names in couple. Accept both shapes during form validation.
     if req.fields or req.images:
+        if req.couple is not None:
+            for key, name in req.couple.model_dump().items():
+                if name.strip():
+                    req.fields.setdefault(key, name)
         for field in form_manifest["steps"]["details"]["fields"]:
             key = field.get("key")
             if not key:
@@ -4336,7 +4339,7 @@ async def _create_render(
             req.fields["namedPhotos"] = [
                 {**photo, "imageUrl": _absolutize(photo.get("imageUrl"))}
                 for photo in named_photos if isinstance(photo, dict)
-            ][:8]
+            ][:12]
         timeline_rows = req.fields.get("timelineItems")
         if isinstance(timeline_rows, list):
             for row in timeline_rows:

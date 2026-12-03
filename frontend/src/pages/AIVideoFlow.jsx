@@ -502,7 +502,7 @@ function CouplePhotos({ a }) {
   const max = a.mode === "quick" ? 1 : MAX_COUPLE_PHOTOS;
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      {a.mode === "full" && a.photos.length > 0 && <p className="w-full text-sm text-[#7A6478]">Tag solo portraits as Bride or Groom. The other photos are used as couple photos.</p>}
+      {max > 1 && a.photos.length > 0 && <p className="w-full text-sm text-[#7A6478]">Tag solo portraits as Bride or Groom. The other photos are used as couple photos.</p>}
       {a.photos.map((url, index) => (
         <div key={url} className="space-y-2 rounded-xl border border-[#ECD5E2] p-2">
           <Thumb url={url} onRemove={() => {
@@ -513,7 +513,7 @@ function CouplePhotos({ a }) {
               return next;
             });
           }} />
-          {a.mode === "full" && <PhotoRoleTags index={index} role={a.photoRoles[url]}
+          {max > 1 && <PhotoRoleTags index={index} role={a.photoRoles[url]}
             onChange={role => a.setPhotoRoles(roles => ({...roles, [url]: role}))} />}
         </div>
       ))}

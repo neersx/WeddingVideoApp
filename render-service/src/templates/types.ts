@@ -75,6 +75,7 @@ import type {Rhythm} from '../rhythm/core';
 export type {Rhythm};
 
 export type WeddingProps = {
+  managedPhotoEnding?: boolean;
   closingBrand?: 'invitavideos' | 'dreamwedds';
   couple: {partnerOne: string; partnerTwo: string};
   eventDate: string;
@@ -146,7 +147,7 @@ export const namedPhotoSlides = (props: WeddingProps) => {
     if (photo.role === 'bride') return [{src: photo.imageUrl, name: props.couple.partnerOne, bride: true}];
     if (photo.role === 'groom') return [{src: photo.imageUrl, name: props.couple.partnerTwo, bride: false}];
     return [];
-  }).slice(0, 8);
+  }).slice(0, 12);
 };
 
 export const sectionPlan = (durationInFrames: number) => {

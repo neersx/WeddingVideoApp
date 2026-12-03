@@ -667,8 +667,8 @@ function LandingPage() {
                 <div className="absolute left-1/2 top-5 z-10 h-1.5 w-14 -translate-x-1/2 rounded-full bg-black/45" aria-hidden="true" />
                 <video
                   ref={heroVideoRef}
-                  src={heroVideoWanted ? "/brand/hero-reel-720.webm" : undefined}
-                  poster="/brand/hero-poster.webp"
+                  src={heroVideoWanted ? "/brand/hero-showcase.webm" : undefined}
+                  poster="/brand/hero-showcase-poster.webp"
                   className="aspect-[9/16] w-full rounded-[1.85rem] bg-[#32113A] object-cover"
                   autoPlay
                   loop

@@ -176,7 +176,7 @@ function Caption({
 }
 function couplePhotos(props: DreamWeddsWeddingProps, data: ReturnType<typeof resolveDreamWeddsDetails>) {
   const portraits = new Set([data.bride.imageUrl, data.groom.imageUrl, ...namedPhotoSlides(props).map(slide => slide.src)]);
-  return [...new Set([field(props, 'socialImageUrl'), ...props.photos ?? [], ...data.banners])]
+  return [...new Set([field(props, 'socialImageUrl'), ...(props.photos ?? []), ...data.banners])]
     .filter(src => src && !portraits.has(src)).slice(0, 4);
 }
 
@@ -338,12 +338,11 @@ function Gallery() {
     props,
     data
   } = useWedding();
-  const album = couplePhotos(props, data);
-  const photos = album;
+  const photos = couplePhotos(props, data);
   const f = useMotionFrame();
   const p = ease(f);
-  if (album.length > 1) {
-    return <SlidingAlbum photos={album} names={`${data.bride.name} & ${data.groom.name}`} />;
+  if (photos.length > 1) {
+    return <SlidingAlbum photos={photos} names={`${data.bride.name} & ${data.groom.name}`} />;
   }
   return <>
  <Ring /><Ring index={1} />

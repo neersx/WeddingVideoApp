@@ -4,6 +4,7 @@
 // paid, clean version (which is re-rendered without it on unlock).
 import React from 'react';
 import {AbsoluteFill, Sequence, useVideoConfig} from 'remotion';
+import {WeddingPhotoSequence} from './WeddingPhotoSequence';
 import {ClosingCard} from './ClosingCard';
 import type {WeddingProps} from './types';
 
@@ -22,14 +23,17 @@ const Mark: React.FC = () => (
   </AbsoluteFill>
 );
 
-export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds'): React.FC<P> {
+export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds', weddingPhotos: boolean | 'showcase' | 'marigold' = false): React.FC<P> {
   const Wrapped: React.FC<P> = (props) => {
     const {fps, durationInFrames} = useVideoConfig();
     const brand = props.closingBrand ?? 'invitavideos';
     const outroFrames = Math.min(Math.round(fps * 2.5), Math.round(durationInFrames * .12));
+    const usePhotoSequence = weddingPhotos === 'marigold' || (weddingPhotos && Boolean(props.photos?.length));
+    const finishWithFooter = weddingPhotos === 'showcase' && durationInFrames <= 20 * fps;
+    const showBrandCard = !finishWithFooter && (usePhotoSequence || (nativeClosing !== 'both' && nativeClosing !== brand));
     return <AbsoluteFill>
-      <Component {...props} />
-      {nativeClosing !== 'both' && nativeClosing !== brand && <Sequence from={durationInFrames - outroFrames} durationInFrames={outroFrames}>
+      {usePhotoSequence ? <WeddingPhotoSequence component={Component} props={props} endingFrames={showBrandCard ? outroFrames : 0} footer={finishWithFooter ? brand : undefined} mattePhotos={weddingPhotos === 'marigold'} /> : <Component {...props} />}
+      {showBrandCard && <Sequence from={durationInFrames - outroFrames} durationInFrames={outroFrames}>
         <ClosingCard brand={brand} />
       </Sequence>}
       {props.watermark ? <Mark /> : null}

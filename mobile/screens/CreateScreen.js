@@ -39,6 +39,7 @@ export default function CreateScreen({ route, navigation }) {
   const [tracks, setTracks] = useState([]);
   const [template, setTemplate] = useState(null);
   const [photos, setPhotos] = useState([]);
+  const [photoRoles, setPhotoRoles] = useState({});
   const [photoMessages, setPhotoMessages] = useState({});
   const [musicId, setMusicId] = useState('');
   const [customMusicUrl, setCustomMusicUrl] = useState('');
@@ -92,6 +93,8 @@ export default function CreateScreen({ route, navigation }) {
   const imagesPerDuration = (manifest?.steps.photos.imagesPerDuration) || templateSettings.imagesPerDuration || {};
   const overallMaxImages = manifest ? manifest.steps.photos.maxImages : (Number(templateSettings.maxImages) || 8);
   const maxImages = Number(imagesPerDuration[String(details.durationInSeconds)]) || overallMaxImages;
+  const showPhotoRoles = maxImages > 1 && ["Wedding", "DreamWedds"].includes(category)
+    && (manifest?.steps.photos.enabled ?? templateSettings.usesPhotos !== false);
 
   // Keep the selected duration valid when the template (and its allowed
   // durations) changes.
@@ -207,6 +210,13 @@ export default function CreateScreen({ route, navigation }) {
         const nameTwo = category === 'Birthday' ? details.lastName : details.partnerTwo;
         body = { template: template.id, couple: { partnerOne: nameOne || 'Your', partnerTwo: nameTwo || 'Story' }, eventDate: details.eventDate, venue: { name: details.venueName, city: details.city }, message: details.message, schedule: category === 'Engagement' ? [{ name: 'Engagement', time: details.eventDate }] : category === 'Birthday' ? [] : schedule.filter((item) => item.name || item.time), photos: uploaded, musicId: musicId || template.defaultMusicId || undefined, customMusicUrl: musicId === 'my-music' ? customMusicUrl || undefined : undefined, durationInSeconds: Number(details.durationInSeconds) || 10, tags: [category.toLowerCase()] };
       }
+      if (showPhotoRoles) {
+        const namedPhotos = uploaded.flatMap((imageUrl, index) => {
+          const role = photoRoles[photos[index].uri];
+          return role ? [{imageUrl, role}] : [];
+        });
+        if (namedPhotos.length) body.fields = {...body.fields, namedPhotos};
+      }
       const postRender = (cred) => json('/renders', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cred}` }, body: JSON.stringify(body) });
       let render;
       try {
@@ -266,6 +276,7 @@ export default function CreateScreen({ route, navigation }) {
     setJobError('');
     setVideoUrl('');
     setPhotos([]);
+    setPhotoRoles({});
     setPhotoMessages({});
     setStep(0);
   };
@@ -492,11 +503,23 @@ export default function CreateScreen({ route, navigation }) {
             <>
               <View style={styles.photoGrid}>
                 {photos.map((photo) => (
-                  <View key={photo.uri} style={styles.photoWrap}>
+                  <View key={photo.uri}>
+                  <View style={styles.photoWrap}>
                     <Image source={{ uri: photo.uri }} style={styles.photo} />
                     <Pressable onPress={() => removePhoto(photo.uri)} style={styles.photoRemove} hitSlop={8}>
                       <Text style={styles.photoRemoveText}>✕</Text>
                     </Pressable>
+                  </View>
+                  {showPhotoRoles && <View style={{flexDirection: 'row', gap: 4, justifyContent: 'center', marginTop: 5}}>
+                    {['bride', 'groom'].map(role => {
+                      const selected = photoRoles[photo.uri] === role;
+                      return <Pressable key={role} accessibilityRole="button" accessibilityState={{selected}}
+                        onPress={() => setPhotoRoles(current => ({...current, [photo.uri]: current[photo.uri] === role ? undefined : role}))}
+                        style={{padding: 5, borderRadius: 8, backgroundColor: selected ? '#8D1B63' : '#F3E8F0'}}>
+                        <Text style={{fontSize: 11, color: selected ? '#fff' : '#674453'}}>{role === 'bride' ? 'Bride' : 'Groom'}</Text>
+                      </Pressable>;
+                    })}
+                  </View>}
                   </View>
                 ))}
                 {photos.length < maxImages && (
@@ -508,6 +531,7 @@ export default function CreateScreen({ route, navigation }) {
               </View>
               <Text style={styles.helper}>{photos.length ? `${photos.length} of ${maxImages} photos selected` : 'Portrait photos with faces work best.'}</Text>
 
+              {showPhotoRoles && photos.length > 0 && <Text style={styles.helper}>Tag solo portraits. Untagged photos are used as couple photos.</Text>}
               {perImageMessages && photos.length > 0 && (
                 <View style={styles.captionSection}>
                   <Text style={styles.sectionTitle}>Message for each photo *</Text>

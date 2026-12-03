@@ -440,6 +440,9 @@ function useCreateFlow() {
     setJobStatus("queued");
     try {
       const humanToken = await ensureHumanPass();
+      const namedPhotos = event.id === "wedding" && usesPhotos && maxPhotos > 1
+        ? photos.filter(url => photoRoles[url]).map(url => ({ imageUrl: url, role: photoRoles[url] }))
+        : [];
       const payload = {
         template,
         couple: { partnerOne: partnerOne.trim(), partnerTwo: partnerTwo.trim() },
@@ -448,9 +451,7 @@ function useCreateFlow() {
         message: message.trim(),
         displayMessage: event.displayMessage,
         photos: usesPhotos ? photos : [],
-        ...(template === "dreamwedds-royal-blush" && usesPhotos ? { fields: {
-          namedPhotos: photos.filter(url => photoRoles[url]).map(url => ({ imageUrl: url, role: photoRoles[url] })),
-        } } : {}),
+        ...(namedPhotos.length ? { fields: { namedPhotos } } : {}),
         musicId: musicId || null,
         schedule: event.id === "wedding" ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
         durationInSeconds: Number(duration) || 20,
@@ -479,7 +480,7 @@ function useCreateFlow() {
         toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not start your video. Please try again.");
       }
     }
-  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video": checks everything in the order the person would fix it.
   const create = async () => {
@@ -719,7 +720,7 @@ export function PhotoRoleTags({ index, role, onChange }) {
 function PhotosSection({ f }) {
   const inputRef = useRef(null);
   const { photos, maxPhotos, uploading } = f;
-  const showRoles = f.template === "dreamwedds-royal-blush";
+  const showRoles = f.event?.id === "wedding" && maxPhotos > 1;
   if (!f.usesPhotos) {
     return (
       <p className="rounded-2xl border border-[#ECD5E2] bg-white px-4 py-3 text-sm leading-6 text-[#7A6478]">
