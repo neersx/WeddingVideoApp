@@ -136,13 +136,15 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
     if fields:
         fields.update(partnerOne=inputs["partnerOne"], partnerTwo=inputs["partnerTwo"])
     photos.extend(portraits.values())
-    if mode == "full":  # event images join the gallery after the couple's photos
+    if mode == "full" and template["id"] != "dreamwedds-royal-blush":  # event images join the gallery after the couple's photos
         photos += [e.get("imageUrl") for e in inputs.get("events") or [] if e.get("imageUrl")]
     photos = list(dict.fromkeys(p for p in photos if p))
     if not template["usesPhotos"]:
         photos = []
     else:
         photos = photos[: _max_images_for_duration(template["settings"], plan["duration_seconds"])]
+    if template["id"] == "dreamwedds-royal-blush" and "namedPhotos" in fields:
+        fields["namedPhotos"] = [photo for photo in named_photos if photo["imageUrl"] in photos]
     custom_music = inputs.get("customMusicUrl")
     source_events = inputs.get("events") or []
     schedule = [

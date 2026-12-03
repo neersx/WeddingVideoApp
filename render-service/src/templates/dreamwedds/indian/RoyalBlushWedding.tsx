@@ -174,6 +174,12 @@ function Caption({
       opacity: p, transform: `translateY(${(1 - p) * 16}px)`}}>{sub}</div>}
   </div>;
 }
+function couplePhotos(props: DreamWeddsWeddingProps, data: ReturnType<typeof resolveDreamWeddsDetails>) {
+  const portraits = new Set([data.bride.imageUrl, data.groom.imageUrl, ...namedPhotoSlides(props).map(slide => slide.src)]);
+  return [...new Set([field(props, 'socialImageUrl'), ...props.photos ?? [], ...data.banners])]
+    .filter(src => src && !portraits.has(src)).slice(0, 4);
+}
+
 function Folio() {
   const style = useStyle();
   const C = style.colors;
@@ -182,12 +188,7 @@ function Folio() {
     data
   } = useWedding();
   const names = `${data.bride.name} & ${data.groom.name}`;
-  const portraits = [
-    data.bride.imageUrl, data.groom.imageUrl, ...namedPhotoSlides(props).map(slide => slide.src)
-  ].filter((src): src is string => Boolean(src));
-  const groupPhoto = field(props, 'socialImageUrl') ||
-    [...data.banners, ...(props.photos ?? [])].find(src => !portraits.includes(src));
-  const openingPhotos = groupPhoto ? [groupPhoto] : [...new Set(portraits)].slice(0, 2);
+  const openingPhotos = couplePhotos(props, data).slice(0, 1);
   const cardHeight = 1280;
   const f = useMotionFrame();
   const open = ease(f - 28);
@@ -337,11 +338,11 @@ function Gallery() {
     props,
     data
   } = useWedding();
-  const photos = props.photos || [];
+  const album = couplePhotos(props, data);
+  const photos = album;
   const f = useMotionFrame();
   const p = ease(f);
-  const album = [...new Set([field(props, 'socialImageUrl'), ...data.banners, ...photos].filter(Boolean))];
-  if (album.length > 1 && !data.bride.imageUrl && !data.groom.imageUrl && !namedPhotoSlides(props).length) {
+  if (album.length > 1) {
     return <SlidingAlbum photos={album} names={`${data.bride.name} & ${data.groom.name}`} />;
   }
   return <>
@@ -357,19 +358,19 @@ function Gallery() {
         transform: `rotateY(${Math.sin(f / 65) * 8}deg) rotateX(${Math.sin(f / 90) * 3}deg)`
       }}>
  {[{
-          src: data.banners[1] || photos[1] || photos[0],
+          src: photos[1] || photos[0],
           x: -45,
           y: 545,
           r: -15,
           z: -160
         }, {
-          src: data.banners[2] || photos[2] || photos[0],
+          src: photos[2] || photos[0],
           x: 510,
           y: 505,
           r: 16,
           z: -130
         }, {
-          src: data.banners[0] || photos[0],
+          src: photos[0],
           x: 165,
           y: 400,
           r: -2,
@@ -426,8 +427,14 @@ function Portrait({
           overflow: 'hidden',
           background: C.bg,
           borderRadius: 12
-        }}><Photo src={src || person.imageUrl} fit="contain" /><Shine /></div></Frame></div>
- <Caption title={person.name} sub={src ? '' : bride ? 'A KIND HEART. AN ADVENTUROUS SOUL.' : 'HER FAVOURITE PERSON. HER FOREVER.'} />
+        }}><Photo src={src || person.imageUrl} fit="contain" /><Shine />
+          <div style={{position: 'absolute', bottom: 0, left: 0, right: 0, padding: '88px 38px 48px',
+            background: 'linear-gradient(transparent, #231323E8 58%, #231323)', textAlign: 'center', color: '#FFF7EA'}}>
+            <KineticText text={person.name} motion="rise" style={{fontSize: fitName(person.name, 92), lineHeight: 1.12,
+              overflowWrap: 'anywhere'}} unitStyle={() => ({maxWidth: '100%'})} />
+            <div style={{font: '25px Arial', letterSpacing: 6, color: '#F4D394', marginTop: 20}}>{bride ? 'THE BRIDE' : 'THE GROOM'}</div>
+          </div>
+        </div></Frame></div>
  </>;
 }
 function Schedule() {
@@ -553,11 +560,16 @@ export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
     {bride: true, src: data.bride.imageUrl},
     {bride: false, src: data.groom.imageUrl},
   ].filter(slide => Boolean(slide.src));
+  const album = couplePhotos(props, data);
+  const closingPhoto = album.at(-1);
   const track = [<Folio />, <Gallery />, ...portraitSlides.map(slide => <Portrait bride={slide.bride} src={slide.src} />),
-    pageCount ? <Schedule /> : <Event />, <Invite />, <Closing />];
+    pageCount ? <Schedule /> : <Event />, <Invite />,
+    ...(closingPhoto ? [<><Frame style={{left: 90, top: 275, width: 900, height: 1120}}><Photo src={closingPhoto} fit="contain" /></Frame>
+      <Caption title={`${data.bride.name} & ${data.groom.name}`} sub="" /></>] : []), <Closing />];
   const weights = slides.length ? [5, 4, ...portraitSlides.map(() => 2.5), 5, 3, 2] :
     [5, 5, ...portraitSlides.map(() => 4), 6, 4, 2];
   if (pageCount) weights[2 + portraitSlides.length] = Math.max(weights[2 + portraitSlides.length], pageCount * 4);
+  if (closingPhoto) weights.splice(weights.length - 1, 0, 2.5);
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let elapsed = 0;
   const boundaries = [0, ...weights.map(weight => {

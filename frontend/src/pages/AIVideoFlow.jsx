@@ -19,7 +19,7 @@ import { ArrowLeft, ArrowRight, Check, Download, ImagePlus, Loader2, Lock, Plus,
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
-import { AUDIENCE, Field, Optional, PrimaryButton, SectionTitle, downloadVideoFile, formatDate, inputClass, track, useIsDesktop } from "@/pages/CreateFlow";
+import { AUDIENCE, Field, Optional, PhotoRoleTags, PrimaryButton, SectionTitle, downloadVideoFile, formatDate, inputClass, track, useIsDesktop } from "@/pages/CreateFlow";
 
 // ───────────────────────────── configuration ─────────────────────────────
 
@@ -502,6 +502,7 @@ function CouplePhotos({ a }) {
   const max = a.mode === "quick" ? 1 : MAX_COUPLE_PHOTOS;
   return (
     <div className="flex flex-wrap items-center gap-2.5">
+      {a.mode === "full" && a.photos.length > 0 && <p className="w-full text-sm text-[#7A6478]">Tag solo portraits as Bride or Groom. The other photos are used as couple photos.</p>}
       {a.photos.map((url, index) => (
         <div key={url} className="space-y-2 rounded-xl border border-[#ECD5E2] p-2">
           <Thumb url={url} onRemove={() => {
@@ -512,19 +513,8 @@ function CouplePhotos({ a }) {
               return next;
             });
           }} />
-          {a.mode === "full" && (
-            <div role="group" aria-label={`Photo ${index + 1} role`} className="flex gap-1">
-              {["Bride", "Groom", "Couple"].map((label) => {
-                const role = label.toLowerCase();
-                const selected = a.photoRoles[url] === role;
-                return <button key={role} type="button" aria-pressed={selected}
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${selected ? "bg-[#8D1B63] text-white" : "bg-[#F3E8F0] text-[#674453]"}`}
-                  onClick={() => a.setPhotoRoles((roles) => ({ ...roles, [url]: roles[url] === role ? undefined : role }))}>
-                  {label}
-                </button>;
-              })}
-            </div>
-          )}
+          {a.mode === "full" && <PhotoRoleTags index={index} role={a.photoRoles[url]}
+            onChange={role => a.setPhotoRoles(roles => ({...roles, [url]: role}))} />}
         </div>
       ))}
       {a.photos.length < max && (

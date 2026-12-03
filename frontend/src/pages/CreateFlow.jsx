@@ -225,6 +225,7 @@ function useCreateFlow() {
   const [schedule, setSchedule] = useState([]);
   const [duration, setDuration] = useState(20);
   const [photos, setPhotos] = useState([]);
+  const [photoRoles, setPhotoRoles] = useState({});
   const [uploading, setUploading] = useState(false);
   const [musicId, setMusicId] = useState(null);
   const [musicTouched, setMusicTouched] = useState(false);
@@ -447,6 +448,9 @@ function useCreateFlow() {
         message: message.trim(),
         displayMessage: event.displayMessage,
         photos: usesPhotos ? photos : [],
+        ...(template === "dreamwedds-royal-blush" && usesPhotos ? { fields: {
+          namedPhotos: photos.filter(url => photoRoles[url]).map(url => ({ imageUrl: url, role: photoRoles[url] })),
+        } } : {}),
         musicId: musicId || null,
         schedule: event.id === "wedding" ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
         durationInSeconds: Number(duration) || 20,
@@ -475,7 +479,7 @@ function useCreateFlow() {
         toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not start your video. Please try again.");
       }
     }
-  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, usesPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video": checks everything in the order the person would fix it.
   const create = async () => {
@@ -535,6 +539,7 @@ function useCreateFlow() {
     setJobStatus("idle");
     setJobProgress(0);
     setPhotos([]);
+    setPhotoRoles({});
     setEventId(null);
     setTemplate(null);
     setMusicTouched(false);
@@ -552,7 +557,7 @@ function useCreateFlow() {
   return {
     renderMeta, setRenderMeta,
     user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
-    partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, uploading, musicId,
+    partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, photoRoles, setPhotoRoles, uploading, musicId,
     cost, costOf, insufficientCredits, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
     setPartnerOne, setPartnerTwo, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
@@ -698,9 +703,23 @@ function BasicsSection({ f }) {
   );
 }
 
+export function PhotoRoleTags({ index, role, onChange }) {
+  return <div role="group" aria-label={`Photo ${index + 1} role`} className="flex flex-wrap gap-1">
+    {["Bride", "Groom"].map(label => {
+      const value = label.toLowerCase();
+      const selected = role === value;
+      return <button key={value} type="button" aria-pressed={selected} onClick={() => onChange(selected ? undefined : value)}
+        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${selected ? "bg-[#8D1B63] text-white" : "bg-[#F3E8F0] text-[#674453]"}`}>
+        {label}
+      </button>;
+    })}
+  </div>;
+}
+
 function PhotosSection({ f }) {
   const inputRef = useRef(null);
   const { photos, maxPhotos, uploading } = f;
+  const showRoles = f.template === "dreamwedds-royal-blush";
   if (!f.usesPhotos) {
     return (
       <p className="rounded-2xl border border-[#ECD5E2] bg-white px-4 py-3 text-sm leading-6 text-[#7A6478]">
@@ -711,14 +730,19 @@ function PhotosSection({ f }) {
   }
   return (
     <div>
+      {showRoles && photos.length > 0 && <p className="mb-3 text-sm text-[#7A6478]">Tag solo portraits as Bride or Groom. The other photos are used as couple photos.</p>}
       {photos.length > 0 && (
-        <div className="mb-3 grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+        <div className={`mb-3 grid gap-2.5 sm:grid-cols-4 ${showRoles ? "grid-cols-2" : "grid-cols-3"}`}>
           {photos.map((url, index) => (
-            <div key={url} className="group relative aspect-square overflow-hidden rounded-2xl border border-black/10">
+            <div key={url} className="space-y-2">
+            <div className="group relative aspect-square overflow-hidden rounded-2xl border border-black/10">
               <img src={`${BACKEND_URL}${url}`} alt={`Your photo ${index + 1}`} className="h-full w-full object-cover" />
               <button type="button" onClick={() => f.setPhotos(photos.filter((_, i) => i !== index))} className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white" aria-label={`Remove photo ${index + 1}`}>
                 <X className="h-3.5 w-3.5" />
               </button>
+            </div>
+            {showRoles && <PhotoRoleTags index={index} role={f.photoRoles[url]}
+              onChange={role => f.setPhotoRoles(roles => ({...roles, [url]: role}))} />}
             </div>
           ))}
         </div>

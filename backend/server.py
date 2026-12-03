@@ -500,7 +500,7 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "font": "'Cormorant Garamond', serif",
         "settings": {
             "minImages": 1,
-            "maxImages": 8,
+            "maxImages": 4,
             "durations": [30],
             "pricing": {"default": 0, "byDuration": {}},
         },
@@ -2030,6 +2030,12 @@ def _normalized_template_settings(document):
     # Normalize the per-duration image map to string keys / int values.
     raw_map = settings.get("imagesPerDuration") or {}
     settings["imagesPerDuration"] = {str(k): int(v) for k, v in raw_map.items() if str(v).strip()}
+    if (document.get("_id") or document.get("id")) in {"showcase", "dreamwedds-royal-blush"}:
+        settings["maxImages"] = min(int(settings["maxImages"]), 4)
+        settings["imagesPerDuration"] = {
+            duration: min(limit, settings["maxImages"])
+            for duration, limit in settings["imagesPerDuration"].items()
+        }
     # maxSlides bounds how many photo slides the render draws (see
     # FromMyHeart.tsx / ForeverSpecial.tsx). It must never sit below the most
     # images any allowed duration lets a user upload — otherwise those extra

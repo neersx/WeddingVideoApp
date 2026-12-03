@@ -14,6 +14,7 @@ import {loadFont as loadPlayfair} from '@remotion/google-fonts/PlayfairDisplay';
 import {loadFont as loadInter} from '@remotion/google-fonts/Inter';
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {WeddingProps} from './types';
+import {Sparkles} from './motion/kit';
 
 const {fontFamily: playfair} = loadPlayfair();
 const {fontFamily: inter} = loadInter();
@@ -477,8 +478,17 @@ const SiteEditorial: React.FC<WeddingProps & {sectionDuration: number}> = (props
   const clickAt = typeStart + typed.length * 2 + 10;
   const sent = frame >= clickAt + 4;
   const sentP = spring({frame: frame - clickAt - 4, fps, config: {damping: 200}});
-  const gallery = (props.photos ?? []).slice(0, 3);
-  const drift = interpolate(frame, [0, props.sectionDuration], [0, -160]);
+  const photos = props.photos ?? [];
+  const gallery = [...photos.slice(2), ...photos.slice(0, 2)];
+  const cards = gallery.length ? gallery : [undefined, undefined, undefined];
+  const cardWidth = 380;
+  const gap = 24;
+  const inset = 52;
+  const travel = Math.max(0, cards.length * cardWidth + (cards.length - 1) * gap + inset * 2 - 900);
+  const drift = interpolate(frame, [props.sectionDuration * .25, props.sectionDuration * .8], [0, -travel], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp',
+    easing: t => t * t * (3 - 2 * t),
+  });
   return (
     <AbsoluteFill style={{backgroundColor: '#101014'}}>
       <NavBar
@@ -514,18 +524,18 @@ const SiteEditorial: React.FC<WeddingProps & {sectionDuration: number}> = (props
         </Rise>
         <Rise delay={26}>
           <div style={{fontFamily: cormorant, fontSize: 34, color: 'rgba(245,239,226,0.75)', marginTop: 22}}>
-            {props.venue.name}, {props.venue.city}
+            {[props.venue.name, props.venue.city].filter(Boolean).join(', ')}
           </div>
         </Rise>
       </div>
       <div style={{marginTop: 48, overflow: 'hidden'}}>
-        <div style={{display: 'flex', gap: 24, paddingLeft: 52, transform: `translateX(${drift}px)`, width: 2000}}>
-          {(gallery.length ? gallery : [undefined, undefined, undefined]).map((src, i) => (
+        <div style={{display: 'flex', gap, paddingLeft: inset, transform: `translateX(${drift}px)`}}>
+          {cards.map((src, i) => (
             <PhotoOrFallback
               key={i}
               src={src}
               fallback={`linear-gradient(160deg, ${['#2A2A33', '#3A3226', '#22262E'][i % 3]} 0%, #17171C 100%)`}
-              style={{width: 380, height: 480, borderRadius: 18, flexShrink: 0}}
+              style={{width: cardWidth, height: 480, borderRadius: 18, flexShrink: 0}}
             />
           ))}
         </div>
@@ -594,28 +604,44 @@ const SiteEditorial: React.FC<WeddingProps & {sectionDuration: number}> = (props
 // ---------- Intro ----------
 const Intro: React.FC<{duration: number}> = ({duration}) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const line = spring({frame: frame - 4, fps, config: {damping: 200}});
+  const progress = frame / Math.max(1, duration - 1);
+  const reveal = (start: number, end: number) => interpolate(progress, [start, end], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: t => 1 - (1 - t) ** 3,
+  });
+  const shimmer = reveal(.27, .89);
+  const highlight = -24 + shimmer * 148;
+  const titleStyle: React.CSSProperties = {
+    fontFamily: playfair, fontSize: 112, fontStyle: 'italic', fontWeight: 600, lineHeight: 1.12,
+    backgroundImage: `linear-gradient(108deg, #FFF5E1 ${highlight - 14}%, #FFD48D ${highlight - 5}%, #FFFFFF ${highlight}%, #FFF5E1 ${highlight + 7}%)`,
+    backgroundClip: 'text', color: 'transparent', filter: 'drop-shadow(0 4px 5px #241020B0)',
+  };
+  const rise = (value: number): React.CSSProperties => ({opacity: value, transform: `translateY(${(1 - value) * 28}px)`});
   return (
-    <AbsoluteFill style={{backgroundColor: '#0E0D0B', justifyContent: 'center', alignItems: 'center', textAlign: 'center', padding: 90}}>
-      <Rise delay={2}>
-        <div style={{fontFamily: inter, fontSize: 26, letterSpacing: 14, textTransform: 'uppercase', color: '#B08D57'}}>
-          Introducing
+    <AbsoluteFill style={{overflow: 'hidden', justifyContent: 'center', alignItems: 'center', textAlign: 'center', padding: 76,
+      background: 'linear-gradient(151deg, #E8C098 0%, #AF646B 28%, #713951 48%, #4C253E 70%, #965D72 100%)'}}>
+      <AbsoluteFill style={{background: `radial-gradient(ellipse at ${15 + progress * 52}% ${14 + progress * 16}%, #FFE5B8B3, transparent 48%), radial-gradient(ellipse at 94% 92%, #E5B49C99, transparent 48%)`}} />
+      <div style={{position: 'absolute', top: 65, right: -330, width: 1150, height: 650, borderRadius: '50%',
+        border: '2px solid #FFF0D5A0', boxShadow: '0 0 58px #FFE0B750, inset 0 0 40px #FFE0B742',
+        transform: `translate(-${progress * 100}px, ${progress * 50}px) rotate(${-31 + progress * 9}deg)`}} />
+      <div style={{position: 'absolute', bottom: 40, left: -418, width: 1220, height: 650, borderRadius: '50%',
+        border: '2px solid #FFE2BD70', boxShadow: '0 0 55px #FFCDBB50',
+        transform: `translate(${progress * 105}px, -${progress * 48}px) rotate(${-29 + progress * 8}deg)`}} />
+      <Sparkles count={18} color="#FFE3BB" seed="showcase-intro" />
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, #32162BE0 0%, #32162B90 33%, transparent 67%)'}} />
+      <div style={{position: 'relative', width: '100%'}}>
+        <div style={{...titleStyle, ...rise(reveal(0, .24))}}>Your love story,</div>
+        <div style={{...titleStyle, ...rise(reveal(.08, .36))}}>beautifully online</div>
+        <div style={{position: 'relative', width: 260, height: 2, background: '#FADBB3', margin: '46px auto 33px',
+          transform: `scaleX(${reveal(.17, .49)})`}}>
+          <span style={{position: 'absolute', left: `${shimmer * 100}%`, top: '50%', transform: 'translate(-50%, -50%)',
+            opacity: Math.sin(shimmer * Math.PI), color: '#FFFAE9', fontSize: 32, textShadow: '0 0 18px #FFE0A1'}}>✦</span>
         </div>
-      </Rise>
-      <Rise delay={8}>
-        <div style={{fontFamily: playfair, fontSize: 96, fontStyle: 'italic', color: '#F5EFE2', marginTop: 34, lineHeight: 1.15}}>
-          Your love story,
-          <br />
-          beautifully online
-        </div>
-      </Rise>
-      <div style={{width: 320 * line, height: 2, backgroundColor: '#B08D57', marginTop: 50}} />
-      <Rise delay={16}>
-        <div style={{fontFamily: cormorant, fontSize: 38, color: 'rgba(245,239,226,0.7)', marginTop: 40}}>
+        <div style={{...rise(reveal(.23, .54)), fontFamily: cormorant, fontSize: 43, fontWeight: 700, color: '#FFF7ED'}}>
           Three signature styles. One unforgettable website.
         </div>
-      </Rise>
+      </div>
     </AbsoluteFill>
   );
 };
@@ -830,7 +856,8 @@ const StageBackdrop: React.FC<{colors: [string, string]}> = ({colors}) => (
   <AbsoluteFill style={{background: `radial-gradient(circle at 50% 30%, ${colors[0]} 0%, ${colors[1]} 70%)`}} />
 );
 
-export const Showcase: React.FC<WeddingProps> = (props) => {
+export const Showcase: React.FC<WeddingProps> = ({photos, ...wedding}) => {
+  const props = {...wedding, photos: photos?.slice(0, 4)};
   const {durationInFrames, fps} = useVideoConfig();
   const shortCut = durationInFrames <= 20 * fps;
   const p = plan(durationInFrames, shortCut);
@@ -848,9 +875,7 @@ export const Showcase: React.FC<WeddingProps> = (props) => {
       {props.musicUrl ? <Audio src={props.musicUrl} volume={musicVolume} /> : null}
 
       <Sequence durationInFrames={p.intro}>
-        <SectionFade duration={p.intro}>
-          <Intro duration={p.intro} />
-        </SectionFade>
+        <Intro duration={p.intro} />
       </Sequence>
 
       <Sequence from={p.intro} durationInFrames={p.site1}>

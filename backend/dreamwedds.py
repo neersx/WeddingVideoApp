@@ -151,6 +151,9 @@ def normalize_dreamwedds_request(payload: Mapping[str, Any]) -> Dict[str, Any]:
         *banners[2:],
     ])
 
+    if template == "dreamwedds-royal-blush" and not selected_urls:
+        photos = photos[:4]
+
     wedding_date = _clean(primary_event.get("eventDate") or wedding.get("weddingDate"))
     venue_name, venue_city = _clean(venue.get("name")), _clean(venue.get("city"))
     normalized_details = {
