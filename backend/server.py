@@ -4587,9 +4587,9 @@ async def list_my_renders(user: GoogleUser = Depends(require_registered_user)):
 
 
 def _can_save(d: Dict[str, Any]) -> bool:
-    """Offer "Save" only for paid, unsaved videos, and only once Cloudinary is set up."""
+    """Offer "Save" for paid, unsaved videos when cloud saving is available."""
     from storage import cloudinary_store
-    return cloudinary_store.configured() and _render_is_paid(d) and not (d.get("saved") or {}).get("url")
+    return cloudinary_store.video_saving_available() and _render_is_paid(d) and not (d.get("saved") or {}).get("url")
 
 
 def _render_is_paid(d: dict) -> bool:

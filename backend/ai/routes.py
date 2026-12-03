@@ -417,7 +417,7 @@ async def save_render(render_id: str, user: GoogleUser = Depends(require_registe
         raise HTTPException(status_code=402, detail="Only paid videos can be saved. Unlock or buy this video first.")
     if doc.get("status") != "done":
         raise HTTPException(status_code=409, detail="The video isn't ready yet")
-    if not cloudinary_store.configured():
+    if not cloudinary_store.video_saving_available():
         raise HTTPException(status_code=503, detail="Saving videos isn't available yet")
     path = RENDERS_DIR / f"{Path(render_id).name}.mp4"
     if not path.exists():

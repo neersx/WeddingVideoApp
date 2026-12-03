@@ -70,7 +70,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={withWatermark(component, nativeInvitaEndings.has(id) ? 'invitavideos' : undefined)}
+        component={withWatermark(component, id === 'Showcase' ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined)}
         width={1080}
         height={1920}
         fps={FPS}

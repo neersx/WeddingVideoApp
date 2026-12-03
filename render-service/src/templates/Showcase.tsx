@@ -22,19 +22,19 @@ const {fontFamily: cormorant} = loadCormorant();
 const DEFAULT_DISPLAY_MESSAGE =
   "The moment we've all been waiting for — {{brideFirstName}} & {{groomFirstName}} invite you to witness their wedding vows{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} in {{location}}{{/location}}.";
 
-const plan = (df: number) => {
+const plan = (df: number, shortCut: boolean) => {
   const intro = Math.round(df * 0.1);
   const site1 = Math.round(df * 0.23);
   const site2 = Math.round(df * 0.23);
-  const site3 = Math.round(df * 0.23);
+  const site3 = shortCut ? df - intro - site1 - site2 : Math.round(df * 0.23);
   const outro = df - intro - site1 - site2 - site3;
   return {intro, site1, site2, site3, outro};
 };
 
-const SectionFade: React.FC<{duration: number; children: React.ReactNode}> = ({duration, children}) => {
+const SectionFade: React.FC<{duration: number; holdLastFrame?: boolean; children: React.ReactNode}> = ({duration, holdLastFrame, children}) => {
   const frame = useCurrentFrame();
   const edge = Math.max(1, Math.min(10, Math.floor(duration / 2) - 1));
-  const opacity = interpolate(frame, [0, edge, duration - edge, duration], [0, 1, 1, 0], {
+  const opacity = interpolate(frame, [0, edge, duration - edge, duration], [0, 1, 1, holdLastFrame ? 1 : 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -642,7 +642,7 @@ const resolveDisplayMessage = (props: WeddingProps) => {
     .trim();
 };
 
-// ---------- Outro: typed message + DreamWedds logo ----------
+// ---------- Outro: typed message and source branding ----------
 const Outro: React.FC<{duration: number; props: WeddingProps}> = ({duration, props}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -832,7 +832,8 @@ const StageBackdrop: React.FC<{colors: [string, string]}> = ({colors}) => (
 
 export const Showcase: React.FC<WeddingProps> = (props) => {
   const {durationInFrames, fps} = useVideoConfig();
-  const p = plan(durationInFrames);
+  const shortCut = durationInFrames <= 20 * fps;
+  const p = plan(durationInFrames, shortCut);
   const frame = useCurrentFrame();
   const musicVolume = interpolate(
     frame,
@@ -875,21 +876,30 @@ export const Showcase: React.FC<WeddingProps> = (props) => {
       </Sequence>
 
       <Sequence from={p.intro + p.site1 + p.site2} durationInFrames={p.site3}>
-        <SectionFade duration={p.site3}>
+        <SectionFade duration={p.site3} holdLastFrame={shortCut}>
           <StageBackdrop colors={['#2A2416', '#0B0A08']} />
-          <Camera duration={p.site3} move="tiltDrift">
-            <BrowserFrame url={url} dark>
-              <SiteEditorial {...props} sectionDuration={p.site3} />
-            </BrowserFrame>
-          </Camera>
+          <AbsoluteFill style={{bottom: shortCut ? (props.watermark ? 232 : 132) : 0}}>
+            <Camera duration={p.site3} move="tiltDrift">
+              <BrowserFrame url={url} dark>
+                <SiteEditorial {...props} sectionDuration={p.site3} />
+              </BrowserFrame>
+            </Camera>
+          </AbsoluteFill>
+          {shortCut && <div style={{position: 'absolute', left: 80, right: 80, bottom: props.watermark ? 134 : 38,
+            display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 22, padding: '17px 0',
+            borderTop: '1px solid #B08D57', color: '#F5EFE2', fontSize: 30, fontWeight: 600}}>
+            <Img src={staticFile(props.closingBrand === 'dreamwedds' ? 'dreamwedds/logo.png' : 'invita-videos-mark.png')}
+              style={{width: props.closingBrand === 'dreamwedds' ? 160 : 52, height: 52, objectFit: 'contain'}} />
+            {props.closingBrand === 'dreamwedds' ? 'dreamwedds.com' : 'Create yours at invitavideos.com'}
+          </div>}
         </SectionFade>
       </Sequence>
 
-      <Sequence from={p.intro + p.site1 + p.site2 + p.site3} durationInFrames={p.outro}>
-        <SectionFade duration={p.outro}>
+      {p.outro > 0 && <Sequence from={p.intro + p.site1 + p.site2 + p.site3} durationInFrames={p.outro}>
+        <SectionFade duration={p.outro} holdLastFrame>
           <Outro duration={p.outro} props={props} />
         </SectionFade>
-      </Sequence>
+      </Sequence>}
     </AbsoluteFill>
   );
 };

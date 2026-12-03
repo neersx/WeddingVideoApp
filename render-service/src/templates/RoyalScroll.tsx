@@ -11,7 +11,7 @@ import {loadFont as loadAllura} from '@remotion/google-fonts/Allura';
 import {WeddingProps} from './types';
 import {useBeat, staggerFor, Beat} from './motion/rhythm';
 import {KineticText, MotionCaption, Scene, Sparkles, musicVolume} from './motion/kit';
-import {venueLine} from './royal/art';
+import {Skyline, venueLine} from './royal/art';
 import {parseEventDate} from './concepts/shared';
 
 const {fontFamily: serif} = loadCormorant();
@@ -129,23 +129,46 @@ const DatePage: React.FC<WeddingProps & {stagger: number}> = (props) => {
 
 const Programme: React.FC<WeddingProps & {beat: Beat; stagger: number}> = (props) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const rows = props.schedule?.length ? props.schedule.slice(0, 5) : [{name: 'The Wedding', time: props.eventDate || 'Save the date'}, ...(venueLine(props.venue) ? [{name: 'The Venue', time: venueLine(props.venue)}] : [])];
-  const step = Math.max(props.stagger, Math.round(props.beat.beat));
+  const {fps, durationInFrames} = useVideoConfig();
+  const venue = venueLine(props.venue);
+  const rows = props.schedule?.length ? props.schedule.slice(0, 5) : [
+    {name: 'The Wedding', venue: '', time: props.eventDate || 'Save the date'},
+    ...(venue ? [{name: 'The Venue', time: venue, venue: ''}] : []),
+  ];
+  const compact = rows.length >= 4;
+  const step = Math.min(Math.max(props.stagger, Math.round(props.beat.beat)), Math.max(1, Math.floor(durationInFrames * .45 / rows.length)));
+  const dome = interpolate(frame, [0, fps * .85], [0, 1], {...clamp, easing: easeInOut});
   return (
-    <AbsoluteFill style={{justifyContent: 'center', padding: '0 120px'}}>
-      <MotionCaption text="The royal programme" color="#8C6A2A" rule={C.gold} fontFamily={cinzel} size={32} style={{marginBottom: 50}} />
-      {rows.map((row, i) => {
-        const at = props.stagger + i * step;
-        const line = interpolate(frame - at, [0, fps * 0.6], [0, 1], clamp);
-        return (
-          <div key={`${row.name}-${i}`} style={{position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 30, padding: '30px 0'}}>
-            <KineticText text={`✦ ${row.name}`} motion="blur" start={at} style={{fontFamily: serif, fontSize: 64, color: C.ink}} />
-            <KineticText text={row.time} motion="rise" start={at + 4} style={{...caps(26, '#8C6A2A'), textAlign: 'right'}} />
-            <div style={{position: 'absolute', left: 0, bottom: 0, height: 0, width: `${line * 100}%`, borderBottom: `3px dashed ${C.gold}`}} />
-          </div>
-        );
-      })}
+    <AbsoluteFill style={{padding: '80px 85px 105px', textAlign: 'center'}}>
+      <div style={{height: compact ? 136 : 200, position: 'relative', overflow: 'hidden', flexShrink: 0}}>
+        <div style={{position: 'absolute', width: 1080, left: '50%', bottom: 0, height: 610,
+          transform: `translate(-50%, ${(1 - dome) * 45}px) scale(${compact ? .22 : .32})`,
+          transformOrigin: 'bottom center', opacity: dome}}>
+          <Skyline color={C.ink} base={700} />
+        </div>
+      </div>
+      <KineticText text="The royal programme" motion="rise" stagger={2}
+        style={{...caps(compact ? 30 : 38, C.ink), fontWeight: 700, marginTop: 26}} />
+      <div style={{height: 2, width: 164, background: C.gold, margin: '22px auto 0', flexShrink: 0}} />
+      <div style={{display: 'grid', flex: 1, gridTemplateRows: `repeat(${rows.length}, minmax(0, 1fr))`, marginTop: 34}}>
+        {rows.map((row, index) => {
+          const at = Math.min(props.stagger, step) + index * step;
+          const line = interpolate(frame - at, [0, fps * .6], [0, 1], clamp);
+          const hasDetails = Boolean(row.time || row.venue);
+          return (
+            <div key={index} style={{position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center',
+              padding: '12px 8px', overflowWrap: 'anywhere'}}>
+              <KineticText text={row.name} motion="blur" start={at} stagger={1} unitStyle={() => ({maxWidth: '100%'})}
+                style={{fontFamily: serif, fontWeight: 700, fontSize: row.name.length > 40 ? (compact ? 42 : 61) : (compact ? 58 : 100),
+                  color: C.ink, lineHeight: 1.04}} />
+              {hasDetails && <KineticText text={[row.time, row.venue].filter(Boolean).join(' · ')} motion="rise"
+                start={at + 4} stagger={1} unitStyle={() => ({maxWidth: '100%'})}
+                style={{fontFamily: serif, fontWeight: 700, fontSize: compact ? 36 : 59, color: C.sepia, lineHeight: 1.08, marginTop: 12}} />}
+              <div style={{position: 'absolute', left: '10%', bottom: 0, height: 2, width: `${line * 80}%`, background: C.gold}} />
+            </div>
+          );
+        })}
+      </div>
     </AbsoluteFill>
   );
 };
