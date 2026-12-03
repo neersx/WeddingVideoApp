@@ -1,6 +1,11 @@
 // craco.config.js
 const path = require("path");
+const fs = require("fs");
 require("dotenv").config();
+const landingPagesDir = path.resolve(__dirname, "landing-pages");
+const landingPages = fs.readdirSync(landingPagesDir)
+  .filter((file) => file.endsWith(".html"))
+  .map((file) => ({ file, slug: path.basename(file, ".html") }));
 
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
@@ -102,12 +107,28 @@ let webpackConfig = {
       if (config.enableHealthCheck && healthPluginInstance) {
         webpackConfig.plugins.push(healthPluginInstance);
       }
+      // Preserve complete landing-page HTML and load the shared app assets.
+      const homepagePlugin = webpackConfig.plugins.find(
+        (plugin) => plugin.constructor.name === "HtmlWebpackPlugin"
+      );
+      for (const { file, slug } of landingPages) {
+        webpackConfig.plugins.push(new homepagePlugin.constructor({
+          ...homepagePlugin.userOptions,
+          template: path.join(landingPagesDir, file),
+          filename: `${slug}/index.html`,
+          publicPath: "/",
+        }));
+      }
       return webpackConfig;
     },
   },
 };
 
 webpackConfig.devServer = (devServerConfig) => {
+  devServerConfig.historyApiFallback.rewrites = landingPages.map(({ slug }) => ({
+    from: new RegExp(`^/${slug}/?$`),
+    to: `/${slug}/index.html`,
+  }));
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
     const originalSetupMiddlewares = devServerConfig.setupMiddlewares;

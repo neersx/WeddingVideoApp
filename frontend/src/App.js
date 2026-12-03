@@ -1,4 +1,5 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -302,14 +303,18 @@ function UserMenu() {
 
 const pageMeta = {
   "/": {
-    title: "Invita Videos | Create Wedding Invitation Videos Online",
+    title: "Free Video Invitation Maker | Invita Videos",
     description:
-      "Make a wedding or save-the-date invitation video online in minutes. Pick a template, add your photos, music and ceremony details, then share by text, WhatsApp or Instagram.",
+      "Make free video invitations for weddings, engagements, and birthdays with customizable templates. Or create a wedding invitation video with AI in a few clicks.",
   },
   "/create-video": {
-    title: "Create Your Wedding Invitation Video | Invita Videos",
+    title: "Create Your Invitation Video | Invita Videos",
     description:
-      "Choose a design, add your wedding details, photos and music, and create a share-ready invitation video.",
+      "Choose a design and add your wedding, engagement, or birthday details, photos, and music.",
+  },
+  "/create/ai": {
+    title: "AI Wedding Invitation Video Maker | Invita Videos",
+    description: "Add your names, wedding date, and optional photos to create an AI wedding invitation video.",
   },
   "/login": {
     title: "Sign In | Invita Videos",
@@ -389,18 +394,14 @@ const navClass = ({ isActive }) =>
       : "text-neutral-600 hover:bg-black/5 hover:text-neutral-950"
   }`;
 
-function SiteHeader() {
+function SiteHeader({ reloadDocument }) {
   const { user } = useAuth();
-  const { pathname } = useLocation();
   const showAdminMenu = isAdminUser(user);
-  // The create flow is a focused task: drop the nav row and the redundant
-  // "Create Video" button on phones so the form starts higher on the screen.
-  const focused = pathname === "/create-video";
 
   return (
     <header className="sticky top-0 z-50 border-b border-black/5 bg-[#fffdf9]/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-10">
-        <Link to="/" className="flex items-center" aria-label="Invita Videos home">
+        <Link reloadDocument={reloadDocument} to="/" className="flex items-center" aria-label="Invita Videos home">
           <img
             src="/images/ivlogo-header.webp"
             width="560"
@@ -411,24 +412,25 @@ function SiteHeader() {
           />
         </Link>
 
-        <nav className={`order-3 w-full items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0 ${focused ? "hidden sm:flex" : "flex"}`} aria-label="Main navigation">
-          <NavLink to="/" end className={navClass}>Home</NavLink>
-          <NavLink to="/about" className={navClass}>About</NavLink>
-          <NavLink to="/contact" className={navClass}>Contact</NavLink>
-          {user && <NavLink to="/my-downloads" className={navClass}>My Downloads</NavLink>}
-          {user && <NavLink to="/my-orders" className={navClass}>My Orders</NavLink>}
-          {showAdminMenu && <NavLink to="/admin/templates" className={navClass}>Admin</NavLink>}
+        <nav className="order-3 flex w-full flex-wrap items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0" aria-label="Main navigation">
+          <NavLink reloadDocument={reloadDocument} to="/" end className={navClass}>Home</NavLink>
+          <NavLink reloadDocument={reloadDocument} to="/about" className={navClass}>About</NavLink>
+          <NavLink reloadDocument={reloadDocument} to="/contact" className={navClass}>Contact</NavLink>
+          {user && <NavLink reloadDocument={reloadDocument} to="/my-downloads" className={navClass}>My Downloads</NavLink>}
+          {user && <NavLink reloadDocument={reloadDocument} to="/my-orders" className={navClass}>My Orders</NavLink>}
+          {showAdminMenu && <NavLink reloadDocument={reloadDocument} to="/admin/templates" className={navClass}>Admin</NavLink>}
         </nav>
 
         <div className="order-2 flex items-center gap-2 sm:order-3">
-          {user ? <UserMenu /> : pathname !== "/login" && (
-            <NavLink to="/login" className="shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5]">
+          {user ? <UserMenu /> : (
+            <NavLink reloadDocument={reloadDocument} to="/login" className="shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5]">
               Sign in
             </NavLink>
           )}
           <Link
+            reloadDocument={reloadDocument}
             to="/create-video"
-            className={`items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D] ${focused ? "hidden sm:inline-flex" : "inline-flex"}`}
+            className="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D]"
           >
             Create Video <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -438,7 +440,7 @@ function SiteHeader() {
   );
 }
 
-function SiteFooter() {
+function SiteFooter({ reloadDocument }) {
   return (
     <footer className="border-t border-white/10 bg-[#241027] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-10">
@@ -451,11 +453,11 @@ function SiteFooter() {
         <div>
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F2B94B]">Explore</div>
           <div className="mt-4 grid gap-2 text-sm text-white/70">
-            <Link to="/" className="hover:text-white">Home</Link>
-            <Link to="/create-video" className="hover:text-white">Create Video</Link>
-            <Link to="/about" className="hover:text-white">About us</Link>
-            <Link to="/contact" className="hover:text-white">Contact us</Link>
-            <Link to="/privacy" className="hover:text-white">Privacy policy</Link>
+            <Link reloadDocument={reloadDocument} to="/" className="hover:text-white">Home</Link>
+            <Link reloadDocument={reloadDocument} to="/create-video" className="hover:text-white">Create Video</Link>
+            <Link reloadDocument={reloadDocument} to="/about" className="hover:text-white">About us</Link>
+            <Link reloadDocument={reloadDocument} to="/contact" className="hover:text-white">Contact us</Link>
+            <Link reloadDocument={reloadDocument} to="/privacy" className="hover:text-white">Privacy policy</Link>
           </div>
         </div>
         <div>
@@ -463,6 +465,9 @@ function SiteFooter() {
           {/* Plain <a>: these are static pages served by nginx, not React routes. */}
           <div className="mt-4 grid gap-2 text-sm text-white/70">
             <a href="/wedding-invitation-video-maker/" className="hover:text-white">Wedding invitation video maker</a>
+            <a href="/wedding-invitation-video-templates/" className="hover:text-white">Wedding invitation video templates</a>
+            <a href="/engagement-invitation-video-maker/" className="hover:text-white">Engagement invitation video maker</a>
+            <a href="/birthday-invitation-video-maker/" className="hover:text-white">Birthday invitation video maker</a>
             <a href="/save-the-date-video/" className="hover:text-white">Save the date video</a>
             <a href="/indian-wedding-invitation-video/" className="hover:text-white">Indian wedding invitation video</a>
             <a href="/nikah-invitation-video/" className="hover:text-white">Nikah invitation video</a>
@@ -479,6 +484,16 @@ function SiteFooter() {
         © {new Date().getFullYear()} Invita Videos. Made for celebrations worth remembering.
       </div>
     </footer>
+  );
+}
+
+export function LandingPageChrome({ footer }) {
+  return (
+    <AuthProvider>
+      <Toaster position="top-right" richColors />
+      <SiteHeader reloadDocument />
+      {createPortal(<SiteFooter reloadDocument />, footer)}
+    </AuthProvider>
   );
 }
 
@@ -628,10 +643,10 @@ function LandingPage() {
           <div className="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
             <div className="text-center lg:text-left">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] backdrop-blur">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> Free wedding templates · no editing skills needed
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> No editing needed
               </div>
               <h1 className="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">
-                Create Wedding &amp; Engagement Invitation Videos{" "}
+                Make a Free Video Invitation{" "}
                 <span className="relative whitespace-nowrap">
                   <span className="relative z-10 bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">
                     in Minutes
@@ -642,16 +657,24 @@ function LandingPage() {
                 </span>
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">
-                Choose a beautiful template, add your event details and photos, and create a personalized invitation video with music. Every wedding template is free.
+                Make a free wedding, engagement, or birthday invitation video. Choose a template in a color palette you love, add your photos and event details, and share it.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
-                <Link to="/create-video" className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-6 py-3.5 font-semibold text-white shadow-[0_14px_32px_rgba(138,20,104,0.22)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_44px_rgba(138,20,104,0.3)]">
-                  Start creating for free <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <a href="/wedding-invitation-video-maker/" className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-6 py-3.5 font-semibold text-[#32113A] transition hover:border-[#B6548F]/50 hover:bg-[#FFF8FB]">
-                  Wedding invitation video maker
-                </a>
+                {[["wedding", "Wedding"], ["engagement", "Engagement"], ["birthday", "Birthday"]].map(([event, label]) => (
+                  <Link key={event} to={`/create-video?event=${event}`}
+                    onClick={() => window.gtag?.("event", "invitation_maker_start", { event_type: event, landing_page: "/" })}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-5 py-3 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] focus-visible:ring-2 focus-visible:ring-[#B41374]">
+                    {label} <ArrowRight className="h-4 w-4 text-[#B41374]" aria-hidden="true" />
+                  </Link>
+                ))}
               </div>
+              <p className="mt-5 text-sm leading-6 text-neutral-600">
+                <Link to="/create/ai"
+                  onClick={() => window.gtag?.("event", "ai_video_entry_clicked", { event_type: "wedding", landing_page: "/" })}
+                  className="inline-flex items-center gap-2 font-semibold text-[#85155F] underline decoration-[#85155F]/40 underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-[#B41374]">
+                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> Create a wedding invitation video with AI in a few clicks.
+                </Link>
+              </p>
               <div className="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-neutral-600 lg:justify-start">
                 {["Beautiful templates", "Photos and music", "Ready in minutes"].map((item) => (
                   <span key={item} className="inline-flex items-center gap-2">
