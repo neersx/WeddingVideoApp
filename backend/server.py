@@ -1171,6 +1171,8 @@ class Venue(BaseModel):
 
 
 class ScheduleItem(BaseModel):
+    isMain: bool = False
+    backgroundStyle: Optional[str] = None
     name: str
     time: str
     venue: str = ""
@@ -3970,7 +3972,7 @@ async def admin_update_error_log(
     return {"id": log_id, "resolved": req.resolved}
 
 
-WEDDING_SLIDES_VERSION = 1
+WEDDING_SLIDES_VERSION = 7
 WEDDING_SLIDES_UNAVAILABLE = "The video renderer is being updated. No credits were charged. Please try again shortly."
 
 
@@ -4425,6 +4427,7 @@ async def _create_render(
     # recomputes durationInFrames so the real-time length is unchanged.
     render_fps = PAID_VIDEO_FPS if (credit_cost > 0 or _is_api_client(user)) else FREE_VIDEO_FPS
     payload["fps"] = render_fps
+    payload["closingBrand"] = "invitavideos"
     if extra_payload:
         payload.update({key: value for key, value in extra_payload.items() if key != "qualityProfile"})
     if credit_cost > 0:
@@ -4453,6 +4456,7 @@ async def _create_render(
         "displayMessage": req.displayMessage,
         "durationInSeconds": req.durationInSeconds,
         "fps": render_fps,
+        "closingBrand": payload["closingBrand"],
         "templateVersion": payload["templateVersion"],
         "themeAssetIds": payload["theme"].get("assetIds", []),
         "tags": payload["tags"],
@@ -4518,7 +4522,7 @@ async def create_dreamwedds_render(
         render_request = RenderRequest(**normalize_dreamwedds_request(payload))
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return await create_render(render_request, background, request, user)
+    return await _create_render(render_request, background, request, user, extra_payload={"closingBrand": "dreamwedds"})
 
 
 def _render_video_url(d: dict) -> str:

@@ -3,7 +3,9 @@
 // "PREVIEW" mark and a bottom band, so a locked preview can't stand in for the
 // paid, clean version (which is re-rendered without it on unlock).
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, Sequence, useVideoConfig} from 'remotion';
+import {ClosingCard} from './ClosingCard';
+import type {WeddingProps} from './types';
 
 const Mark: React.FC = () => (
   <AbsoluteFill style={{pointerEvents: 'none', overflow: 'hidden'}}>
@@ -20,13 +22,19 @@ const Mark: React.FC = () => (
   </AbsoluteFill>
 );
 
-export function withWatermark<P extends {watermark?: boolean}>(Component: React.FC<P>): React.FC<P> {
-  const Wrapped: React.FC<P> = (props) => (
-    <AbsoluteFill>
+export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds'): React.FC<P> {
+  const Wrapped: React.FC<P> = (props) => {
+    const {fps, durationInFrames} = useVideoConfig();
+    const brand = props.closingBrand ?? 'invitavideos';
+    const outroFrames = Math.min(Math.round(fps * 2.5), Math.round(durationInFrames * .12));
+    return <AbsoluteFill>
       <Component {...props} />
+      {nativeClosing !== 'both' && nativeClosing !== brand && <Sequence from={durationInFrames - outroFrames} durationInFrames={outroFrames}>
+        <ClosingCard brand={brand} />
+      </Sequence>}
       {props.watermark ? <Mark /> : null}
-    </AbsoluteFill>
-  );
+    </AbsoluteFill>;
+  };
   Wrapped.displayName = `withWatermark(${Component.displayName || Component.name || 'Template'})`;
   return Wrapped;
 }

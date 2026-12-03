@@ -798,7 +798,7 @@ const Outro: React.FC<{duration: number; props: WeddingProps}> = ({duration, pro
         <div style={{height: 1, width: 160, background: 'linear-gradient(90deg, transparent, rgba(212,175,55,0.7))'}} />
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7}}>
           <Img
-            src={staticFile('logo.png')}
+            src={staticFile(props.closingBrand === 'dreamwedds' ? 'dreamwedds/logo.png' : 'logo.png')}
             style={{
               width: 205,
               height: 78,
@@ -817,7 +817,7 @@ const Outro: React.FC<{duration: number; props: WeddingProps}> = ({duration, pro
               textTransform: 'uppercase',
             }}
           >
-            Created with love by DreamWedds for {coupleName}
+            Created with love by {props.closingBrand === 'dreamwedds' ? 'DreamWedds' : 'InvitaVideos'} for {coupleName}
           </div>
         </div>
         <div style={{height: 1, width: 160, background: 'linear-gradient(90deg, rgba(212,175,55,0.7), transparent)'}} />
@@ -840,7 +840,7 @@ export const Showcase: React.FC<WeddingProps> = (props) => {
     [0, 1, 1, 0],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}
   );
-  const url = `dreamwedds.com/${props.couple.partnerOne.toLowerCase()}-${props.couple.partnerTwo.toLowerCase()}`;
+  const url = props.closingBrand !== 'dreamwedds' ? 'invitavideos.com' : `dreamwedds.com/${props.couple.partnerOne.toLowerCase()}-${props.couple.partnerTwo.toLowerCase()}`;
 
   return (
     <AbsoluteFill style={{backgroundColor: '#0E0D0B', fontFamily: inter}}>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AbsoluteFill, Audio, Img, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, cancelRender } from 'remotion';
+import { AbsoluteFill, Audio, Easing, Img, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, cancelRender } from 'remotion';
 import { DreamWeddsWeddingProps, resolveDreamWeddsDetails } from '../types';
+import {ClosingCard} from '../../ClosingCard';
 import {EventSchedule, schedulePageCount} from '../../EventSchedule';
 import {namedPhotoSlides} from '../../types';
 import {KineticText, MotionCaption} from '../../motion/kit';
@@ -299,6 +300,36 @@ function Folio() {
     }}>A beautiful beginning awaits.</div>
  </>;
 }
+function SlidingAlbum({photos, names}: {photos: string[]; names: string}) {
+  const frame = useCurrentFrame();
+  const {fps, durationInFrames} = useVideoConfig();
+  const {colors} = useStyle();
+  const interval = Math.min(fps, durationInFrames / (photos.length - 1));
+  const slideFrames = Math.min(.42 * fps, interval * .58);
+  const travel = (start: number) => interpolate(frame, [start, start + slideFrames], [0, 1], {
+    ...clamp, easing: Easing.inOut(Easing.cubic),
+  });
+  return <>
+    {[160, 1690].map(top => <div key={top} style={{position: 'absolute', top, left: 62, right: 62,
+      borderBlock: `2px solid ${colors.gold}`, height: 9}} />)}
+    {photos.map((src, i) => {
+      // The opening print stays at the far right. Only the newer prints exchange the foreground.
+      const enter = i < 2 ? 1 : travel((i - 1) * interval);
+      const retreat = i > 0 && i < photos.length - 1 ? travel(i * interval) : 0;
+      if (!enter || (i > 0 && i + 2 < photos.length && frame >= (i + 1) * interval + slideFrames)) return null;
+      const x = i === 0 ? 200 : -990 * (1 - enter) + 135 * retreat;
+      const scale = i === 0 ? .79 : 1 - .135 * retreat;
+      return <Frame key={src} style={{left: 62, top: 300, width: 800, height: 1150,
+        zIndex: i, transform: `translate(${x}px, ${i === 0 ? 45 : retreat * 24}px) scale(${scale})`,
+        boxShadow: '0 20px 44px #0004', padding: 10}}>
+        <Photo src={src} fit="contain" />
+      </Frame>;
+    })}
+    <div style={{position: 'absolute', left: 54, right: 54, top: 1525, textAlign: 'center',
+      color: colors.text, fontSize: fitName(names), overflowWrap: 'anywhere'}}>{names}</div>
+  </>;
+}
+
 function Gallery() {
   const style = useStyle();
   const C = style.colors;
@@ -309,6 +340,10 @@ function Gallery() {
   const photos = props.photos || [];
   const f = useMotionFrame();
   const p = ease(f);
+  const album = [...new Set([field(props, 'socialImageUrl'), ...data.banners, ...photos].filter(Boolean))];
+  if (album.length > 1 && !data.bride.imageUrl && !data.groom.imageUrl && !namedPhotoSlides(props).length) {
+    return <SlidingAlbum photos={album} names={`${data.bride.name} & ${data.groom.name}`} />;
+  }
   return <>
  <Ring /><Ring index={1} />
  <div style={{
@@ -400,7 +435,7 @@ function Schedule() {
   const {colors, fontFamily} = useStyle();
   const {durationInFrames} = useVideoConfig();
   return <EventSchedule events={props.schedule ?? []} duration={durationInFrames} fontFamily={fontFamily}
-    colors={{paper: colors.paper, ink: colors.ink, accent: colors.accent, rule: colors.gold}} />;
+    fallbackStyle={props.scheduleFallback} backgroundUrl={props.scheduleBackdropUrl} gold={colors.gold} />;
 }
 
 function Event() {
@@ -474,90 +509,28 @@ function Event() {
  </>;
 }
 function Invite() {
-  const style = useStyle();
-  const C = style.colors;
-  const {
-    props,
-    data
-  } = useWedding();
+  const {props, data} = useWedding();
+  const {colors, copy, fontFamily} = useStyle();
   const website = field(props, 'websiteUrl');
-  const f = useMotionFrame();
-  const p = ease(f);
-  return <><Ring /><Ring index={1} /><div style={{
-      position: 'absolute',
-      inset: 0,
-      perspective: 1800
-    }}><div style={{
-        position: 'absolute',
-        left: 90,
-        top: 390,
-        width: 900,
-        height: 1090,
-        boxSizing: 'border-box',
-        padding: '85px 55px',
-        background: `linear-gradient(135deg,${C.glow},${C.bg})`,
-        border: `1px solid ${C.gold}`,
-        boxShadow: '0 30px 90px #0008',
-        textAlign: 'center',
-        color: C.text,
-        transformStyle: 'preserve-3d',
-        transform: `translateY(${(1 - p) * 200}px) translateZ(${p * 95}px) rotateX(${(1 - p) * 25}deg) rotateY(${Math.sin(f / 70) * 4}deg)`
-      }}>
- <Eyebrow>With love, {data.bride.name} &amp; {data.groom.name}</Eyebrow><div style={{
-          fontSize: 91,
-          lineHeight: 1.2,
-          margin: '55px 0',
-          transform: 'translateZ(45px)'
-        }}>We saved<br />you a place</div><div style={{
-          fontSize: 34,
-          lineHeight: 1.7,
-          transform: 'translateZ(30px)'
-        }}>{style.copy.invitation}</div><div style={{
-          height: 1,
-          width: 120,
-          background: C.gold,
-          margin: '48px auto'
-        }} /><div style={{
-          fontFamily: 'Arial',
-          fontSize: 27,
-          letterSpacing: 2
-        }}>{data.event.formattedDate || data.formattedDate || props.eventDate}</div>{website ? <div style={{
-          fontSize: 27,
-          marginTop: 48,
-          overflowWrap: 'anywhere'
-        }}>{website}</div> : null}<Shine />
- </div></div></>;
+  const when = props.schedule?.find(event => event.isMain)?.time || data.event.formattedDate || data.formattedDate || props.eventDate;
+  const reveal = ease(useMotionFrame());
+  return <AbsoluteFill style={{overflow: 'hidden', color: colors.text, fontFamily,
+    background: `radial-gradient(ellipse at 12% 24%, ${colors.glow}55, transparent 62%), linear-gradient(145deg, ${colors.bg} 25%, ${colors.deep} 94%)`}}>
+    <Img src={staticFile('dreamwedds/invitation-table.webp')} style={{position: 'absolute', bottom: -12, left: '-5%',
+      width: '110%', height: 'auto', transformOrigin: 'bottom center', transform: `scale(${1.025 - .025 * reveal})`}} />
+    <div style={{position: 'absolute', top: 134, left: 88, right: 82, overflowWrap: 'anywhere',
+      opacity: reveal, transform: `translateY(${16 * (1 - reveal)}px)`}}>
+      <div style={{fontStyle: 'italic', fontSize: 48, lineHeight: 1.18}}>With love, {data.bride.name} &amp; {data.groom.name}</div>
+      <div style={{margin: '42px 0 32px', fontSize: 151, lineHeight: .98, letterSpacing: -4}}>We saved<br />you a place</div>
+      <div style={{maxWidth: 810, fontSize: 52, lineHeight: 1.25}}>{copy.invitation}</div>
+      <div style={{width: 164, height: 3, background: colors.gold, margin: '45px 0 28px'}} />
+      <div style={{fontSize: 67, lineHeight: 1.14}}>{when}</div>
+      {website && <div style={{marginTop: 20, fontSize: 29, lineHeight: 1.18}}>{website}</div>}
+    </div>
+  </AbsoluteFill>;
 }
 function Closing() {
-  const style = useStyle();
-  const C = style.colors;
-  const f = useMotionFrame();
-  const p = ease(f);
-  return <><Ring /><div style={{
-      position: 'absolute',
-      inset: 0,
-      perspective: 1800,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexDirection: 'column',
-      color: C.text
-    }}><div style={{
-        transform: `translateZ(${(1 - p) * -600}px) rotateY(${(1 - p) * 25}deg)`,
-        opacity: p,
-        textAlign: 'center'
-      }}><Img src={staticFile('dreamwedds/logo.png')} style={{
-          width: 800, background: '#102C26', borderRadius: 24, padding: 20
-        }} /><div style={{
-          fontSize: 36,
-          fontStyle: 'italic',
-          marginTop: 40
-        }}>Your story. Beautifully shared.</div><div style={{
-          fontFamily: 'Arial',
-          fontSize: 22,
-          letterSpacing: 5,
-          marginTop: 35
-        }}>DREAMWEDDS.COM</div></div></div></>;
+  return <ClosingCard brand={useWedding().props.closingBrand} style={useStyle()} />;
 }
 export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
   const [handle] = useState(() => delayRender('Load Royal Blush invitation font'));

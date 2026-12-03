@@ -1,6 +1,6 @@
 export const FPS = 30;
 
-export type ScheduleItem = {name: string; time: string; venue?: string; imageUrl?: string};
+export type ScheduleItem = {isMain?: boolean; backgroundStyle?: WeddingProps["scheduleFallback"]; name: string; time: string; venue?: string; imageUrl?: string};
 
 export type TimelineScreen = {
   backgroundImage?: string;
@@ -75,6 +75,7 @@ import type {Rhythm} from '../rhythm/core';
 export type {Rhythm};
 
 export type WeddingProps = {
+  closingBrand?: 'invitavideos' | 'dreamwedds';
   couple: {partnerOne: string; partnerTwo: string};
   eventDate: string;
   venue: {name: string; city: string};
@@ -82,6 +83,8 @@ export type WeddingProps = {
   displayMessage?: string;
   photos?: string[];
   musicUrl?: string | null;
+  scheduleFallback?: "daylight-gurdwara" | "midnight-palace" | "neutral" | "mandap" | "nikah" | "chapel" | "chuppah" | "phulkari" | "sikh" | "garden" | "haldi" | "mehndi" | "sangeet" | "reception";
+  scheduleBackdropUrl?: string;
   schedule?: ScheduleItem[];
   tags?: string[];
   durationInSeconds?: number;

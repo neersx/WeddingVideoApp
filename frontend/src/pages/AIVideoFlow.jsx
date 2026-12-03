@@ -35,8 +35,13 @@ const PRESETS = {
   us: ["Welcome party", "Rehearsal dinner", "Ceremony", "Reception"],
   other: ["Mehndi", "Ceremony", "Reception", "Nikah"],
 };
-const MAIN_EVENT = /wedding|nikah|ceremony|shaadi|vivah|anand karaj|pheras/i;
-const MAX_EVENTS = 12;
+const BACKGROUNDS = {
+  haldi: "Haldi turmeric", mehndi: "Mehndi henna", sangeet: "Sangeet drums", reception: "Reception table",
+  mandap: "Marigold mandap", nikah: "Nikah dais", chapel: "Wedding chapel", chuppah: "Garden chuppah",
+  phulkari: "Punjabi phulkari", sikh: "Sikh wedding textiles", garden: "Floral garden",
+  "daylight-gurdwara": "Daylight gurdwara", "midnight-palace": "Evening palace",
+};
+const MAX_TOTAL_EVENTS = 4;
 const MAX_COUPLE_PHOTOS = 4;
 const NOTE_MAX = 200;
 const FULL_STEPS = ["couple", "culture", "events", "review"];
@@ -108,7 +113,7 @@ function useAIVideo() {
   const [venue, setVenue] = useState("");
   const [photos, setPhotos] = useState([]);
   const [photoRoles, setPhotoRoles] = useState({});
-  const [events, setEvents] = useState(() => [newEvent()]);
+  const [events, setEvents] = useState(() => [{ ...newEvent("Wedding"), isMain: true }]);
   const [note, setNote] = useState("");
   const [uploading, setUploading] = useState(null); // "couple" | event key
 
@@ -175,13 +180,11 @@ function useAIVideo() {
   };
   const updateEvent = (key, patch) => setEvents((list) => list.map((e) => (e.key === key ? { ...e, ...patch } : e)));
   const addEvent = (name = "") => {
-    if (events.length >= MAX_EVENTS) { toast.info(`Up to ${MAX_EVENTS} events.`); return; }
-    // Fill an empty first row before adding another.
-    const blank = events.find((e) => !e.name.trim());
+    const blank = events.find(e => !e.isMain && !e.name.trim());
     if (blank && name) { updateEvent(blank.key, { name }); return; }
-    setEvents((list) => [...list, newEvent(name)]);
+    setEvents(list => list.length < MAX_TOTAL_EVENTS ? [...list, newEvent(name)] : list);
   };
-  const removeEvent = (key) => setEvents((list) => (list.length > 1 ? list.filter((e) => e.key !== key) : [newEvent()]));
+  const removeEvent = key => setEvents(list => list.filter(e => e.isMain || e.key !== key));
   const setEventPhoto = async (key, file) => {
     if (!file) return;
     setUploading(key);
@@ -195,9 +198,28 @@ function useAIVideo() {
   };
 
   const filledEvents = useMemo(
-    () => events.filter((e) => e.name.trim()).slice().sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999")),
+    () => events.filter((e) => e.name.trim()).slice().sort((a, b) => Number(Boolean(b.isMain)) - Number(Boolean(a.isMain)) || (a.date || "9999").localeCompare(b.date || "9999")),
     [events],
   );
+  const previewRequest = JSON.stringify({
+    culture: culture.trim(), events: filledEvents.map(e => ({ name: e.name.trim(), venue: e.venue.trim(), time: shortTime(e.time) })),
+  });
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (mode !== "full" || !JSON.parse(previewRequest).events.length) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await axios.post(`${API}/ai-videos/event-backgrounds`, JSON.parse(previewRequest));
+        if (active) setPreview({ request: previewRequest, styles: data });
+      } catch {
+        if (active) setPreview({ request: previewRequest, styles: [], unavailable: true });
+      }
+    }, 220);
+    return () => { active = false; clearTimeout(timer); };
+  }, [mode, previewRequest]);
+  const backgroundsReady = preview?.request === previewRequest;
+  const eventStyle = (event, index) => event.backgroundStyle || (backgroundsReady && preview.styles[index]) || "garden";
   const photoCount = photos.length + (mode === "full" ? filledEvents.filter((e) => e.imageUrl).length : 0);
 
   // ---- validation, in the order the person would fix things ----
@@ -208,7 +230,7 @@ function useAIVideo() {
       return null;
     }
     if (!country.trim()) return { msg: "Add the country", step: 1 };
-    if (!filledEvents.length) return { msg: "Add at least one event", step: 2 };
+    if (!events[0].name.trim()) return { msg: "Enter the main wedding event name", step: 2 };
     if (filledEvents.some((e) => !e.date)) return { msg: "Add a date for each event", step: 2 };
     return null;
   };
@@ -230,14 +252,14 @@ function useAIVideo() {
         photos: photos.slice(0, 1), events: [], note: "", humanToken,
       };
     }
-    const main = filledEvents.find((e) => MAIN_EVENT.test(e.name)) || filledEvents[filledEvents.length - 1];
+    const main = events[0];
     return {
       mode, country: country.trim(), culture: culture.trim(), language,
       partnerOne: partnerOne.trim(), partnerTwo: partnerTwo.trim(),
       eventDate: formatDate(main.date), venue: { name: main.venue.trim(), city: "" },
       photos: photos.slice(0, MAX_COUPLE_PHOTOS),
       photoRoles: Object.fromEntries(photos.filter((url) => photoRoles[url]).map((url) => [url, photoRoles[url]])),
-      events: filledEvents.map((e) => ({ name: e.name.trim(), date: shortDate(e.date), time: shortTime(e.time), venue: e.venue.trim(), imageUrl: e.imageUrl })),
+      events: filledEvents.map((e, index) => ({ isMain: Boolean(e.isMain), backgroundStyle: eventStyle(e, index), name: e.name.trim(), date: shortDate(e.date), time: shortTime(e.time), venue: e.venue.trim(), imageUrl: e.imageUrl })),
       note: note.trim().slice(0, NOTE_MAX), humanToken,
     };
   };
@@ -403,7 +425,7 @@ function useAIVideo() {
     country, setCountry, culture, setCulture, language, setLanguage,
     partnerOne, setPartnerOne, partnerTwo, setPartnerTwo, date, setDate, venue, setVenue,
     photos, setPhotos, addPhotos, photoRoles, setPhotoRoles, events, addEvent, updateEvent, removeEvent, setEventPhoto, filledEvents, photoCount,
-    note, setNote, uploading, audience,
+    note, setNote, uploading, audience, backgroundsReady, eventStyle, preview,
     pricing, quote, balance, cost, unlockCost, names,
     phase, progress, result, video, unlocking,
     loginOpen, setLoginOpen, topUp, setTopUp, onTopUpSuccess,
@@ -553,7 +575,7 @@ function EventRow({ a, e, wide }) {
           {a.uploading === e.key ? <Loader2 className="h-4 w-4 animate-spin" /> : e.imageUrl ? <img src={`${BACKEND_URL}${e.imageUrl}`} alt="" className="h-full w-full object-cover" /> : <Plus className="h-4 w-4" aria-label="Add event photo" />}
         </label>
         {!wide && <input className={`${small} font-semibold`} value={e.name} maxLength={60} onChange={(ev) => a.updateEvent(e.key, { name: ev.target.value })} placeholder="Event name" aria-label="Event name" />}
-        {!wide && <button type="button" onClick={() => a.removeEvent(e.key)} className="shrink-0 text-[#B7A4B4]" aria-label="Remove event"><X className="h-4 w-4" /></button>}
+        {!wide && !e.isMain && <button type="button" onClick={() => a.removeEvent(e.key)} className="shrink-0 text-[#B7A4B4]" aria-label="Remove event"><X className="h-4 w-4" /></button>}
       </div>
       {wide && <input className={`${small} font-semibold`} value={e.name} maxLength={60} onChange={(ev) => a.updateEvent(e.key, { name: ev.target.value })} placeholder="Event name" aria-label="Event name" />}
       <div className={wide ? "contents" : "grid grid-cols-2 gap-2"}>
@@ -561,7 +583,7 @@ function EventRow({ a, e, wide }) {
         <input type="time" className={small} value={e.time} onChange={(ev) => a.updateEvent(e.key, { time: ev.target.value })} aria-label="Event time" />
       </div>
       <input className={small} value={e.venue} maxLength={120} onChange={(ev) => a.updateEvent(e.key, { venue: ev.target.value })} placeholder="Venue (optional)" aria-label="Event venue" />
-      {wide && <button type="button" onClick={() => a.removeEvent(e.key)} className="text-[#B7A4B4]" aria-label="Remove event"><X className="h-4 w-4" /></button>}
+      {wide && !e.isMain && <button type="button" onClick={() => a.removeEvent(e.key)} className="text-[#B7A4B4]" aria-label="Remove event"><X className="h-4 w-4" /></button>}
     </div>
   );
 }
@@ -571,11 +593,14 @@ function EventsEditor({ a, wide }) {
   const presets = (PRESETS[a.audience] || PRESETS.other).filter((p) => !used.has(p.toLowerCase()));
   return (
     <div className="space-y-2">
-      {a.events.map((e) => <EventRow key={e.key} a={a} e={e} wide={wide} />)}
-      <div className="flex flex-wrap gap-2 pt-1">
+      <h3 className="font-semibold">Main wedding event</h3>
+      <EventRow a={a} e={a.events[0]} wide={wide} />
+      <h3 className="pt-4 font-semibold">Other events <span className="text-sm font-normal">({a.events.length - 1} of {MAX_TOTAL_EVENTS - 1})</span></h3>
+      {a.events.slice(1).map((e) => <EventRow key={e.key} a={a} e={e} wide={wide} />)}
+      {a.events.length < MAX_TOTAL_EVENTS && <div className="flex flex-wrap gap-2 pt-1">
         {presets.map((p) => <button key={p} type="button" onClick={() => a.addEvent(p)} className="rounded-full border-[1.5px] border-[#ECD5E2] bg-white px-3 py-1.5 text-xs font-medium text-[#32113A] hover:border-[#D9A9C6]">+ {p}</button>)}
         <button type="button" onClick={() => a.addEvent("")} className="rounded-full border-[1.5px] border-[#ECD5E2] bg-white px-3 py-1.5 text-xs font-medium text-[#C80A76] hover:border-[#D9A9C6]">+ Other</button>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -588,6 +613,31 @@ function NoteField({ a }) {
   );
 }
 
+function EventBackgroundReview({ a }) {
+  if (!a.filledEvents.length) return null;
+  return <section className="space-y-3">
+    <h3 className="font-heading text-lg font-bold text-[#32113A]">Event backgrounds</h3>
+    {!a.backgroundsReady && <p role="status" className="text-sm">Matching your events…</p>}
+    {a.backgroundsReady && a.preview.unavailable && <p role="status" className="text-sm">Suggestions are unavailable. Choose a background or keep the floral garden.</p>}
+    {a.backgroundsReady && a.filledEvents.map((e, index) => {
+      const style = a.eventStyle(e, index);
+      return <div key={e.key} className="flex items-center gap-3 rounded-xl border border-[#ECD5E2] bg-white p-3">
+        <img src={`/images/event-backgrounds/${style}.jpg`} alt={BACKGROUNDS[style]} className="h-24 w-16 shrink-0 rounded-lg object-cover" />
+        <div className="min-w-0 flex-1">
+          <strong className="block break-words text-sm">{e.name}</strong>
+          <div className="mb-1 text-xs text-[#7A6478]">{[shortDate(e.date), shortTime(e.time), e.venue].filter(Boolean).join(" · ")}</div>
+          <label className="text-xs">Change background
+            <select aria-label={`Change background for ${e.name}`} className="mt-1 block w-full rounded border border-[#ECD5E2] bg-white p-1 text-sm" value={e.backgroundStyle || ""} onChange={ev => a.updateEvent(e.key, { backgroundStyle: ev.target.value })}>
+              <option value="">Automatic · {BACKGROUNDS[a.preview.styles[index] || "garden"]}</option>
+              {Object.entries(BACKGROUNDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+      </div>;
+    })}
+  </section>;
+}
+
 function CostPanel({ a }) {
   const quick = a.mode === "quick";
   const row = (label, value, accent) => (
@@ -598,11 +648,12 @@ function CostPanel({ a }) {
       <h2 className="font-heading text-xl font-extrabold text-[#32113A]">Your video</h2>
       <div className="space-y-1.5 rounded-2xl border border-[#ECD5E2] bg-white p-4 text-sm">
         {row("Length", quick ? "30 seconds" : "up to 45 seconds")}
-        {!quick && row("Events", `${a.filledEvents.length} · in date order`)}
+        {!quick && row("Events", `${a.filledEvents.length}`)}
         {row("Photos", a.photoCount || "None, designed background")}
         {row("Look & music", "✨ AI picks", true)}
         {row("Download & share", quick ? `Unlock · ${a.unlockCost} credits` : "Included")}
       </div>
+      {!quick && <EventBackgroundReview a={a} />}
       <CreateButton a={a} />
       {!quick && <p className="text-center text-xs leading-5 text-[#7A6478]">Credits are only taken when your video is ready.<br />Names, dates and venues appear exactly as you typed them.</p>}
     </div>
@@ -616,7 +667,7 @@ function CreateButton({ a }) {
     : (a.signedIn ? "Free · your first quick video" : "Free · you'll sign in with Google to save it");
   return (
     <div>
-      <PrimaryButton onClick={a.create} disabled={a.phase !== "form" || Boolean(a.uploading)} data-testid="ai-create-btn"><Sparkles className="h-4 w-4" aria-hidden="true" /> {label}</PrimaryButton>
+      <PrimaryButton onClick={a.create} disabled={a.phase !== "form" || Boolean(a.uploading) || (a.mode === "full" && a.filledEvents.length > 0 && !a.backgroundsReady)} data-testid="ai-create-btn"><Sparkles className="h-4 w-4" aria-hidden="true" /> {label}</PrimaryButton>
       <p className="mt-2 text-center text-xs text-[#7A6478]">{hint}</p>
     </div>
   );

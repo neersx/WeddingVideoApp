@@ -140,6 +140,15 @@ export const Marigold: React.FC<WeddingProps> = (props) => {
     plan.message -= extra;
     plan.schedule += extra;
   }
+  if (pages > 1 && schedule.some(event => event.backgroundStyle)) {
+    const target = Math.min(Math.round(durationInFrames * .62), pages * 3 * fps);
+    for (const section of ['message', 'photos', 'intro', 'finale'] as const) {
+      const minimum = section === 'photos' && slides.length ? slides.length * fps : Math.round(1.5 * fps);
+      const transfer = Math.min(Math.max(0, target - plan.schedule), Math.max(0, plan[section] - minimum));
+      plan[section] -= transfer;
+      plan.schedule += transfer;
+    }
+  }
   const frame = useCurrentFrame();
   const musicVolume = interpolate(
     frame,
@@ -213,7 +222,7 @@ export const Marigold: React.FC<WeddingProps> = (props) => {
 
       <Sequence from={plan.intro + plan.message + plan.photos} durationInFrames={plan.schedule}>
         {pages ? <EventSchedule events={schedule} duration={plan.schedule} fontFamily={playfair}
-          colors={{paper: C.bg, ink: C.dark, accent: C.rust, rule: C.gold}} /> : <SectionFade duration={plan.schedule}>
+          fallbackStyle={props.scheduleFallback} backgroundUrl={props.scheduleBackdropUrl} gold={C.gold} /> : <SectionFade duration={plan.schedule}>
           <Center>
             <FadeUp>
               <div style={{fontSize: 34, letterSpacing: 12, textTransform: 'uppercase', color: C.rust, marginBottom: 60}}>

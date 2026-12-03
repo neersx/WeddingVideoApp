@@ -38,6 +38,8 @@ const meta = ({props}: {props: WeddingProps}) => {
   return {fps, durationInFrames: Math.round(seconds * fps)};
 };
 
+const nativeInvitaEndings = new Set(['GoldenHour', 'BirthdayEra', 'ForeverSpecial', 'FromMyHeart', 'Journey', 'Cascade']);
+
 const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'Marigold', component: Marigold},
   {id: 'Midnight', component: Midnight},
@@ -68,7 +70,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={withWatermark(component)}
+        component={withWatermark(component, nativeInvitaEndings.has(id) ? 'invitavideos' : undefined)}
         width={1080}
         height={1920}
         fps={FPS}
@@ -79,7 +81,7 @@ export const Root: React.FC = () => (
     ))}
     <Composition
       id="DreamWeddsRoyalBlush"
-      component={withWatermark(RoyalBlushWedding)}
+      component={withWatermark(RoyalBlushWedding, 'both')}
       width={1080}
       height={1920}
       fps={FPS}
@@ -89,7 +91,7 @@ export const Root: React.FC = () => (
     />
     <Composition
       id="DreamWeddsEmeraldNikah"
-      component={withWatermark(EmeraldNikah)}
+      component={withWatermark(EmeraldNikah, 'dreamwedds')}
       width={1080}
       height={1920}
       fps={FPS}

@@ -28,11 +28,12 @@ from ai.config import (
     active_prompt, anthropic_configured, day_key, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
 )
 from ai.director import plan_video
+from ai.venue_background import _background_style, _local_hour, venue_background
 from billing import wallet
 from billing.db import get_db
 from dreamwedds import dreamwedds_ai_inputs
 from server import (
-    RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
+    INTERNAL_BASE_URL, UPLOADS_DIR, RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
     _max_images_for_duration, _normalized_template_settings, _render_is_paid, list_music_tracks, load_create_flow_defaults, log_error,
     _require_wedding_slides, require_admin_user, require_registered_user, require_render_user,
 )
@@ -123,6 +124,8 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
     fields = {}
     if template["id"] == "dreamwedds-royal-blush":
         fields.update(portraits)
+        if inputs.get("culture"):
+            fields["weddingTradition"] = inputs["culture"]
     if named_photos:
         fields["namedPhotos"] = named_photos
     if couple_photo:
@@ -144,7 +147,7 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
     source_events = inputs.get("events") or []
     schedule = [
         ScheduleItem(name=event["name"], time=event["time"],
-                     venue=source.get("venue", ""), imageUrl=source.get("imageUrl", ""))
+                     isMain=source.get("isMain", False), backgroundStyle=source.get("backgroundStyle"), venue=source.get("venue", ""), imageUrl=source.get("imageUrl", ""))
         for event, source in zip(plan["events"], source_events)
         if event.get("name")
     ]
@@ -192,6 +195,16 @@ async def _plan_and_render(
     template = next(t for t in catalog if t["id"] == plan["template_id"])
     render_req = _render_request(inputs, plan, template, mode, human_token)
 
+    backdrop_url, backdrop_usage = None, None
+    if source == "web" and mode == "full" and len(render_req.schedule) == 1 and not render_req.schedule[0].backgroundStyle:
+        remaining = settings["monthlyBudgetUsd"] - spend - result["usage"]["costUsd"]
+        backdrop_url, backdrop_usage = await venue_background(inputs, template["id"], UPLOADS_DIR, remaining)
+
+    if source == "web" and mode == "full" and len(render_req.schedule) > 1:
+        for item, event in zip(render_req.schedule, inputs["events"]):
+            item.backgroundStyle = item.backgroundStyle or _background_style(
+                event["name"], event.get("venue", ""), inputs.get("culture", ""), _local_hour(event.get("time", "")))
+
     now = datetime.now(timezone.utc)
     log_id = uuid.uuid4().hex
     log = {
@@ -205,6 +218,9 @@ async def _plan_and_render(
         "note": (inputs.get("note") or None),
         "creditsCharged": credit_cost, "renderId": None, "status": "planned", "error": None,
     }
+    if backdrop_usage:
+        log["venueBackground"] = {**backdrop_usage, "url": backdrop_url}
+        log["costUsd"] = round(log["costUsd"] + backdrop_usage["costUsd"], 6)
     locked = mode == "quick" and source == "web"
     try:
         job = await _create_render(
@@ -213,6 +229,9 @@ async def _plan_and_render(
             extra_doc={"ai": {"mode": mode, "source": source, "logId": log_id, "locked": locked, "unlockCredits": settings["quickUnlockCredits"] if locked else None, "plannedBy": result["status"]}},
             extra_payload={
                 "watermark": locked,
+                "closingBrand": "dreamwedds" if source == "dreamwedds" else "invitavideos",
+                **({"scheduleFallback": backdrop_usage["fallbackStyle"]} if backdrop_usage else {}),
+                **({"scheduleBackdropUrl": INTERNAL_BASE_URL + backdrop_url} if backdrop_url else {}),
                 "requiresWeddingSlides": mode == "full" and source == "web",
                 **({} if locked else {"qualityProfile": AI_EXPORT_QUALITY}),
             },
@@ -233,12 +252,28 @@ async def _plan_and_render(
 
 # ───────────────────────────── website ─────────────────────────────
 
+BackgroundStyle = Literal["haldi", "mehndi", "sangeet", "reception", "mandap", "nikah", "chapel", "chuppah",
+                          "phulkari", "sikh", "garden", "daylight-gurdwara", "midnight-palace"]
+
+
 class AIEvent(BaseModel):
+    isMain: bool = False
+    backgroundStyle: Optional[BackgroundStyle] = None
     name: str = Field(min_length=1, max_length=60)
     date: str = Field("", max_length=60)
     time: str = Field("", max_length=40)
     venue: str = Field("", max_length=120)
     imageUrl: str = Field("", max_length=500)
+
+
+class BackgroundPreview(BaseModel):
+    culture: str = Field("", max_length=60)
+    events: List[AIEvent] = Field(max_length=12)
+
+
+@router.post("/ai-videos/event-backgrounds", tags=["AI videos"])
+async def preview_event_backgrounds(req: BackgroundPreview):
+    return [_background_style(e.name, e.venue, req.culture, _local_hour(e.time)) for e in req.events]
 
 
 class AIVenue(BaseModel):
@@ -277,7 +312,7 @@ def _public_pricing(settings: Dict[str, Any]) -> Dict[str, Any]:
         "quickCredits": settings["quickRegenerateCredits"],
         "quickUnlockCredits": settings["quickUnlockCredits"],
         "fullCredits": settings["fullCredits"],
-        "limits": {"quickPhotos": 1, "fullPhotos": 8, "events": 12, "note": 200},
+        "limits": {"quickPhotos": 1, "fullPhotos": 8, "events": 4, "otherEvents": 3, "note": 200},
     }
 
 
@@ -301,6 +336,8 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     settings = await load_settings(db)
     if not settings["enabled"]:
         raise HTTPException(status_code=503, detail="AI videos are paused right now. Please try again later.")
+    if sum(e.isMain for e in req.events) > 1:
+        raise HTTPException(status_code=400, detail="Choose one main wedding event")
     portraits = [url for url in (req.bridePhotoUrl, req.groomPhotoUrl) if url]
     if not req.photoRoles.keys() <= set(req.photos):
         raise HTTPException(status_code=400, detail="Photo tags must refer to uploaded wedding photos")
@@ -309,8 +346,8 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     if req.mode == "full":
         if not req.events:
             raise HTTPException(status_code=400, detail="Add at least one event for a full video")
-        if len(req.photos) + len(portraits) > 8 or len(req.events) > 12:
-            raise HTTPException(status_code=400, detail="A full video takes up to 8 photos and 12 events")
+        if len(req.photos) + len(portraits) > 8 or len(req.events) > 4:
+            raise HTTPException(status_code=400, detail="A full video takes up to 8 photos, one wedding and three other events")
     images = req.photos + portraits + [e.imageUrl for e in req.events if e.imageUrl]
     if any(not url.startswith("/api/uploads/") for url in images):
         raise HTTPException(status_code=400, detail="Photos must be uploaded first")

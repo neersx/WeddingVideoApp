@@ -145,7 +145,7 @@ const ClosingScene: React.FC<DreamWeddsWeddingProps & {photo?: string}> = ({phot
       <Reveal delay={10}><Divider wide /></Reveal>
       <BoldReveal delay={18} style={{fontFamily: serif, color: C.ivory, fontSize: 82, lineHeight: .98, fontWeight: 700, marginTop: 18}}>We look forward to<br/>celebrating with you</BoldReveal>
       <BoldReveal delay={30} style={{fontFamily: serif, color: C.paleGold, fontSize: 62, lineHeight: 1, fontWeight: 700, fontStyle: 'italic', marginTop: 54}}>{data.bride.name} &amp; {data.groom.name}</BoldReveal>
-      <Reveal delay={42} style={{fontFamily: sans, color: C.paleGold, fontSize: 25, fontWeight: 700, letterSpacing: 9, textTransform: 'uppercase', marginTop: 76}}>DreamWedds</Reveal>
+      <Reveal delay={42} style={{fontFamily: sans, color: C.paleGold, fontSize: 25, fontWeight: 700, letterSpacing: 9, textTransform: 'uppercase', marginTop: 76}}>{props.closingBrand === 'dreamwedds' ? 'DreamWedds' : 'InvitaVideos'}</Reveal>
     </AbsoluteFill>
   </FullPhoto>;
 };
