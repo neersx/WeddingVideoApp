@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import axios from "axios";
+import { guessCountry } from "@/lib/country";
 import "@/App.css";
 import {
   Dialog,
@@ -138,7 +139,7 @@ function AuthProvider({ children }) {
   const [credential, setCredential] = useState(() => localStorage.getItem(AUTH_CREDENTIAL_STORAGE_KEY) || "");
 
   const signInWithGoogle = useCallback(async (credential) => {
-    const response = await axios.post(`${API}/auth/google`, { credential, source: 'Web' });
+    const response = await axios.post(`${API}/auth/google`, { credential, source: 'Web', country: guessCountry() });
     const nextUser = response.data.user;
     setUser(nextUser);
     setCredential(credential);

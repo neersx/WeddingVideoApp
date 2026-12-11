@@ -1243,6 +1243,9 @@ class GoogleLoginRequest(BaseModel):
     # "Android Tablet", "Web", ...) — stored on the user for support/diagnostics,
     # never trusted for anything security-relevant.
     source: Optional[str] = None
+    # Two-letter country guessed by the client (from its time zone), used only
+    # for the admin dashboard's users-by-country when no proxy header has one.
+    country: Optional[str] = None
 
 
 class AppleLoginRequest(BaseModel):
@@ -1252,6 +1255,7 @@ class AppleLoginRequest(BaseModel):
     fullName: Optional[str] = None
     email: Optional[str] = None
     source: Optional[str] = None
+    country: Optional[str] = None
 
 
 class GuestLoginRequest(BaseModel):
@@ -2890,8 +2894,31 @@ async def _log_login_failure(provider: str, sub: Optional[str], source: str, pat
     )
 
 
+# Country headers set by a CDN or proxy in front of the API, most trusted first.
+COUNTRY_HEADERS = ("cf-ipcountry", "cloudfront-viewer-country", "x-vercel-ip-country", "x-country-code")
+
+
+def _login_country(request: Optional[Request], claimed: Optional[str]) -> Optional[str]:
+    for header in COUNTRY_HEADERS:
+        value = (request.headers.get(header) if request else "") or ""
+        if re.fullmatch(r"[A-Za-z]{2}", value.strip()) and value.strip().upper() not in ("XX", "T1"):
+            return value.strip().upper()
+    claimed = (claimed or "").strip()
+    return claimed.upper() if re.fullmatch(r"[A-Za-z]{2}", claimed) else None
+
+
+async def _remember_country(sub: str, country: Optional[str]) -> None:
+    """Keeps the first known country (where the user signed up from)."""
+    if not country:
+        return
+    try:
+        await db.users.update_one({"_id": sub, "country": {"$in": [None, ""]}}, {"$set": {"country": country}})
+    except Exception:  # noqa: BLE001 — analytics only; never block sign-in
+        logger.exception("Auth: could not store country for %s", _redact_sub(sub))
+
+
 @api_router.post("/auth/google")
-async def google_login(req: GoogleLoginRequest):
+async def google_login(req: GoogleLoginRequest, request: Request):
     source = _sanitize_login_source(req.source)
     try:
         user = _verify_google_credential(req.credential)
@@ -2909,12 +2936,13 @@ async def google_login(req: GoogleLoginRequest):
         raise
     # `token` is a first-party session JWT for clients that want a stable session
     # (mobile). The web app can keep using its Google credential as before.
+    await _remember_country(user.sub, _login_country(request, req.country))
     await _record_login_success(user.sub, source)
     return {"user": user.model_dump(), "token": create_session_token(user)}
 
 
 @api_router.post("/auth/apple")
-async def apple_login(req: AppleLoginRequest):
+async def apple_login(req: AppleLoginRequest, request: Request):
     source = _sanitize_login_source(req.source)
     if not req.identityToken:
         logger.warning("Apple sign-in: request carried no identityToken")
@@ -2951,6 +2979,7 @@ async def apple_login(req: AppleLoginRequest):
         await _record_login_failure(user.sub, _login_error_text(exc))
         await _log_login_failure("apple", user.sub, source, "/auth/apple", exc)
         raise
+    await _remember_country(user.sub, _login_country(request, req.country))
     await _record_login_success(user.sub, source)
     return {"user": user.model_dump(), "token": create_session_token(user)}
 
@@ -4871,6 +4900,11 @@ app.include_router(billing_router)
 from ai.routes import router as ai_router  # noqa: E402
 
 app.include_router(ai_router)
+
+# Admin dashboard analytics (same late-import reason as billing).
+from admin_analytics import router as analytics_router  # noqa: E402
+
+app.include_router(analytics_router)
 
 app.add_middleware(
     CORSMiddleware,
