@@ -7,6 +7,34 @@ const landingPages = fs.readdirSync(landingPagesDir)
   .filter((file) => file.endsWith(".html"))
   .map((file) => ({ file, slug: path.basename(file, ".html") }));
 
+// App routes that also get their own prebuilt HTML (title, description,
+// structured data and a static copy of the page) for search engines and link
+// previews. Each is public/index.html with that route's head and <main>.
+const routePages = [require("./route-pages/pricing")];
+
+function renderRoutePage(spec) {
+  const canonical = `https://invitavideos.com${spec.path}`;
+  const attr = (html, selector, value) => html.replace(new RegExp(`(${selector}\\s+content=")[^"]*"`), (_, start) => `${start}${value}"`);
+  let html = fs.readFileSync(path.resolve(__dirname, "public/index.html"), "utf8");
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${spec.title}</title>`);
+  html = attr(html, 'name="description"', spec.description);
+  html = attr(html, 'property="og:url"', canonical);
+  html = attr(html, 'property="og:title"', spec.title);
+  html = attr(html, 'property="og:description"', spec.description);
+  html = attr(html, 'name="twitter:title"', spec.title);
+  html = attr(html, 'name="twitter:description"', spec.description);
+  // The homepage's structured data describes the homepage; swap in the route's own.
+  html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "");
+  html = html.replace("</head>", () => `  <link rel="canonical" href="${canonical}" />\n    <script type="application/ld+json" data-static-route="${spec.path}">${JSON.stringify(spec.jsonLd)}</script>\n  </head>`);
+  html = html.replace(/<main>[\s\S]*<\/main>/, () => spec.main);
+  // Highlight the route's own link in the static header instead of Home.
+  html = html.replace('<a href="/" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">', '<a href="/" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">');
+  html = html.replace(`<a href="${spec.path}" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">`, `<a href="${spec.path}" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">`);
+  // index.html clears its static copy on every route but "/"; keep this one on its own route.
+  html = html.replace("if (location.pathname !== '/')", () => `if (!/^\\${spec.path}\\/?$/.test(location.pathname))`);
+  return html;
+}
+
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
 const isDevServer = process.env.NODE_ENV !== "production";
@@ -119,13 +147,22 @@ let webpackConfig = {
           publicPath: "/",
         }));
       }
+      for (const spec of routePages) {
+        const { template, ...options } = homepagePlugin.userOptions;
+        webpackConfig.plugins.push(new homepagePlugin.constructor({
+          ...options,
+          templateContent: renderRoutePage(spec),
+          filename: `${spec.slug}/index.html`,
+          publicPath: "/",
+        }));
+      }
       return webpackConfig;
     },
   },
 };
 
 webpackConfig.devServer = (devServerConfig) => {
-  devServerConfig.historyApiFallback.rewrites = landingPages.map(({ slug }) => ({
+  devServerConfig.historyApiFallback.rewrites = [...landingPages, ...routePages].map(({ slug }) => ({
     from: new RegExp(`^/${slug}/?$`),
     to: `/${slug}/index.html`,
   }));

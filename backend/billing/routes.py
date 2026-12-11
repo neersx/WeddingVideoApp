@@ -118,6 +118,26 @@ async def list_credit_packs():
     return serialized
 
 
+@router.get("/pricing/overview", tags=["Billing"], summary="Public pricing: packs, video costs, welcome credits")
+async def pricing_overview():
+    """Everything the public pricing section and /pricing page show, from the
+    same settings checkout and the create flows charge with."""
+    from ai.config import load_settings  # noqa: PLC0415 — keeps billing importable without the AI module loaded
+    from server import RENDER_FILE_RETENTION_DAYS  # noqa: PLC0415
+
+    db = get_db()
+    ai_settings = await load_settings(db)
+    return {
+        "welcomeCredits": pricing.WELCOME_CREDITS,
+        "freeVideosPerDay": pricing.FREE_PREVIEWS_PER_DAY,
+        "templateVideos": [{"seconds": s, "credits": pricing.default_credits(s)} for s in (10, 20, 30)],
+        "aiVideos": {"enabled": bool(ai_settings["enabled"]), "quick": ai_settings["quickCredits"], "full": ai_settings["fullCredits"]},
+        "currencies": sorted(payments.enabled_currencies()),
+        "packs": await list_credit_packs(),
+        "downloadDays": RENDER_FILE_RETENTION_DAYS,
+    }
+
+
 @router.post("/payments/topup")
 async def create_topup(req: TopupRequest, user: GoogleUser = Depends(require_registered_user)):
     db = get_db()

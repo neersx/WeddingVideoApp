@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { guessCountry } from "@/lib/country";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8001";
 const API = `${BACKEND_URL}/api`;
@@ -34,6 +35,86 @@ const formatPrice = (minorUnits, currency) => {
   return `${symbol}${(minorUnits / 100).toFixed(2)}`;
 };
 
+/** Pick the starting currency: the visitor's saved choice, else ₹ in India
+ * and $ elsewhere (from the time-zone guess). */
+export function preferredCurrency() {
+  try {
+    const saved = localStorage.getItem("invitavideos.currency");
+    if (saved === "USD" || saved === "INR") return saved;
+  } catch { /* Storage can be disabled by the browser. */ }
+  return guessCountry() === "IN" || /-IN$/i.test(navigator.language) ? "INR" : "USD";
+}
+
+export function saveCurrency(currency) {
+  try { localStorage.setItem("invitavideos.currency", currency); } catch { /* Keep the in-session choice. */ }
+}
+
+/** Google Analytics ecommerce item for a pack, priced in `currency`. */
+export function packItem(pack, currency) {
+  return {
+    item_id: pack.id,
+    item_name: `${pack.name} (${pack.credits + (pack.bonusCredits || 0)} credits)`,
+    item_category: "credits",
+    price: (pack.prices?.[currency] || 0) / 100,
+    quantity: 1,
+  };
+}
+
+/** Razorpay checkout for one pack: creates the order, opens the gateway and
+ * verifies the payment. `onDone` runs when checkout closes either way.
+ * `source` says where checkout started (create flow, home page, pricing page)
+ * for analytics. */
+export async function checkoutPack({ pack, currency, credential, userEmail, onSuccess, onDone, source = "topup_dialog" }) {
+  const authHeader = { headers: { Authorization: `Bearer ${credential}` } };
+  const item = packItem(pack, currency);
+  window.gtag?.("event", "begin_checkout", { currency, value: item.price, items: [item], checkout_source: source });
+  try {
+    const scriptReady = await loadRazorpayScript();
+    if (!scriptReady) {
+      toast.error("Could not load the payment gateway. Check your connection and try again.");
+      onDone?.();
+      return;
+    }
+    const { data: order } = await axios.post(`${API}/payments/topup`, { packId: pack.id, currency }, authHeader);
+    const razorpay = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
+      order_id: order.razorpayOrderId,
+      name: "Invita Videos",
+      description: `${pack.credits + (pack.bonusCredits || 0)} credits`,
+      prefill: { email: userEmail || "" },
+      theme: { color: "#C80A76" },
+      handler: async (response) => {
+        try {
+          const { data: verified } = await axios.post(`${API}/payments/verify`, {
+            paymentId: order.paymentId,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpaySignature: response.razorpay_signature,
+          }, authHeader);
+          toast.success("Credits added to your wallet");
+          window.gtag?.("event", "purchase", { transaction_id: order.paymentId, currency, value: item.price, items: [item], checkout_source: source });
+          onSuccess?.(verified.balance);
+        } catch {
+          toast.error("Payment could not be verified. If you were charged, contact support.");
+        } finally {
+          onDone?.();
+        }
+      },
+      modal: { ondismiss: () => onDone?.() },
+    });
+    razorpay.on("payment.failed", () => {
+      toast.error("Payment failed. Please try again.");
+      onDone?.();
+    });
+    razorpay.open();
+  } catch (error) {
+    toast.error(error?.response?.data?.detail || "Could not start checkout");
+    onDone?.();
+  }
+}
+
 /**
  * Modal checkout for topping up the credit wallet via RazorPay. Purely a
  * money -> credits bridge: it knows nothing about templates or renders —
@@ -41,70 +122,20 @@ const formatPrice = (minorUnits, currency) => {
  */
 export const CreditTopUpModal = ({ open, onClose, credential, userEmail, requiredCredits, onSuccess }) => {
   const [packs, setPacks] = useState(null);
-  const [currency, setCurrency] = useState(() => {
-    try {
-      const saved = localStorage.getItem("invitavideos.currency");
-      if (saved === "USD" || saved === "INR") return saved;
-    } catch { /* Storage can be disabled by the browser. */ }
-    return /-US$/i.test(navigator.language) ? "USD" : "INR";
-  });
+  const [currency, setCurrency] = useState(preferredCurrency);
   const [payingPackId, setPayingPackId] = useState(null);
   // The server only returns prices in currencies checkout accepts, so offer
   // just those, falling back from the preferred one if it isn't available.
   const availableCurrencies = ["USD", "INR"].filter((c) => packs?.some((pack) => pack.prices?.[c] != null));
   const activeCurrency = availableCurrencies.includes(currency) ? currency : availableCurrencies[0] || currency;
-  const authHeader = { headers: { Authorization: `Bearer ${credential}` } };
-
   useEffect(() => {
     if (!open) return;
     axios.get(`${API}/credit-packs`).then((r) => setPacks(r.data)).catch(() => setPacks([]));
   }, [open]);
 
-  const pay = async (pack) => {
+  const pay = (pack) => {
     setPayingPackId(pack.id);
-    try {
-      const scriptReady = await loadRazorpayScript();
-      if (!scriptReady) {
-        toast.error("Could not load the payment gateway. Check your connection and try again.");
-        return;
-      }
-      const { data: order } = await axios.post(`${API}/payments/topup`, { packId: pack.id, currency: activeCurrency }, authHeader);
-      const razorpay = new window.Razorpay({
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        order_id: order.razorpayOrderId,
-        name: "Invita Videos",
-        description: `${pack.credits + (pack.bonusCredits || 0)} credits`,
-        prefill: { email: userEmail || "" },
-        theme: { color: "#C80A76" },
-        handler: async (response) => {
-          try {
-            const { data: verified } = await axios.post(`${API}/payments/verify`, {
-              paymentId: order.paymentId,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpayOrderId: response.razorpay_order_id,
-              razorpaySignature: response.razorpay_signature,
-            }, authHeader);
-            toast.success("Credits added to your wallet");
-            onSuccess?.(verified.balance);
-          } catch {
-            toast.error("Payment could not be verified. If you were charged, contact support.");
-          } finally {
-            setPayingPackId(null);
-          }
-        },
-        modal: { ondismiss: () => setPayingPackId(null) },
-      });
-      razorpay.on("payment.failed", () => {
-        toast.error("Payment failed. Please try again.");
-        setPayingPackId(null);
-      });
-      razorpay.open();
-    } catch (error) {
-      toast.error(error?.response?.data?.detail || "Could not start checkout");
-      setPayingPackId(null);
-    }
+    checkoutPack({ pack, currency: activeCurrency, credential, userEmail, onSuccess, onDone: () => setPayingPackId(null) });
   };
 
   return (
@@ -130,7 +161,7 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
                 type="button"
                 onClick={() => {
                   setCurrency(c);
-                  try { localStorage.setItem("invitavideos.currency", c); } catch { /* Keep the in-session choice. */ }
+                  saveCurrency(c);
                 }}
                 className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${activeCurrency === c ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-500 hover:border-[#D9A9C6]"}`}
               >

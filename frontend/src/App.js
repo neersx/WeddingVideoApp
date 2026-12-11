@@ -27,6 +27,7 @@ import {
 import { Toaster, toast } from "sonner";
 import axios from "axios";
 import { guessCountry } from "@/lib/country";
+import { HomePricingSection } from "@/components/Pricing";
 import "@/App.css";
 import {
   Dialog,
@@ -39,6 +40,7 @@ import {
 // The create flow is the heaviest page; it loads only when someone opens it.
 const CreateFlowPage = lazy(() => import("@/pages/CreateFlow"));
 const AIVideoPage = lazy(() => import("@/pages/AIVideoFlow"));
+const PricingPage = lazy(() => import("@/pages/PricingPage"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8001";
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || "";
@@ -304,9 +306,14 @@ function UserMenu() {
 
 const pageMeta = {
   "/": {
-    title: "Free Video Invitation Maker | Invita Videos",
+    title: "Video Invitation Maker | Invita Videos",
     description:
-      "Make free video invitations for weddings, engagements, and birthdays with customizable templates. Or create a wedding invitation video with AI in a few clicks.",
+      "Make video invitations for weddings, engagements, and birthdays with customizable templates, or create one with AI. Start with 100 free credits.",
+  },
+  "/pricing": {
+    title: "Pricing: Video Invitation Credits from ₹100 | Invita Videos",
+    description:
+      "Start with 100 free credits. A 10-second invitation video costs 20 credits; credit packs start at ₹100 or $2. No subscription, and credits never expire.",
   },
   "/create-video": {
     title: "Create Your Invitation Video | Invita Videos",
@@ -344,7 +351,7 @@ const pageMeta = {
 
 // Only public marketing pages should appear in search. Sign-in-gated, account and
 // admin routes (and unknown paths, which render the 404 page) are marked noindex.
-const INDEXABLE_PATHS = new Set(["/", "/about", "/contact", "/privacy"]);
+const INDEXABLE_PATHS = new Set(["/", "/pricing", "/about", "/contact", "/privacy"]);
 const INDEX_ROBOTS = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
 
 function PageMeta() {
@@ -415,6 +422,7 @@ function SiteHeader({ reloadDocument }) {
 
         <nav className="order-3 flex w-full flex-wrap items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0" aria-label="Main navigation">
           <NavLink reloadDocument={reloadDocument} to="/" end className={navClass}>Home</NavLink>
+          <NavLink reloadDocument={reloadDocument} to="/pricing" className={navClass}>Pricing</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/about" className={navClass}>About</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/contact" className={navClass}>Contact</NavLink>
           {user && <NavLink reloadDocument={reloadDocument} to="/my-downloads" className={navClass}>My Downloads</NavLink>}
@@ -456,6 +464,7 @@ function SiteFooter({ reloadDocument }) {
           <div className="mt-4 grid gap-2 text-sm text-white/70">
             <Link reloadDocument={reloadDocument} to="/" className="hover:text-white">Home</Link>
             <Link reloadDocument={reloadDocument} to="/create-video" className="hover:text-white">Create Video</Link>
+            <Link reloadDocument={reloadDocument} to="/pricing" className="hover:text-white">Pricing</Link>
             <Link reloadDocument={reloadDocument} to="/about" className="hover:text-white">About us</Link>
             <Link reloadDocument={reloadDocument} to="/contact" className="hover:text-white">Contact us</Link>
             <Link reloadDocument={reloadDocument} to="/privacy" className="hover:text-white">Privacy policy</Link>
@@ -536,8 +545,8 @@ const serviceCards = [
   },
   {
     icon: Gift,
-    title: "Free to create",
-    copy: "Create and share beautiful invitation videos without expensive design services.",
+    title: "Start free",
+    copy: "New accounts get 100 free credits, and you only pay for the videos you make. No subscription.",
   },
 ];
 
@@ -656,7 +665,7 @@ function LandingPage() {
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> No editing needed
               </div>
               <h1 className="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">
-                Make a Free Video Invitation{" "}
+                Make a Video Invitation{" "}
                 <span className="relative whitespace-nowrap">
                   <span className="relative z-10 bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">
                     in Minutes
@@ -667,7 +676,7 @@ function LandingPage() {
                 </span>
               </h1>
               <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">
-                Make a free wedding, engagement, or birthday invitation video. Choose a template in a color palette you love, add your photos and event details, and share it.
+                Make a wedding, engagement, or birthday invitation video. Choose a template in a color palette you love, add your photos and event details, and share it. Start with 100 free credits.
               </p>
               <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
                 {[["wedding", "Wedding"], ["engagement", "Engagement"], ["birthday", "Birthday"]].map(([event, label]) => (
@@ -794,6 +803,8 @@ function LandingPage() {
           </div>
         </section>
 
+        <HomePricingSection />
+
         <section className="border-y border-[#EFDDE7] bg-[#FFF7FB] px-6 py-16 lg:px-10 lg:py-24">
           <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-2">
             <article className="rounded-[2rem] border border-[#ECD5E2] bg-white p-8 shadow-[0_16px_50px_rgba(81,25,62,0.06)] sm:p-10">
@@ -824,7 +835,7 @@ function LandingPage() {
               <h2 className="mt-3 max-w-2xl font-heading text-4xl font-extrabold tracking-tight">Create a beautiful invitation and share your special moment with everyone you love.</h2>
             </div>
             <Link to="/create-video" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3.5 font-semibold text-[#32113A] transition hover:-translate-y-0.5 hover:bg-[#FFF4FA]">
-              Start creating for free <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Start with 100 free credits <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </section>
@@ -1349,6 +1360,14 @@ function App() {
             element={
               <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
                 <AIVideoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pricing"
+            element={
+              <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
+                <PricingPage />
               </Suspense>
             }
           />
