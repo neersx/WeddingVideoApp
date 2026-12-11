@@ -136,7 +136,7 @@ function useAIVideo() {
 
   const signedIn = Boolean(user && credential && !isTokenExpired(credential));
   const balance = quote?.balance ?? null;
-  const cost = mode === "full" ? Number(pricing?.fullCredits ?? 15) : Number(quote ? quote.quickCost : pricing && pricing.freeQuickPerUser > 0 ? 0 : pricing?.quickCredits ?? 0);
+  const cost = mode === "full" ? Number(pricing?.fullCredits ?? 100) : Number(quote ? quote.quickCost : pricing && pricing.freeQuickPerUser > 0 ? 0 : pricing?.quickCredits ?? 0);
   const unlockCost = Number(pricing?.quickUnlockCredits ?? 5);
   const audience = audienceFor(country, culture);
 
@@ -472,7 +472,7 @@ function ModeChooser({ a }) {
       </div>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         {card("quick", Zap, "Quick · 30s", "Names, date and venue. Ready in about a minute.", ["Bride & groom", "Date", "Venue", "1 photo (optional)"], <PriceBadge free={quickFree} credits={a.quote?.quickCost ?? a.pricing?.quickCredits ?? 2} />)}
-        {card("full", Clapperboard, "Full · up to 45s", "Every event, your culture, your photos. Download included.", ["Mehndi", "Sangeet", "Nikah", "Wedding", "Reception", "+ photos"], <PriceBadge credits={a.pricing?.fullCredits ?? 15} />)}
+        {card("full", Clapperboard, "Full · up to 45s", "Every event, your culture, your photos. Download included.", ["Mehndi", "Sangeet", "Nikah", "Wedding", "Reception", "+ photos"], <PriceBadge credits={a.pricing?.fullCredits ?? 100} />)}
       </div>
       <p className="mt-3 text-center text-xs text-[#7A6478]">Quick videos are free to watch. Downloading or sharing one is {a.unlockCost} credits.</p>
       <div className="mt-5 text-center"><Link to="/create-video" className="text-sm font-semibold text-[#C80A76]">or pick a template yourself →</Link></div>

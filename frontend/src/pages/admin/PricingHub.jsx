@@ -257,7 +257,7 @@ export default function PricingHub() {
       <div className="mt-4 grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className={`min-w-0 ${card}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 className={heading}>Template prices</h2><p className="text-xs text-neutral-500">Credits per video length. 0 = free. A dash means the template doesn't offer that length.</p></div>
+            <div><h2 className={heading}>Template prices</h2><p className="text-xs text-neutral-500">Credits per video length. A length left at 0 uses the default of 2 credits a second (10s = 20, 20s = 40, 30s = 60). A dash means the template doesn't offer that length.</p></div>
             <div className="flex flex-wrap gap-1.5">{["", ...categories].map((c) => <button type="button" key={c || "all"} onClick={() => setCategory(c)} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${category === c ? "border-[#32113A] bg-[#32113A] text-white" : "border-[#ECD5E2] text-[#5B4559]"}`}>{c || "All"}</button>)}</div>
           </div>
           {templates === null ? <p className="mt-3 text-sm text-neutral-500">Loading templates…</p> : (
@@ -279,7 +279,7 @@ export default function PricingHub() {
                         if (!offers(t, sec)) return <td key={sec} className="px-1.5 text-neutral-300">—</td>;
                         const value = cellValue(t, sec);
                         const edited = edits[t.id]?.[sec] !== undefined;
-                        return <td key={sec} className="px-1.5 py-1.5"><input type="number" min={0} step={1} aria-label={`${t.name} ${sec}s credits`} title={moneyFor(rate, Number(value)) || "Free"} className={`w-16 rounded-lg border px-2 py-1 text-center text-sm font-semibold outline-none focus:border-[#C80A76] ${edited ? "border-[#E66B24] bg-orange-50" : value === "0" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-[#ECD5E2]"}`} value={value} onChange={(e) => setCell(t, sec, e.target.value)} /></td>;
+                        return <td key={sec} className="px-1.5 py-1.5"><input type="number" min={0} step={1} aria-label={`${t.name} ${sec}s credits`} title={moneyFor(rate, Number(value)) || "Free"} className={`w-16 rounded-lg border px-2 py-1 text-center text-sm font-semibold outline-none focus:border-[#C80A76] ${edited ? "border-[#E66B24] bg-orange-50" : "border-[#ECD5E2]"}`} value={value} onChange={(e) => setCell(t, sec, e.target.value)} /></td>;
                       })}
                     </tr>
                   ))}

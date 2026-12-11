@@ -24,6 +24,7 @@ import {
   Gem,
   Heart,
   ImagePlus,
+  Lock,
   Loader2,
   Music,
   Pause,
@@ -165,13 +166,8 @@ export const formatDate = (iso) => {
 
 const eventForCategory = (category) => EVENTS.find((event) => event.categories.includes(category))?.id || null;
 
-// Prefer a free length, and among free ones 20s (room for photos, still short).
-const pickDuration = (options, costOf) => {
-  if (!options.length) return 20;
-  const free = options.filter((seconds) => costOf(seconds) <= 0);
-  const pool = free.length ? free : options;
-  return pool.includes(20) ? 20 : pool[0];
-};
+// Start on 20s (room for photos, still short) when the look offers it.
+const pickDuration = (options) => (options.includes(20) ? 20 : options[0] || 20);
 
 export function useIsDesktop() {
   const query = "(min-width: 1024px)";
@@ -277,6 +273,8 @@ function useCreateFlow() {
   // Some looks (e.g. the text-message save-the-date) don't use photos at all.
   const usesPhotos = photoCfg?.enabled !== false;
   const needsPhoto = Boolean(template && usesPhotos && NEEDS_PHOTO.has(template));
+  const previewIntent = useRef(false);
+  const pendingAction = useRef("create");
   const signedIn = Boolean(user && credential && !isTokenExpired(credential));
 
   // ---- loading ----
@@ -321,13 +319,14 @@ function useCreateFlow() {
 
   useEffect(() => {
     if (!details) return;
-    setDuration((current) => (durations.includes(Number(current)) ? current : pickDuration(durations, costOf)));
-  }, [details, durations, costOf]);
+    setDuration((current) => (durations.includes(Number(current)) ? current : pickDuration(durations)));
+  }, [details, durations]);
 
   // Soundtrack follows the look until the user picks one themselves.
   useEffect(() => {
     if (!musicTouched) setMusicId(look?.defaultMusicId || null);
   }, [look, musicTouched]);
+
 
   // Starter message follows the event until the user edits it.
   useEffect(() => {
@@ -417,7 +416,7 @@ function useCreateFlow() {
         if (status === "done") {
           clearInterval(interval);
           pollRef.current = null;
-          setRenderMeta({ id, canSave: Boolean(response.data.canSave), savedUrl: response.data.savedUrl || null });
+          setRenderMeta({ id, canSave: Boolean(response.data.canSave), savedUrl: response.data.savedUrl || null, locked: Boolean(response.data.locked), unlockCredits: response.data.unlockCredits || null });
           track("invitation_video_ready");
           setVideoUrl(`${BACKEND_URL}${response.data.video_url}?t=${Date.now()}`);
           refreshWallet();
@@ -434,7 +433,7 @@ function useCreateFlow() {
     pollRef.current = interval;
   }, [refreshWallet]);
 
-  const submitRender = useCallback(async () => {
+  const submitRender = useCallback(async ({ preview = false } = {}) => {
     setVideoUrl(null);
     setJobProgress(0);
     setJobStatus("queued");
@@ -457,9 +456,10 @@ function useCreateFlow() {
         durationInSeconds: Number(duration) || 20,
         tags: [event.id],
         humanToken,
+        ...(preview ? { preview: true } : {}),
       };
       const response = await axios.post(`${API}/renders`, payload, { headers: { Authorization: `Bearer ${credential}` } });
-      track("invitation_render_started", { template_id: template, template_category: event.label, duration_seconds: Number(duration) || 20, photo_count: photos.length });
+      track("invitation_render_started", { template_id: template, template_category: event.label, duration_seconds: Number(duration) || 20, photo_count: photos.length, watermarked_preview: preview });
       pollJob(response.data.jobId);
     } catch (error) {
       setJobStatus("failed");
@@ -482,8 +482,9 @@ function useCreateFlow() {
     }
   }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
-  // "Create my video": checks everything in the order the person would fix it.
-  const create = async () => {
+  // "Create my video" (or "Try it free" with a watermark): checks everything in
+  // the order the person would fix it.
+  const run = async (preview) => {
     const problem = basicsError();
     if (problem) {
       toast.error(problem);
@@ -495,20 +496,24 @@ function useCreateFlow() {
       goToStep(2);
       return;
     }
+    previewIntent.current = preview;
     if (!signedIn) {
       if (credential && isTokenExpired(credential)) signOut({ silent: true });
       setResumeAfterLogin(true);
       setLoginOpen(true);
       return;
     }
-    if (insufficientCredits) {
-      toast.error(`This ${duration}s video costs ${cost} credits. Top up to continue.`);
+    if (!preview && insufficientCredits) {
+      toast.error(`This ${duration}s video costs ${cost} credits. Top up to continue, or make today's free watermarked video.`);
+      pendingAction.current = "create";
       setResumeAfterTopUp(true);
       setTopUpOpen(true);
       return;
     }
-    await submitRender();
+    await submitRender({ preview });
   };
+  const create = () => run(false);
+  const createPreview = () => run(true);
 
   // Signing in resumes the creation that prompted it.
   useEffect(() => {
@@ -516,20 +521,58 @@ function useCreateFlow() {
     setResumeAfterLogin(false);
     setLoginOpen(false);
     // Re-run the gates: a fresh account may still need credits for this length.
-    if (cost > 0 && walletBalance != null && walletBalance < cost) {
+    if (!previewIntent.current && cost > 0 && walletBalance != null && walletBalance < cost) {
+      pendingAction.current = "create";
       setResumeAfterTopUp(true);
       setTopUpOpen(true);
       return;
     }
-    submitRender();
+    submitRender({ preview: previewIntent.current });
   }, [signedIn, resumeAfterLogin, submitRender, cost, walletBalance]);
+
+  // Pay to remove the watermark: re-renders the preview clean at the full price.
+  const doUnlock = async (balance) => {
+    const id = renderMeta?.id;
+    if (!id) return;
+    const price = Number(renderMeta.unlockCredits || cost);
+    if (balance != null && balance < price) {
+      toast.error(`Removing the watermark costs ${price} credits. Top up to continue.`);
+      pendingAction.current = "unlock";
+      setResumeAfterTopUp(true);
+      setTopUpOpen(true);
+      return;
+    }
+    try {
+      const response = await axios.post(`${API}/renders/${id}/unlock`, {}, { headers: { Authorization: `Bearer ${credential}` } });
+      setVideoUrl(null);
+      setRenderMeta(null);
+      setJobProgress(0);
+      setJobStatus("queued");
+      track("invitation_preview_unlocked", { template_id: template, duration_seconds: Number(duration) });
+      pollJob(response.data.jobId);
+    } catch (error) {
+      const detail = error?.response?.data?.detail;
+      if (error?.response?.status === 402) {
+        pendingAction.current = "unlock";
+        setResumeAfterTopUp(true);
+        setTopUpOpen(true);
+      }
+      toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not remove the watermark. Please try again.");
+    }
+  };
+
+  const unlockPreview = () => doUnlock(walletBalance);
 
   const handleTopUpSuccess = (newBalance) => {
     setWalletBalance(newBalance);
     setTopUpOpen(false);
     if (resumeAfterTopUp) {
       setResumeAfterTopUp(false);
-      if (cost <= newBalance) submitRender();
+      const price = pendingAction.current === "unlock" ? Number(renderMeta?.unlockCredits || cost) : cost;
+      if (price <= newBalance) {
+        if (pendingAction.current === "unlock") doUnlock(newBalance);
+        else submitRender();
+      }
     }
   };
 
@@ -541,6 +584,7 @@ function useCreateFlow() {
     setJobProgress(0);
     setPhotos([]);
     setPhotoRoles({});
+    setRenderMeta(null);
     setEventId(null);
     setTemplate(null);
     setMusicTouched(false);
@@ -563,7 +607,7 @@ function useCreateFlow() {
     setPartnerOne, setPartnerTwo, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
     setMusicId: (value) => { setMusicId(value); setMusicTouched(true); },
-    chooseEvent, goToStep, uploadPhotos, basicsError, create, reset, ensureHumanPass, handleTopUpSuccess, setResumeAfterTopUp,
+    chooseEvent, goToStep, uploadPhotos, basicsError, create, createPreview, unlockPreview, reset, ensureHumanPass, handleTopUpSuccess, setResumeAfterTopUp,
   };
 }
 
@@ -715,6 +759,26 @@ export function PhotoRoleTags({ index, role, onChange }) {
       </button>;
     })}
   </div>;
+}
+
+// Video length and its price.
+function LengthSection({ f }) {
+  if (f.durations.length < 2) return null;
+  return (
+    <div role="radiogroup" aria-label="Video length" className="grid grid-cols-3 gap-2">
+      {f.durations.map((seconds) => {
+        const price = f.costOf(seconds);
+        const selected = Number(f.duration) === Number(seconds);
+        return (
+          <button key={seconds} type="button" role="radio" aria-checked={selected} onClick={() => f.setDuration(Number(seconds))} data-testid={`length-${seconds}`}
+            className={`rounded-2xl border px-3 py-2.5 text-left transition ${selected ? "border-[#C80A76] bg-[#FFF0F7] shadow-[0_0_0_3px_rgba(200,10,118,0.10)]" : "border-[#ECD5E2] bg-white hover:border-[#D9A9C6]"}`}>
+            <span className="block font-heading text-lg font-extrabold text-[#32113A]">{seconds}s</span>
+            <span className="block text-[11px] font-semibold text-[#8D1B63]">{price > 0 ? `${price} credits` : "Free"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function PhotosSection({ f }) {
@@ -886,7 +950,7 @@ function MoreOptions({ f }) {
       <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left" aria-expanded={open}>
         <span>
           <span className="block text-sm font-semibold text-[#32113A]">More options</span>
-          <span className="block text-xs text-[#7A6478]">{wedding ? "Venue, message, events, length" : "Venue, message, length"}</span>
+          <span className="block text-xs text-[#7A6478]">{wedding ? "Venue, message, events" : "Venue, message"}</span>
         </span>
         <ChevronDown className={`h-4 w-4 text-[#7A6478] transition ${open ? "rotate-180" : ""}`} />
       </button>
@@ -921,23 +985,6 @@ function MoreOptions({ f }) {
                   </div>
                 ))}
                 {!f.schedule.length && <p className="text-sm text-[#7A6478]">Ceremony, reception, rehearsal dinner… add up to {MAX_EVENTS} with their times.</p>}
-              </div>
-            </div>
-          )}
-          {f.durations.length > 1 && (
-            <div>
-              <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A6478]">Video length</div>
-              <div className="flex flex-wrap gap-2">
-                {f.durations.map((seconds) => {
-                  const price = f.costOf(seconds);
-                  const selected = Number(f.duration) === Number(seconds);
-                  return (
-                    <button key={seconds} type="button" onClick={() => f.setDuration(Number(seconds))} aria-pressed={selected} className={`rounded-xl border px-3.5 py-2 text-left text-sm transition ${selected ? "border-[#C80A76] bg-[#FFF0F7]" : "border-[#ECD5E2] bg-white hover:border-[#D9A9C6]"}`}>
-                      <span className="font-semibold text-[#32113A]">{seconds}s</span>
-                      <span className="block text-[11px] text-[#7A6478]">{price > 0 ? `${price} credits` : "Free"}</span>
-                    </button>
-                  );
-                })}
               </div>
             </div>
           )}
@@ -1023,8 +1070,14 @@ function CreateBar({ f }) {
     <div>
       <PrimaryButton onClick={f.create} data-testid="create-video-btn"><Sparkles className="h-4 w-4" aria-hidden="true" /> {label}</PrimaryButton>
       <p className="mt-2 text-center text-xs text-[#7A6478]">
-        {f.cost > 0 ? (f.signedIn ? `You have ${f.walletBalance ?? 0} credits.` : "Sign in with Google to use your credits.") : f.signedIn ? "Free · takes about a minute" : "Free · you'll sign in with Google to save it"}
+        {f.cost > 0 ? (f.signedIn ? `You have ${f.walletBalance ?? 0} credits.` : "Sign in with Google — new accounts get 100 free credits.") : f.signedIn ? "Free · takes about a minute" : "Free · you'll sign in with Google to save it"}
       </p>
+      {f.signedIn && f.insufficientCredits && (
+        <div className="mt-3 rounded-2xl border border-[#ECD5E2] bg-white p-3 text-center">
+          <button type="button" onClick={f.createPreview} className="text-sm font-semibold text-[#8D1B63] underline-offset-2 hover:underline" data-testid="try-preview-btn">Make today's free video (with watermark)</button>
+          <p className="mt-1 text-[11px] leading-4 text-[#7A6478]">Out of credits? You get one free watermarked video a day. It can be watched but not downloaded or shared until you remove the watermark with {f.cost} credits.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -1086,6 +1139,21 @@ function ResultView({ f }) {
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(`${shareData.text} ${shareData.url}`)}`, "_blank", "noopener");
   };
+  if (f.renderMeta?.locked) {
+    const price = f.renderMeta.unlockCredits;
+    return (
+      <div className="mx-auto max-w-sm text-center">
+        <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Your preview is ready</h2>
+        <p className="mt-2 text-sm leading-6 text-[#7A6478]">This is the watermarked version. Remove the watermark to download and share it.</p>
+        <video src={f.videoUrl} controls playsInline autoPlay muted loop className="mx-auto mt-5 aspect-[9/16] w-[240px] rounded-[1.4rem] bg-[#32113A] shadow-[0_24px_60px_rgba(67,26,53,0.28)]" aria-label="Your watermarked preview" />
+        <div className="mt-6 space-y-3">
+          <PrimaryButton onClick={f.unlockPreview} data-testid="unlock-video-btn"><Lock className="h-4 w-4" /> Remove watermark · {price} credits</PrimaryButton>
+          <p className="text-xs text-[#7A6478]">{f.signedIn ? `You have ${f.walletBalance ?? 0} credits.` : ""} Your video is saved in My Downloads, so you can unlock it later.</p>
+          <button type="button" onClick={f.reset} className="text-sm font-semibold text-[#C80A76]" data-testid="create-new-reel-btn">Make another video</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-sm text-center">
       <h2 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Your video is ready 🎉</h2>
@@ -1152,6 +1220,7 @@ function MobileFlow({ f }) {
           <>
             <PreviewPanel f={f} className="mx-auto max-w-[260px]" />
             <div><SectionTitle title="Look" /><LookSection f={f} /></div>
+            <div><SectionTitle title="Video length" /><LengthSection f={f} /></div>
             <div><SectionTitle title="Music" badge={<Optional />} /><MusicSection f={f} /></div>
             <MoreOptions f={f} />
           </>
@@ -1175,9 +1244,10 @@ function DesktopFlow({ f }) {
         {f.event ? (
           <div className="mt-6 divide-y divide-[#F1E3EC]">
             <section className="py-6"><SectionTitle n="1" title="The basics" /><BasicsSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="2" title="Photos" badge={<Optional />} /><PhotosSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="3" title="Look" badge={<span className="text-xs font-semibold text-[#C80A76]">Picked for {f.event.label.toLowerCase()}s</span>} /><LookSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="4" title="Music" badge={<Optional />} /><MusicSection f={f} /><div className="mt-4"><MoreOptions f={f} /></div></section>
+            <section className="py-6"><SectionTitle n="2" title="Video length" /><LengthSection f={f} /></section>
+            <section className="py-6"><SectionTitle n="3" title="Photos" badge={<Optional />} /><PhotosSection f={f} /></section>
+            <section className="py-6"><SectionTitle n="4" title="Look" badge={<span className="text-xs font-semibold text-[#C80A76]">Picked for {f.event.label.toLowerCase()}s</span>} /><LookSection f={f} /></section>
+            <section className="py-6"><SectionTitle n="5" title="Music" badge={<Optional />} /><MusicSection f={f} /><div className="mt-4"><MoreOptions f={f} /></div></section>
             <section className="pt-6"><div className="max-w-sm"><CreateBar f={f} /></div></section>
           </div>
         ) : (

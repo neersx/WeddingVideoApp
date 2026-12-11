@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { API, useAuth } from "@/App";
 import AdminShell from "./AdminShell";
-import { creditCost, moneyFor, ratePack, withSettingDefaults } from "./pricingUtils";
+import { creditCost, effectiveCost, moneyFor, ratePack, withSettingDefaults } from "./pricingUtils";
 
 const TABS = [["pricing", "Limits & pricing"], ["overview", "Overview & music"], ["assets", "Assets"], ["json", "Advanced JSON"]];
 const input = "w-full rounded-xl border border-[#ECD5E2] bg-white px-3 py-2 text-sm text-[#32113A] outline-none focus:border-[#C80A76]";
@@ -99,7 +99,7 @@ function PricingTab({ d, update, rate }) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <section className={`${card} xl:col-span-2`}>
         <h3 className="font-heading text-lg font-extrabold text-[#32113A]">Video lengths & pricing</h3>
-        <p className="mt-0.5 text-xs text-neutral-500">What users can pick and what each length costs. 0 credits = free. {rate ? `Money is shown at the ${rate.name} pack rate.` : "Add an active credit pack to see money values."}</p>
+        <p className="mt-0.5 text-xs text-neutral-500">What users can pick and what each length costs. A length left at 0 uses the default price of 2 credits a second (10s = 20, 20s = 40, 30s = 60). {rate ? `Money is shown at the ${rate.name} pack rate.` : "Add an active credit pack to see money values."}</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-500">
@@ -108,12 +108,12 @@ function PricingTab({ d, update, rate }) {
             <tbody>
               {d.durations.map((sec) => {
                 const own = d.prices[String(sec)];
-                const cost = own === undefined || own === "" ? defaultCost : Number(own);
+                const cost = effectiveCost(own === undefined || own === "" ? defaultCost : Number(own), sec);
                 return (
                   <tr key={sec} className="border-b border-[#F7EEF3]">
                     <td className="py-2 pr-2 sm:pr-3"><span className="rounded-lg bg-[#F7EEF3] px-2.5 py-1.5 text-xs font-bold text-[#32113A]">{sec}s</span></td>
                     <td className="py-2 pr-2 sm:pr-3"><input aria-label={`Max photos for ${sec} seconds`} type="number" min={1} max={Number(d.maxImages) || 12} className={`${input} !w-16 sm:!w-20`} placeholder={String(d.maxImages)} value={d.imagesPerDuration[String(sec)] ?? ""} onChange={(e) => update({ imagesPerDuration: { ...d.imagesPerDuration, [sec]: e.target.value } })} /></td>
-                    <td className="py-2 pr-2 sm:pr-3"><input aria-label={`Credits for ${sec} seconds`} type="number" min={0} step={1} className={`${input} !w-16 sm:!w-20`} placeholder={String(defaultCost)} value={own ?? ""} onChange={(e) => update({ prices: { ...d.prices, [sec]: e.target.value } })} /></td>
+                    <td className="py-2 pr-2 sm:pr-3"><input aria-label={`Credits for ${sec} seconds`} type="number" min={0} step={1} className={`${input} !w-16 sm:!w-20`} placeholder={String(cost)} value={own ?? ""} onChange={(e) => update({ prices: { ...d.prices, [sec]: e.target.value } })} /></td>
                     <td className="py-2 pr-2 sm:pr-3 text-xs font-semibold">{cost ? <span className="text-[#32113A]">{moneyFor(rate, cost) || `${cost} credits`}</span> : <span className="text-emerald-700">Free</span>}</td>
                     <td className="py-2 text-right"><button type="button" aria-label={`Remove ${sec} seconds`} disabled={d.durations.length === 1} onClick={() => update({ durations: d.durations.filter((x) => x !== sec) })} className="rounded-lg p-1.5 text-neutral-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button></td>
                   </tr>

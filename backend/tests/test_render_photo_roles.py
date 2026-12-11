@@ -21,7 +21,8 @@ class RenderPhotoRoleTests(unittest.IsolatedAsyncioTestCase):
             background = BackgroundTasks()
             result = await server._create_render(
                 server.RenderRequest(couple={"partnerOne": "Richa", "partnerTwo": "Neeraj"},
-                                     photos=[photo], fields={"namedPhotos": [{"imageUrl": photo, "role": "bride"}]}),
+                                     photos=[photo], fields={"namedPhotos": [{"imageUrl": photo, "role": "bride"}]},
+                                     preview=True),  # 30s is a paid length; a watermarked preview needs no credits
                 background, request, user, skip_human_check=True,
             )
             self.assertEqual(result["status"], "queued")
@@ -35,7 +36,8 @@ class RenderPhotoRoleTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(HTTPException) as error:
                 await server._create_render(
                     server.RenderRequest(couple={"partnerOne": "", "partnerTwo": "Neeraj"},
-                                         photos=[photo], fields={"namedPhotos": [{"imageUrl": photo, "role": "bride"}]}),
+                                         photos=[photo], fields={"namedPhotos": [{"imageUrl": photo, "role": "bride"}]},
+                                         preview=True),
                     BackgroundTasks(), request, user, skip_human_check=True,
                 )
             self.assertEqual(error.exception.detail, "'Partner 1' is required")

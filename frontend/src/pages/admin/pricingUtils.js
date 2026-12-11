@@ -7,11 +7,14 @@ export const withSettingDefaults = (settings) => {
   return { ...s, maxImages: s.maxImages ?? 6, maxSlides: s.maxSlides ?? 6, durations: s.durations?.length ? s.durations : [10, 20, 30] };
 };
 
-// Same rule as backend/billing/pricing.py: per-duration price, else default.
+// Same rule as backend/billing/pricing.py: a length costs its own price, else
+// the template default; a price still at 0 costs 2 credits a second
+// (10s = 20, 20s = 40, 30s = 60), so no length is free by accident.
+export const CREDITS_PER_SECOND = 2;
+export const effectiveCost = (configured, seconds) => (Number(configured) > 0 ? Number(configured) : Number(seconds) * CREDITS_PER_SECOND);
 export const creditCost = (settings, seconds) => {
   const pricing = settings?.pricing || {};
-  const own = pricing.byDuration?.[String(seconds)];
-  return Number(own ?? pricing.default ?? 0);
+  return effectiveCost(pricing.byDuration?.[String(seconds)] ?? pricing.default ?? 0, seconds);
 };
 
 export const totalCredits = (pack) => Number(pack.credits || 0) + Number(pack.bonusCredits || 0);

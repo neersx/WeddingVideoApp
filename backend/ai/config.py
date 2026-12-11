@@ -45,7 +45,7 @@ DEFAULT_AI_SETTINGS: Dict[str, Any] = {
     "freeQuickPerUser": 1,
     "quickRegenerateCredits": 2,
     "quickUnlockCredits": 5,
-    "fullCredits": 15,
+    "fullCredits": 100,
 }
 
 # The editable part of the director's instructions. The fixed safety rules in

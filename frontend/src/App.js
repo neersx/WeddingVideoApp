@@ -999,11 +999,12 @@ function MyDownloadsPage() {
       setBusyId(null);
     }
   };
-  // AI quick previews are watermarked; unlocking charges credits and makes a clean copy.
+  // Watermarked previews (AI quick videos, or a paid length tried for free) are
+  // unlocked with credits, which makes a clean copy.
   const unlockVideo = async (r) => {
     setBusyId(r.id);
     try {
-      await axios.post(`${API}/ai-videos/${r.id}/unlock`, {}, authHeader);
+      await axios.post(`${API}/${r.aiMode ? "ai-videos" : "renders"}/${r.id}/unlock`, {}, authHeader);
       toast.success("Unlocking — your clean video will appear here in a minute.");
       load();
     } catch (error) {

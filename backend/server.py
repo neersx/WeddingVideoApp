@@ -1228,6 +1228,9 @@ class RenderRequest(BaseModel):
     # Preferred over recaptchaToken so the check fails while the user is still
     # filling the form rather than after they've uploaded every photo.
     humanToken: Optional[str] = None
+    # "Try it" for a paid length: no charge, but the video is watermarked, can't
+    # be downloaded or shared, and is unlocked (re-rendered clean) with credits.
+    preview: bool = False
 
 
 class VerifyHumanRequest(BaseModel):
@@ -1608,7 +1611,19 @@ async def _save_google_user(user: GoogleUser):
                 status_code=500, detail="Could not create your account. Please try again.",
             ) from exc
     logger.info("Auth: registered new %s user %s", user_doc.get("provider"), _redact_sub(user.sub))
+    await _grant_welcome_credits(user.sub)
     return user_doc
+
+
+async def _grant_welcome_credits(sub: str):
+    """One-time onboarding credits for a new account. Idempotent on the user id,
+    so a retried sign-up never grants twice. Never blocks sign-in."""
+    if pricing.WELCOME_CREDITS <= 0:
+        return
+    try:
+        await wallet.grant(db, sub, pricing.WELCOME_CREDITS, "welcome", sub, f"welcome:{sub}")
+    except Exception:  # noqa: BLE001
+        logger.exception("Auth: could not grant welcome credits to %s", _redact_sub(sub))
 
 
 async def _ensure_user_auth_indexes():
@@ -2660,7 +2675,12 @@ def resolve_template_form(template_doc, category_doc):
                 "timeline": settings.get("timeline") or {},
                 # Credit cost per duration (billing/pricing.py) so the client can
                 # show a price badge per option without a separate round-trip.
-                "pricing": settings.get("pricing") or {"default": 0, "byDuration": {}},
+                # Effective prices: every offered length is resolved through the
+                # same rule the render endpoint charges by (billing/pricing.py).
+                "pricing": {
+                    "default": int((settings.get("pricing") or {}).get("default") or 0),
+                    "byDuration": {str(int(d)): pricing.cost_in_credits(settings, int(d)) for d in (settings.get("durations") or DEFAULT_TEMPLATE_DURATIONS)},
+                },
             },
             "photos": {
                 # A template can opt out of photos entirely (settings.usesPhotos
@@ -4192,6 +4212,22 @@ async def _expiry_cleanup_loop():
         await asyncio.sleep(RENDER_CLEANUP_INTERVAL_SECONDS)
 
 
+async def _free_previews_today(sub: str) -> int:
+    day_start_iso = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    return await db.renders.count_documents({"userId": sub, "freePreview": True, "created_at": {"$gte": day_start_iso}})
+
+
+def _lock_info(doc: dict) -> dict:
+    """The lock metadata of a watermarked preview: AI quick videos keep it under
+    `ai`, website "try it" previews under `preview`."""
+    ai_meta = doc.get("ai") or {}
+    return ai_meta if ai_meta.get("locked") else (doc.get("preview") or {})
+
+
+def _is_locked_preview(doc: dict) -> bool:
+    return bool(_lock_info(doc).get("locked"))
+
+
 @api_router.post("/renders", tags=["Renders"], summary="Queue a video render")
 async def create_render(
     req: RenderRequest,
@@ -4228,6 +4264,9 @@ async def _create_render(
     `skip_human_check` is for re-renders the server starts itself (e.g. an AI
     preview unlock), and `extra_doc` / `extra_payload` add fields to the render
     record and the render-service payload (e.g. `ai` metadata, `watermark`)."""
+    # Kept untouched (the validation below rewrites req in place) so a watermarked
+    # preview can be re-rendered clean from exactly what the user submitted.
+    submitted_request = req.model_dump(exclude={"recaptchaToken", "humanToken", "preview"})
     # Guests (signed-out native users) get a small daily render allowance keyed
     # by their on-device id — enough to try the app under Guideline 5.1.1(v)
     # without needing an account, but not an unlimited free render farm.
@@ -4301,6 +4340,9 @@ async def _create_render(
         allowed_durations = form_manifest["steps"]["details"]["durations"]
         if allowed_durations and req.durationInSeconds not in allowed_durations:
             raise HTTPException(status_code=400, detail=f"Duration must be one of {allowed_durations} seconds for this template")
+    # The native app and partner API keep their own (free) rules, and
+    # server-started renders (AI, unlock) set their own price.
+    is_website_user = credit_override is None and not _is_native_client(user) and not _is_api_client(user)
     max_images = _max_images_for_duration(template_settings, req.durationInSeconds)
     if len(req.photos) > max_images:
         raise HTTPException(status_code=400, detail=f"At {req.durationInSeconds} seconds this template accepts at most {max_images} images")
@@ -4462,6 +4504,20 @@ async def _create_render(
     # Free videos render at a lower fps (fewer frames = faster/cheaper render);
     # paid videos get the full frame rate. The render service reads this and
     # recomputes durationInFrames so the real-time length is unchanged.
+    # Out of credits: a few free previews a day, watermarked and locked until
+    # unlocked with credits (POST /renders/{id}/unlock).
+    preview_unlock_credits = 0
+    if req.preview and credit_cost > 0 and is_website_user:
+        balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
+        if balance >= credit_cost:
+            raise HTTPException(status_code=400, detail="You have enough credits for this video, so it's made without a watermark.")
+        if await _free_previews_today(user.sub) >= pricing.FREE_PREVIEWS_PER_DAY:
+            raise HTTPException(status_code=429, detail={
+                "message": f"You've used today's free watermarked video. Top up credits to keep creating, or come back tomorrow.",
+                "required": credit_cost, "balance": balance,
+            })
+        preview_unlock_credits, credit_cost = credit_cost, 0
+        payload["watermark"] = True
     render_fps = PAID_VIDEO_FPS if (credit_cost > 0 or _is_api_client(user)) else FREE_VIDEO_FPS
     payload["fps"] = render_fps
     payload["closingBrand"] = "invitavideos"
@@ -4506,9 +4562,12 @@ async def _create_render(
         # Free renders are public by default; paid ("premium") renders default
         # private — an admin can flip either independently in Video Renders.
         "isPremium": credit_cost > 0,
-        "isPublic": credit_cost == 0,
+        "isPublic": credit_cost == 0 and not preview_unlock_credits,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+    if preview_unlock_credits:
+        doc["preview"] = {"locked": True, "unlockCredits": preview_unlock_credits, "request": submitted_request}
+        doc["freePreview"] = True
     if recaptcha_result is not None:
         doc["recaptcha"] = {
             "score": recaptcha_result.get("score"),
@@ -4527,6 +4586,8 @@ async def _create_render(
         "poll_url": f"/api/renders/{render_id}",
         "video_url": f"/api/renders/{render_id}/video.mp4",
         "creditCost": credit_cost,
+        "locked": bool(preview_unlock_credits),
+        "unlockCredits": preview_unlock_credits or None,
     }
 
 
@@ -4613,9 +4674,9 @@ async def list_my_renders(user: GoogleUser = Depends(require_registered_user)):
             "expired": bool(d.get("fileRemoved")) and not (d.get("saved") or {}).get("url"),
             "video_url": _render_video_url(d),
             "aiMode": (d.get("ai") or {}).get("mode"),
-            "locked": bool((d.get("ai") or {}).get("locked")),
-            "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
-            "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
+            "locked": _is_locked_preview(d),
+            "unlockCredits": _lock_info(d).get("unlockCredits"),
+            "unlockedRenderId": _lock_info(d).get("unlockedRenderId"),
             "savedUrl": (d.get("saved") or {}).get("url"),
             "canSave": _can_save(d),
         }
@@ -4633,7 +4694,7 @@ def _render_is_paid(d: dict) -> bool:
     """Paid videos (credits captured, or an unlocked/full AI video) may be saved
     to permanent storage; free and locked ones may not."""
     ai_meta = d.get("ai") or {}
-    if ai_meta.get("locked"):
+    if _is_locked_preview(d):
         return False
     return bool(d.get("paid") and d.get("creditCost", 0) > 0) or ai_meta.get("mode") == "full" or bool(ai_meta.get("unlockOf"))
 
@@ -4651,6 +4712,29 @@ async def delete_account(user: GoogleUser = Depends(require_registered_user)):
     await db.wallet_transactions.delete_many({"userId": user.sub})
     await db.users.delete_one({"_id": user.sub})
     return {"deleted": True}
+
+
+@api_router.post("/renders/{render_id}/unlock", tags=["Renders"], summary="Unlock a watermarked preview: pay and re-render it clean")
+async def unlock_preview(render_id: str, background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_registered_user)):
+    doc = await db.renders.find_one({"_id": render_id})
+    if not doc or doc.get("userId") != user.sub:
+        raise HTTPException(status_code=404, detail="Video not found")
+    preview = doc.get("preview") or {}
+    if not preview.get("locked") or not preview.get("request"):
+        raise HTTPException(status_code=400, detail="This video doesn't need unlocking")
+    if doc.get("status") != "done":
+        raise HTTPException(status_code=409, detail="Wait for the preview to finish first")
+    previous = preview.get("unlockedRenderId")
+    if previous:
+        prior = await db.renders.find_one({"_id": previous}) or {}
+        if prior.get("status") in ("queued", "rendering", "done"):
+            return {"jobId": previous, "status": prior.get("status"), "poll_url": f"/api/renders/{previous}", "video_url": f"/api/renders/{previous}/video.mp4", "creditCost": prior.get("creditCost", 0), "unlockedFrom": render_id}
+    job = await _create_render(
+        RenderRequest(**{**preview["request"], "preview": False}), background, request, user,
+        skip_human_check=True, extra_doc={"unlockOf": render_id},
+    )
+    await db.renders.update_one({"_id": render_id}, {"$set": {"preview": {**preview, "unlockedRenderId": job["jobId"]}}})
+    return {**job, "unlockedFrom": render_id}
 
 
 @api_router.get("/renders/{render_id}")
@@ -4683,9 +4767,9 @@ async def get_render(render_id: str):
         "video_url": _render_video_url(d),
         # AI quick previews are watermarked and locked until unlocked with credits.
         "aiMode": (d.get("ai") or {}).get("mode"),
-        "locked": bool((d.get("ai") or {}).get("locked")),
-        "unlockCredits": (d.get("ai") or {}).get("unlockCredits"),
-        "unlockedRenderId": (d.get("ai") or {}).get("unlockedRenderId"),
+        "locked": _is_locked_preview(d),
+        "unlockCredits": _lock_info(d).get("unlockCredits"),
+        "unlockedRenderId": _lock_info(d).get("unlockedRenderId"),
         "savedUrl": (d.get("saved") or {}).get("url"),
         "canSave": _can_save(d),
     }
@@ -4707,11 +4791,10 @@ def _stream_file_range(path: Path, start: int, end: int, chunk_size: int = 1024 
 async def get_render_video(render_id: str, request: Request, download: bool = False):
     path = RENDERS_DIR / f"{Path(render_id).name}.mp4"
     meta = await db.renders.find_one({"_id": Path(render_id).name}) or {}
-    ai_meta = meta.get("ai") or {}
-    # AI quick videos are free to make but watermarked and locked: watching
-    # works, downloading needs credits (POST /ai-videos/{id}/unlock).
-    if download and ai_meta.get("locked"):
-        raise HTTPException(status_code=402, detail={"message": "Unlock this video to download or share it.", "unlockCredits": ai_meta.get("unlockCredits")})
+    # Watermarked previews (AI quick videos, website "try it" videos) can be
+    # watched, but downloading needs credits (POST .../unlock).
+    if download and _is_locked_preview(meta):
+        raise HTTPException(status_code=402, detail={"message": "Unlock this video to download or share it.", "unlockCredits": _lock_info(meta).get("unlockCredits")})
     saved_url = (meta.get("saved") or {}).get("url")
     if not path.exists() and saved_url:
         return RedirectResponse(saved_url, status_code=302)
