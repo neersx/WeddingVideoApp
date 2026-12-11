@@ -30,8 +30,8 @@
     "duration": 30
   },
   "engagement-glow": {
-    "video": "/previews/engagement-glow.4349a2d6.webm",
-    "poster": "/previews/engagement-glow.4349a2d6.webp",
+    "video": "/previews/engagement-glow.9bc09134.webm",
+    "poster": "/previews/engagement-glow.9bc09134.webp",
     "duration": 20
   },
   "golden-hour": {
@@ -65,8 +65,8 @@
     "duration": 20
   },
   "ring-reveal": {
-    "video": "/previews/ring-reveal.c87bec82.webm",
-    "poster": "/previews/ring-reveal.c87bec82.webp",
+    "video": "/previews/ring-reveal.e277e4c7.webm",
+    "poster": "/previews/ring-reveal.e277e4c7.webp",
     "duration": 20
   },
   "royal-palace": {
@@ -93,5 +93,10 @@
     "video": "/previews/text-message.17e84eaf.webm",
     "poster": "/previews/text-message.17e84eaf.webp",
     "duration": 15
+  },
+  "velvet-ring": {
+    "video": "/previews/velvet-ring.804c45f8.webm",
+    "poster": "/previews/velvet-ring.804c45f8.webp",
+    "duration": 20
   }
 }

@@ -45,8 +45,8 @@ AUTH = {"Authorization": "Bearer preview"}
 EVENT_COPY = {
     "Wedding": ("Together with their families, they invite you to celebrate the beginning of their forever.",
                 "The moment we've all been waiting for — {{brideFirstName}} & {{groomFirstName}} invite you to witness their wedding vows{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} in {{location}}{{/location}}."),
-    "Engagement": ("With joy in their hearts, they invite you to celebrate the beginning of their forever.",
-                   "We said yes! {{brideFirstName}} & {{groomFirstName}} invite you to celebrate their engagement{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
+    "Engagement": ("Your presence would mean the world to us.",
+                   "{{brideFirstName}} & {{groomFirstName}} invite you to their engagement ceremony{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
     "Birthday": ("Come celebrate a wonderful birthday filled with cake, music and memories!",
                  "You're invited to celebrate {{brideFirstName}}'s birthday{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
 }
@@ -81,7 +81,10 @@ def sample_for(template, form, photo_urls):
     message, display = EVENT_COPY[category]
     sample = {"eventDate": "June 12, 2027", "message": message, "displayMessage": display, "durationInSeconds": duration,
               "photos": photo_urls[:max(0, min(3, max_photos))] if uses_photos else []}
-    if category == "Birthday":
+    if template["id"] in {"ring-reveal", "velvet-ring", "engagement-glow"}:
+        sample.update(photos=[], couple={"partnerOne": "Aanya", "partnerTwo": "Kabir"}, eventDate="18 July 2027",
+                      venue={"name": "Gulab Bagh", "city": "Jaipur"}, schedule=[{"name": "Ring ceremony", "time": "6 PM"}])
+    elif category == "Birthday":
         sample.update(couple={"partnerOne": "Priya", "partnerTwo": ""}, venue={"name": "The Garden House", "city": "Austin"}, schedule=[])
     elif sample["photos"]:  # the sample photos are of Richa & Neeraj
         events = NIKAH_EVENTS if cultures == ["muslim"] else SOUTH_ASIAN_EVENTS if {"indian", "muslim"} & set(cultures) else US_EVENTS

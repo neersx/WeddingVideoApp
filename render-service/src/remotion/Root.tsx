@@ -10,7 +10,7 @@ import {EngagementGlow} from '../templates/EngagementGlow';
 import {RoyalPalace} from '../templates/RoyalPalace';
 import {RoyalScroll} from '../templates/RoyalScroll';
 import {MoonlitGarden} from '../templates/MoonlitGarden';
-import {RingReveal} from '../templates/RingReveal';
+import {RingReveal, VelvetRing} from '../templates/RingReveal';
 import {ConfettiPop} from '../templates/ConfettiPop';
 import {BirthdayEra} from '../templates/BirthdayEra';
 import {GoldenHour} from '../templates/GoldenHour';
@@ -55,6 +55,7 @@ const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'RoyalScroll', component: RoyalScroll},
   {id: 'MoonlitGarden', component: MoonlitGarden},
   {id: 'RingReveal', component: RingReveal},
+  {id: 'VelvetRing', component: VelvetRing},
   {id: 'ConfettiPop', component: ConfettiPop},
   {id: 'BirthdayEra', component: BirthdayEra},
   {id: 'GoldenHour', component: GoldenHour},
@@ -73,7 +74,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={withWatermark(component, id === 'Showcase' ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : weddingPhotoTemplates.has(id))}
+        component={withWatermark(component, ['Showcase', 'RingReveal', 'VelvetRing', 'EngagementGlow'].includes(id) ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : weddingPhotoTemplates.has(id))}
         width={1080}
         height={1920}
         fps={FPS}

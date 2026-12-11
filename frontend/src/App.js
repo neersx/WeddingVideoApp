@@ -576,7 +576,8 @@ function LandingPage() {
     const video = heroVideoRef.current;
     if (!video) return undefined;
 
-    let soundEnabled = false;
+    let playPending = false;
+    let disposed = false;
     const options = { passive: true };
 
     const removeListeners = () => {
@@ -586,20 +587,24 @@ function LandingPage() {
     };
 
     const enableSound = async () => {
-      if (soundEnabled || !heroVideoRef.current?.getAttribute("src")) return;
+      if (disposed || playPending || !video.getAttribute("src")) return;
 
+      playPending = true;
       try {
-        heroVideoRef.current.muted = false;
-        heroVideoRef.current.volume = 0.8;
-        await heroVideoRef.current.play();
-        soundEnabled = true;
-        setHeroMuted(false);
+        video.muted = false;
+        video.volume = 0.8;
+        await video.play();
+        if (disposed || heroVideoRef.current !== video) return;
+        setHeroMuted(video.muted);
         removeListeners();
       } catch {
         // Most browsers require a click or tap before sound can start. If a
         // scroll attempt is rejected, the pointer and keyboard listeners stay.
-        heroVideoRef.current.muted = true;
+        if (disposed || heroVideoRef.current !== video) return;
+        video.muted = true;
         setHeroMuted(true);
+      } finally {
+        playPending = false;
       }
     };
 
@@ -607,7 +612,10 @@ function LandingPage() {
     window.addEventListener("keydown", enableSound);
     window.addEventListener("scroll", enableSound, options);
 
-    return removeListeners;
+    return () => {
+      disposed = true;
+      removeListeners();
+    };
   }, []);
 
   const toggleHeroSound = async () => {
@@ -623,6 +631,7 @@ function LandingPage() {
       try {
         await video.play();
       } catch {
+        if (heroVideoRef.current !== video) return;
         video.muted = true;
         setHeroMuted(true);
       }
@@ -909,8 +918,7 @@ const AdminTemplatesPage = lazyAdminPage("AdminTemplatesPage");
 const AdminMusicPage = lazyAdminPage("AdminMusicPage");
 const AdminTemplateAssetsPage = lazyAdminPage("AdminTemplateAssetsPage");
 const AdminCategoryFormsPage = lazyAdminPage("AdminCategoryFormsPage");
-const AdminTemplateSettingsPage = lazyAdminPage("AdminTemplateSettingsPage");
-const AdminCreditPacksPage = lazyAdminPage("AdminCreditPacksPage");
+const AdminPricingPage = lazyAdminPage("AdminPricingPage");
 const AdminUsersPage = lazyAdminPage("AdminUsersPage");
 const AdminApiClientsPage = lazyAdminPage("AdminApiClientsPage");
 const AdminRendersPage = lazyAdminPage("AdminRendersPage");
@@ -1352,8 +1360,9 @@ function App() {
           <Route path="/admin/music" element={<AdminGate><AdminMusicPage /></AdminGate>} />
           <Route path="/admin/template-assets" element={<AdminGate><AdminTemplateAssetsPage /></AdminGate>} />
           <Route path="/admin/categories" element={<AdminGate><AdminCategoryFormsPage /></AdminGate>} />
-          <Route path="/admin/template-settings" element={<AdminGate><AdminTemplateSettingsPage /></AdminGate>} />
-          <Route path="/admin/credit-packs" element={<AdminGate><AdminCreditPacksPage /></AdminGate>} />
+          <Route path="/admin/pricing" element={<AdminGate><AdminPricingPage /></AdminGate>} />
+          <Route path="/admin/template-settings" element={<Navigate to="/admin/templates" replace />} />
+          <Route path="/admin/credit-packs" element={<Navigate to="/admin/pricing" replace />} />
           <Route path="/admin/users" element={<AdminGate><AdminUsersPage /></AdminGate>} />
           <Route path="/admin/api-clients" element={<AdminGate><AdminApiClientsPage /></AdminGate>} />
           <Route path="/admin/renders" element={<AdminGate><AdminRendersPage /></AdminGate>} />

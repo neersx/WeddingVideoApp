@@ -1,0 +1,196 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Admin concept A</title><style>
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/CKQBK2QBTCDREE7L3MXZ3PPW7LDNJCWU/OTOY7FQFSFOJVZKJWKO2EHUJLOGBDN4Q/4CO2ETY7NITKLUDKMYJ75RHJSPHOJ7XT.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/XMXWOHABYLQDJ42L65EFRYNVRY37HQCB/B2O4O6V3JMFM2WDCYQI3A47L5U4THDUL/WN5274VQ3AUBDFP74GB4EC4XYJ3EKVNE.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/ZX6AQLSFYVDPN2URWO2MQFGTYYOHIS64/TPYPKOYWFQVNJHLLRXD4KFYX4LUOUW4Z/6QH2ALVTTK7IRVO5MYOQQ3OZNXW5SSS3.woff2') format('woff2');font-weight:800;font-display:swap}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap');
+
+:root{--ink:#32113A;--ink2:#1E0B24;--mag:#C80A76;--vio:#6012A8;--ora:#E66B24;--gold:#F4B93E;--bg:#FFFDF9;--tint:#FFF6FB;--line:#ECD5E2;--line2:#F3E6EE;--mute:#7A6478;--ok:#12805C;--okbg:#E5F5EE;--warn:#B45309;--warnbg:#FEF3E2;--bad:#C2263B;--badbg:#FDECEE;--grad:linear-gradient(90deg,#6012A8,#C80A76 55%,#E66B24)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1800px;background:#F6EEF3;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);padding:44px 56px 44px;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,.hd{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;letter-spacing:-.02em}
+.mono{font-family:'IBM Plex Mono',monospace}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* board */
+.board-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:30px}
+.board-head .tag{font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--mag)}
+.board-head h1{font-size:46px;line-height:1.05;margin-top:6px}
+.board-head p{font-size:18px;color:var(--mute);margin-top:8px;max-width:820px;line-height:1.45}
+.pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:560px}
+.pill{background:#fff;border:1px solid var(--line);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:500}
+.pill b{color:var(--mag)}
+.stage{display:flex;gap:42px;align-items:flex-start;justify-content:center}
+.foot{margin-top:34px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.foot div{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 22px;font-size:15px;line-height:1.5;color:#4d3a4c}
+.foot b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:18px;color:var(--ink);margin-bottom:4px}
+.cap{margin-top:16px;text-align:center;font-size:14px;line-height:1.4;color:var(--mute);max-width:330px}
+.cap b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:18px;color:var(--ink);margin-bottom:2px}
+.col{display:flex;flex-direction:column;align-items:center}
+/* browser */
+.browser{width:1300px;height:860px;border-radius:18px;background:#fff;box-shadow:0 40px 80px rgba(50,17,58,.18);overflow:hidden;display:flex;flex-direction:column;border:1px solid #E3CFDB;position:relative}
+.chrome{height:38px;background:#F3EAF0;display:flex;align-items:center;gap:8px;padding:0 16px;flex:none}
+.chrome i{width:11px;height:11px;border-radius:50%}
+.chrome .url{margin-left:18px;width:520px;background:#fff;border-radius:8px;height:24px;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;padding:0 12px}
+.app{flex:1;display:flex;min-height:0;position:relative}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:#FBF7F9}
+/* sidebar (dark) */
+.side{width:232px;background:var(--ink2);color:#E9DCEB;padding:16px 12px;display:flex;flex-direction:column;gap:1px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:17px;color:#fff}
+.brand .mk{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;color:#fff}
+.brand small{display:block;font-family:'IBM Plex Sans';font-weight:500;font-size:10.5px;color:#A890AB;letter-spacing:.04em}
+.grp{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#8F7793;padding:11px 10px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:13px;font-weight:500;color:#D5C3D8}
+.nav.on{background:linear-gradient(90deg,rgba(200,10,118,.42),rgba(96,18,168,.18));color:#fff;box-shadow:inset 2px 0 0 #F25DAE}
+.nav .bd{margin-left:auto;font-size:10.5px;font-weight:600;background:rgba(255,255,255,.1);border-radius:99px;padding:1px 8px}
+.nav .bd.hot{background:#C80A76;color:#fff}
+.nav .bd.live{background:rgba(18,128,92,.25);color:#7FE0B6}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:700;font-size:11px;flex:none}
+.me b{display:block;color:#fff;font-size:12.5px}.me span{color:#A890AB;font-size:11px}
+/* sidebar (light) */
+.side.light{background:#fff;border-right:1px solid var(--line);color:var(--ink)}
+.side.light .brand{color:var(--ink)}.side.light .brand small{color:var(--mute)}
+.side.light .grp{color:#A9919F}
+.side.light .nav{color:#5B4559}
+.side.light .nav.on{background:#FFF0F7;color:#8D1B63;box-shadow:inset 3px 0 0 var(--mag);font-weight:600}
+.side.light .nav .bd{background:#F5EAF0;color:#7A6478}
+.side.light .nav .bd.hot{background:var(--mag);color:#fff}
+.side.light .nav .bd.live{background:var(--okbg);color:var(--ok)}
+.side.light .me{background:#FBF4F8}.side.light .me b{color:var(--ink)}.side.light .me span{color:var(--mute)}
+/* topbar */
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 22px;border-bottom:1px solid var(--line2);background:#fff;flex:none}
+.crumb{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.crumb b{color:var(--ink);font-weight:600}
+.search{margin-left:auto;width:330px;height:34px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px;color:#A48FA2;background:#FDFAFC}
+.kbd{margin-left:auto;font-size:10.5px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute);background:#fff}
+.env{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ok);background:var(--okbg);border-radius:99px;padding:4px 10px}
+.env:before{content:"";width:7px;height:7px;border-radius:50%;background:#18A06F}
+.iconbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);position:relative;background:#fff}
+.iconbtn .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--mag);border:1.5px solid #fff}
+/* common bits */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{font-size:17px}
+.card .sub{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;border:1px solid var(--line);background:#fff;padding:4px 10px;font-size:11.5px;font-weight:500;color:#5B4559;white-space:nowrap}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.mag{background:#FFF0F7;border-color:#F4C6DE;color:#8D1B63;font-weight:600}
+.chip.ok{background:var(--okbg);border-color:#BFE6D3;color:var(--ok);font-weight:600}
+.chip.warn{background:var(--warnbg);border-color:#F6D8A8;color:var(--warn);font-weight:600}
+.chip.bad{background:var(--badbg);border-color:#F6C3CA;color:var(--bad);font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:8px 14px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 18px rgba(200,10,118,.25)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.tog{display:inline-block;vertical-align:middle;width:32px;height:18px;border-radius:99px;background:#DCCAD5;position:relative;flex:none}
+.tog:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog.on{background:var(--mag)}.tog.on:after{left:16px}
+.inp{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;background:#fff;color:var(--ink);font-weight:500}
+.inp.focus{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.12)}
+.lbl{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--mute)}
+.th{border-radius:8px;flex:none;position:relative;overflow:hidden;display:grid;place-items:center;font-family:'Cormorant Garamond',serif;font-weight:600;text-align:center;line-height:1}
+.th:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 20%,rgba(255,255,255,.35),transparent 55%)}
+.dirty{position:relative}
+.dirty:before{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--ora);border:1.5px solid #fff}
+/* phone */
+.phone{width:330px;height:690px;border-radius:46px;background:#1d1020;padding:9px;box-shadow:0 30px 60px rgba(50,17,58,.22);flex:none}
+.screen{width:100%;height:100%;border-radius:38px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;padding:14px 26px 4px;font-size:12px;font-weight:600;flex:none}
+.tabbar{margin-top:auto;display:flex;justify-content:space-around;border-top:1px solid var(--line2);background:#fff;padding:8px 6px 22px;flex:none}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#A48FA2}
+.tabbar div.on{color:var(--mag)}
+.tabbar svg.i{width:20px;height:20px}
+
+.split{flex:1;display:flex;min-height:0}
+.list{width:286px;border-right:1px solid var(--line2);background:#fff;display:flex;flex-direction:column;flex:none}
+.list .lh{padding:16px 16px 10px}
+.list .lh h2{font-size:20px;display:flex;align-items:center;justify-content:space-between}
+.list .lh h2 .btn{padding:5px 9px;font-size:11.5px}
+.list .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tl{display:flex;gap:10px;align-items:center;padding:9px 16px;border-top:1px solid #F7EEF3}
+.tl.on{background:linear-gradient(90deg,#FFF0F7,#fff);box-shadow:inset 3px 0 0 var(--mag)}
+.tl b{display:block;font-size:13px;font-weight:600}
+.tl small{display:block;font-size:11px;color:var(--mute);margin-top:1px}
+.tl .r{margin-left:auto;text-align:right;font-size:10.5px;font-weight:600}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600}
+.st:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.det{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.dh{display:flex;gap:16px;align-items:center;padding:18px 24px 0;background:#fff}
+.dh h2{font-size:28px;line-height:1}
+.dh .meta{font-size:12px;color:var(--mute);margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dh .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.stat{display:flex;gap:22px;margin-top:10px}
+.stat div{font-size:11px;color:var(--mute)}.stat b{display:block;font-family:'Cabinet Grotesk';font-size:18px;color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:14px 24px 0;background:#fff;border-bottom:1px solid var(--line2)}
+.tabs span{padding:9px 12px;font-size:13px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent;display:flex;gap:6px;align-items:center}
+.tabs span.on{color:var(--ink);font-weight:600;border-color:var(--mag)}
+.tabs em{font-style:normal;font-size:10.5px;background:#F5EAF0;border-radius:99px;padding:0 7px;color:var(--mute)}
+.body{padding:18px 24px 90px;display:grid;grid-template-columns:1fr 1fr;gap:14px;overflow:hidden}
+.full{grid-column:1/-1}
+table.dur{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
+table.dur th{text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600;padding:0 10px 8px;border-bottom:1px solid var(--line2)}
+table.dur td{padding:8px 10px;border-bottom:1px solid #F7EEF3;vertical-align:middle}
+table.dur tr.off td{opacity:.45}
+.sec{display:inline-flex;align-items:center;justify-content:center;width:46px;height:28px;border-radius:8px;background:#F7EEF3;font-weight:700;font-size:12.5px}
+.num{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;overflow:hidden;font-weight:600;font-size:12.5px;background:#fff}
+.num span{padding:4px 9px}.num i{font-style:normal;padding:4px 7px;color:var(--mute);background:#FBF5F8}
+.pay{font-weight:600}.pay small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.free{color:var(--ok);font-weight:700}
+.add{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mag);margin-top:10px}
+.rule{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F7EEF3;font-size:13px}
+.rule:last-child{border:0}
+.rule small{display:block;color:var(--mute);font-size:11px}
+.track{display:flex;align-items:center;gap:12px;margin-top:12px;padding:10px;border-radius:12px;background:#FBF4F8}
+.pbtn{width:34px;height:34px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;flex:none}
+.wave{display:flex;align-items:center;gap:2px;height:26px;flex:1}
+.wave i{width:3px;border-radius:2px;background:#E2B8CF}
+.wave i.p{background:var(--mag)}
+.saveb{position:absolute;left:24px;right:24px;bottom:16px;background:var(--ink2);color:#fff;border-radius:14px;padding:11px 12px 11px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 18px 40px rgba(30,11,36,.35);font-size:13px}
+.saveb .o{width:8px;height:8px;border-radius:50%;background:var(--ora);flex:none}
+.saveb small{color:#BFA9C3;font-size:12px}
+.saveb .btn{border-color:rgba(255,255,255,.2);background:transparent;color:#fff}
+.saveb .btn.pri{background:var(--grad)}
+.ast{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.ast div{aspect-ratio:1;border-radius:10px}
+.ast .up{border:1.5px dashed #D9A9C6;display:grid;place-items:center;color:var(--mag);background:var(--tint)}
+/* phone A */
+.dim{position:absolute;inset:0;background:rgba(20,6,26,.45)}
+.drawer{position:absolute;left:0;top:0;bottom:0;width:270px;background:var(--ink2);color:#E9DCEB;padding:40px 14px 16px;display:flex;flex-direction:column;gap:1px;box-shadow:20px 0 40px rgba(0,0,0,.3)}
+.drawer .brand{padding-bottom:10px}
+.drawer .x{margin-left:auto;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff}
+.drawer .search{margin:0 0 4px;width:auto;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.1);color:#A890AB;height:34px}
+.drawer .search .kbd{display:none}
+.drawer .nav{font-size:13px;padding:6px 10px}
+.drawer .me{display:none}
+.drawer .grp{padding-top:7px}
+.under{padding:6px 18px;display:flex;flex-direction:column;gap:10px}
+.mhead{display:flex;align-items:center;gap:10px;padding:6px 18px 10px}
+.mhead h2{font-size:20px}
+</style></head><body><div class="board-head"><div><div class="tag">Concept A · Template Studio</div><h1>Everything about a template, on one screen</h1><p>Pick a template on the left and edit its lengths, prices, photo limits, music, assets and audiences in tabs. No more jumping between the Templates, Template settings, Template assets and Music tabs.</p></div><div class="pills"><span class="pill"><b>5</b> menu groups instead of <b>14</b> tabs</span><span class="pill">Dark sidebar · mobile drawer</span><span class="pill">One save bar for the page</span></div></div><div class="stage"><div class="browser"><div class="chrome"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><div class="url"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>invitavideos.com/admin/templates/marigold</div></div><div class="app"><aside class="side"><div class="brand"><div class="mk"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div>Invita Admin<small>invitavideos.com</small></div></div><div class="grp">Overview</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Dashboard</div><div class="grp">Catalog</div><div class="nav on"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>Templates<span class="bd ">48</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music<span class="bd ">36</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Asset library</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Category forms</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Audiences</div><div class="grp">Revenue</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Pricing &amp; credits</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>AI videos</div><div class="grp">Operations</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Renders<span class="bd live">3 live</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>Error logs<span class="bd hot">12</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.6"/></svg>Users</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></svg>API clients</div><div class="grp">System</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</div><div class="me"><div class="av">IV</div><div><b>Admin</b><span>Production · owner</span></div></div></aside><div class="main"><div class="top"><div class="crumb"><span>Catalog</span><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="m9 6 6 6-6 6"/></svg> <span>Templates</span><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="m9 6 6 6-6 6"/></svg><b>Marigold</b></div>
+<div class="search"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search templates, users, settings…<span class="kbd">⌘K</span></div>
+<span class="env">Production</span><div class="iconbtn"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot"></span></div><div class="av">IV</div></div><div class="split"><div class="list"><div class="lh"><h2>Templates <span class="btn dark"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M12 5v14M5 12h14"/></svg>New</span></h2>
+<div class="inp" style="margin-top:10px;display:flex;gap:6px;align-items:center;color:#A48FA2"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Filter 48 templates</div>
+<div class="chips"><span class="chip on">All 48</span><span class="chip">Wedding 26</span><span class="chip">Engagement 9</span><span class="chip">Birthday 13</span></div></div><div class="tl on"><div class="th" style="width:36px;height:46px;background:linear-gradient(150deg,#F8C55B,#E2562A);color:#fff;font-size:11px">A&amp;R</div><div><b>Marigold</b><small>Wedding · 1,284 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:#8D1B63;margin-top:3px">from 2 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#141B38,#3B2A63);color:#F4CF7A;font-size:11px">S&amp;K</div><div><b>Midnight</b><small>Wedding · 962 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:#8D1B63;margin-top:3px">from 2 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#0C4A38,#1F7A5A);color:#F1DDA0;font-size:11px">Z&amp;A</div><div><b>Emerald Nikah</b><small>Wedding · 611 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:#8D1B63;margin-top:3px">from 3 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#2A1238,#B0407A);color:#FFE3F1;font-size:11px">N&amp;V</div><div><b>Engagement Glow</b><small>Engagement · 540 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:var(--ok);margin-top:3px">Free</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#F7CD7E,#D9774B);color:#fff;font-size:11px">P&amp;M</div><div><b>Golden Hour</b><small>Wedding · 488 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:#8D1B63;margin-top:3px">from 2 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#F7F1E6,#D9C8AE);color:#5C4630;font-size:11px">E&amp;J</div><div><b>Ivory Chapel</b><small>Wedding · 301 renders</small></div><div class="r"><span class="st" style="color:#B45309">Draft</span><div style="color:#8D1B63;margin-top:3px">from 3 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(160deg,#18283A,#4A6681);color:#E8F0F8;font-size:11px">R&amp;T</div><div><b>Moonlit Garden</b><small>Engagement · 276 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:#8D1B63;margin-top:3px">from 2 cr</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(150deg,#FF6FA5,#FFB443);color:#fff;font-size:11px">18</div><div><b>Confetti Pop</b><small>Birthday · 254 renders</small></div><div class="r"><span class="st" style="color:#12805C">Live</span><div style="color:var(--ok);margin-top:3px">Free</div></div></div><div class="tl"><div class="th" style="width:36px;height:46px;background:linear-gradient(150deg,#FFD84A,#F2931C);color:#7A3A00;font-size:11px">H</div><div><b>Haldi</b><small>Wedding · 130 renders</small></div><div class="r"><span class="st" style="color:#9A8698">Hidden</span><div style="color:#8D1B63;margin-top:3px">from 1 cr</div></div></div></div><div class="det">
+<div class="dh"><div class="th" style="width:62px;height:80px;background:linear-gradient(150deg,#F8C55B,#E2562A);color:#fff;font-size:20px">A&amp;R</div><div><div style="display:flex;gap:8px;align-items:center"><h2>Marigold</h2><span class="chip ok">● Live</span></div>
+<div class="meta"><span class="chip">Wedding</span><span class="chip">Hindu</span><span class="chip">Haldi · Sangeet · Wedding</span><span>· edited 2h ago</span></div>
+<div class="stat"><div><b>1,284</b>renders</div><div><b>₹84.2k</b>revenue · 30d</div><div><b>96.8%</b>render success</div></div></div>
+<div class="acts"><span class="btn"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview</span><span class="btn"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Duplicate</span><span class="iconbtn"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div></div>
+<div class="tabs"><span>Overview</span><span class="on">Limits &amp; pricing</span><span>Music</span><span>Assets <em>12</em></span><span>Audiences</span><span>Form fields</span><span>Advanced JSON</span></div>
+<div class="body">
+<div class="card full"><div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h3>Durations &amp; pricing</h3><div class="sub">What users can pick, and what each length costs. Money shown at the Popular pack rate (₹27.70 · $0.39 per credit).</div></div><span class="chip mag"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Edit in Pricing hub</span></div>
+<table class="dur"><tr><th>Length</th><th>On</th><th>Max photos</th><th>Slides</th><th>Credits</th><th>User pays</th><th></th></tr>
+<tr><td><span class="sec">10s</span></td><td><span class="tog on"></span></td><td><span class="num"><i>−</i><span>6</span><i>+</i></span></td><td><span class="num"><i>−</i><span>6</span><i>+</i></span></td><td><span class="inp" style="color:var(--ok);font-weight:700">Free</span></td><td><span class="free">Free</span><small style="display:block;color:var(--mute);font-size:11px">watermark</small></td><td style="color:var(--mute)"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></td></tr>
+<tr><td><span class="sec">20s</span></td><td><span class="tog on"></span></td><td><span class="num"><i>−</i><span>10</span><i>+</i></span></td><td><span class="num"><i>−</i><span>10</span><i>+</i></span></td><td><span class="inp">2 credits</span></td><td class="pay">₹55 · $0.78<small>most chosen · 46%</small></td><td style="color:var(--mute)"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></td></tr>
+<tr><td><span class="sec">30s</span></td><td><span class="tog on"></span></td><td><span class="num dirty"><i>−</i><span>14</span><i>+</i></span></td><td><span class="num"><i>−</i><span>14</span><i>+</i></span></td><td><span class="inp focus dirty">3 credits</span></td><td class="pay">₹83 · $1.17<small>was 4 credits</small></td><td style="color:var(--mute)"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></td></tr>
+<tr class="off"><td><span class="sec">60s</span></td><td><span class="tog"></span></td><td><span class="num"><i>−</i><span>24</span><i>+</i></span></td><td><span class="num"><i>−</i><span>20</span><i>+</i></span></td><td><span class="inp">5 credits</span></td><td class="pay">₹139 · $1.95<small>hidden from users</small></td><td style="color:var(--mute)"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></td></tr>
+</table><div class="add"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M12 5v14M5 12h14"/></svg>Add a length</div></div>
+<div class="card"><h3>Media rules</h3><div class="sub">Applies to every length above.</div>
+<div style="margin-top:8px"><div class="rule"><div>Caption on each photo<small>Users type a line per photo</small></div><span class="tog on dirty"></span></div>
+<div class="rule"><div>Require at least one photo<small>Blocks render until added</small></div><span class="tog on"></span></div>
+<div class="rule"><div>Allow user's own music<small>Falls back to the track on the right</small></div><span class="tog on"></span></div></div></div>
+<div class="card"><h3>Music</h3><div class="sub">Default track and fallback when a user's link fails.</div>
+<div class="track"><div class="pbtn"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:600">Shehnai Dawn <span style="color:var(--mute);font-weight:400">· 0:42</span></div><div class="wave"><i class="p" style="height:8px"></i><i class="p" style="height:14px"></i><i class="p" style="height:20px"></i><i class="p" style="height:12px"></i><i class="p" style="height:24px"></i><i class="p" style="height:18px"></i><i class="p" style="height:10px"></i><i class="p" style="height:22px"></i><i class="p" style="height:26px"></i><i class="p" style="height:16px"></i><i class="p" style="height:12px"></i><i class="p" style="height:20px"></i><i class="p" style="height:24px"></i><i class="p" style="height:14px"></i><i class="p" style="height:8px"></i><i class="p" style="height:18px"></i><i class="p" style="height:22px"></i><i class="" style="height:12px"></i><i class="" style="height:16px"></i><i class="" style="height:24px"></i><i class="" style="height:20px"></i><i class="" style="height:10px"></i><i class="" style="height:14px"></i><i class="" style="height:22px"></i><i class="" style="height:18px"></i><i class="" style="height:12px"></i><i class="" style="height:8px"></i><i class="" style="height:16px"></i><i class="" style="height:20px"></i><i class="" style="height:14px"></i><i class="" style="height:10px"></i><i class="" style="height:18px"></i><i class="" style="height:24px"></i><i class="" style="height:12px"></i><i class="" style="height:16px"></i><i class="" style="height:8px"></i><i class="" style="height:14px"></i><i class="" style="height:20px"></i><i class="" style="height:10px"></i><i class="" style="height:6px"></i></div></div><span class="btn" style="padding:5px 9px;font-size:11.5px">Change</span></div>
+<div class="lbl" style="margin-top:12px">Fallback URL</div><div class="inp" style="margin-top:5px;color:var(--mute)">https://cdn.invitavideos.com/music/shehnai.mp3</div></div>
+</div>
+<div class="saveb"><span class="o"></span><div><b>3 unsaved changes</b> <small>· 30s credits 4 → 3 · 30s max photos 12 → 14 · photo captions on</small></div><span class="btn" style="margin-left:auto">Discard</span><span class="btn pri"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="m5 12 5 5 9-10"/></svg>Save changes</span></div>
+</div></div></div></div></div><div class="col"><div class="phone"><div class="screen"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="mhead"><svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px;"><path d="M4 7h16M4 12h16M4 17h16"/></svg><h2>Marigold</h2><span class="chip ok" style="margin-left:auto">Live</span></div>
+<div class="under"><div class="card" style="padding:12px 14px"><h3 style="font-size:15px">Durations &amp; pricing</h3>
+<div class="rule"><span>10s</span><span class="free">Free</span></div><div class="rule"><span>20s</span><b>2 cr · ₹55</b></div><div class="rule"><span>30s</span><b>3 cr · ₹83</b></div></div>
+<div class="card" style="padding:12px 14px"><h3 style="font-size:15px">Media rules</h3><div class="rule"><span>Photo captions</span><span class="tog on"></span></div></div></div><div class="dim"></div><div class="drawer"><div class="brand"><div class="mk"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div>Invita Admin<small>Production</small></div><span class="x"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M6 6l12 12M18 6 6 18"/></svg></span></div><div class="search"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search…</div><div class="grp">Overview</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Dashboard</div><div class="grp">Catalog</div><div class="nav on"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>Templates<span class="bd ">48</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music<span class="bd ">36</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Asset library</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Category forms</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Audiences</div><div class="grp">Revenue</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Pricing &amp; credits</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>AI videos</div><div class="grp">Operations</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Renders<span class="bd live">3 live</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>Error logs<span class="bd hot">12</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.6"/></svg>Users</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></svg>API clients</div><div class="grp">System</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</div><div class="me"><div class="av">IV</div><div><b>Admin</b><span>Sign out</span></div></div></div></div></div><div class="cap"><b>Mobile: slide-out menu</b>Same 5 groups, with live badges for renders and errors.</div></div></div><div class="foot"><div><b>One home per template</b>Settings, assets, music, audience defaults and form fields become tabs on the template, so Marigold is edited in one place.</div><div><b>Prices in real money</b>Next to each credit price you see what the user pays in ₹ and $, and which length people choose most.</div><div><b>Safe saving</b>Changed fields get an orange dot. One save bar lists every change before you save, and warns if you leave without saving.</div></div></body></html>

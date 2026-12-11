@@ -12,7 +12,7 @@ export default function LandingScreen({ navigation }) {
   const categories = useMemo(
     () => (categoryDefs.length ? categoryDefs : [
       { id: 'wedding', name: 'Wedding', type: 'invitation', icon: '💍', description: 'Classic wedding invitation.' },
-      { id: 'engagement', name: 'Engagement', type: 'invitation', icon: '💐', description: 'Engagement announcement.' },
+      { id: 'engagement', name: 'Engagement', type: 'invitation', icon: '💐', description: 'Engagement ceremony invitation.' },
       { id: 'birthday', name: 'Birthday', type: 'invitation', icon: '🎂', description: 'Birthday invitation.' },
     ]),
     [categoryDefs],

@@ -73,6 +73,7 @@ const buildInputProps = (body: any) => {
     engagement: 'EngagementGlow',
     'royal-palace': 'RoyalPalace',
     'ring-reveal': 'RingReveal',
+    'velvet-ring': 'VelvetRing',
     'confetti-pop': 'ConfettiPop',
     'birthday-era-v1': 'BirthdayEra',
     'birthday-era': 'BirthdayEra',

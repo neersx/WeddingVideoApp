@@ -67,18 +67,18 @@ const EVENTS = [
   {
     id: "engagement",
     label: "Engagement",
-    blurb: "Announce the news, ring ceremony, engagement party",
+    blurb: "Invite guests to your engagement or ring ceremony",
     icon: Gem,
     categories: ["Engagement"],
     musicCategory: "Engagement",
     defaultLook: "ring-reveal",
-    eyebrow: "We said yes",
+    eyebrow: "Engagement invitation",
     nameLabels: ["Partner one", "Partner two"],
     namePlaceholders: ["Aisha", "Rohan"],
     dateLabel: "Engagement date",
-    message: "With joy in their hearts, they invite you to celebrate the beginning of their forever.",
+    message: "Your presence would mean the world to us.",
     displayMessage:
-      "We said yes! {{brideFirstName}} & {{groomFirstName}} invite you to celebrate their engagement{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}.",
+      "{{brideFirstName}} & {{groomFirstName}} invite you to their engagement ceremony{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}.",
   },
   {
     id: "birthday",
@@ -453,7 +453,7 @@ function useCreateFlow() {
         photos: usesPhotos ? photos : [],
         ...(namedPhotos.length ? { fields: { namedPhotos } } : {}),
         musicId: musicId || null,
-        schedule: event.id === "wedding" ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
+        schedule: ["wedding", "engagement"].includes(event.id) ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
         durationInSeconds: Number(duration) || 20,
         tags: [event.id],
         humanToken,
@@ -895,6 +895,12 @@ function MoreOptions({ f }) {
           <Field label="Venue" optional>
             <input className={inputClass} value={f.venueName} onChange={(e) => f.setVenueName(e.target.value)} placeholder="Rosewood Gardens" maxLength={80} />
           </Field>
+          {event.id === "engagement" && (
+            <Field label="Ceremony time" optional>
+              <input className={inputClass} value={f.schedule[0]?.time || ""} placeholder="6 PM" maxLength={20}
+                onChange={(e) => f.setSchedule(e.target.value ? [{ name: "Ring ceremony", time: e.target.value }] : [])} />
+            </Field>
+          )}
           <Field label={`Message (${f.message.length}/${MESSAGE_MAX})`} optional>
             <textarea className={`${inputClass} resize-none`} rows={3} maxLength={MESSAGE_MAX} value={f.message} onChange={(e) => f.setMessage(e.target.value)} />
           </Field>

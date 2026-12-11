@@ -5,7 +5,7 @@ set -Eeuo pipefail
 # sudo bash /var/www/invitawedds/WeddingVideoApp/deploy/redeploy-app.sh
 # Safe redeploy for an already-configured InvitaWedds VPS.
 # This script keeps the existing nginx and SSL certificate setup untouched.
-
+# sudo nano /etc/invitawedds/backend.env  Environment Variable
 APP_USER="${APP_USER:-invitawedds}"
 APP_DIR="${APP_DIR:-/var/www/invitawedds/WeddingVideoApp}"
 BRANCH="${BRANCH:-main}"

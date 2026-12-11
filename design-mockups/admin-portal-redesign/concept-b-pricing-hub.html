@@ -1,0 +1,181 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Admin concept B</title><style>
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/CKQBK2QBTCDREE7L3MXZ3PPW7LDNJCWU/OTOY7FQFSFOJVZKJWKO2EHUJLOGBDN4Q/4CO2ETY7NITKLUDKMYJ75RHJSPHOJ7XT.woff2') format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/XMXWOHABYLQDJ42L65EFRYNVRY37HQCB/B2O4O6V3JMFM2WDCYQI3A47L5U4THDUL/WN5274VQ3AUBDFP74GB4EC4XYJ3EKVNE.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Cabinet Grotesk';src:url('https://cdn.fontshare.com/wf/ZX6AQLSFYVDPN2URWO2MQFGTYYOHIS64/TPYPKOYWFQVNJHLLRXD4KFYX4LUOUW4Z/6QH2ALVTTK7IRVO5MYOQQ3OZNXW5SSS3.woff2') format('woff2');font-weight:800;font-display:swap}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap');
+
+:root{--ink:#32113A;--ink2:#1E0B24;--mag:#C80A76;--vio:#6012A8;--ora:#E66B24;--gold:#F4B93E;--bg:#FFFDF9;--tint:#FFF6FB;--line:#ECD5E2;--line2:#F3E6EE;--mute:#7A6478;--ok:#12805C;--okbg:#E5F5EE;--warn:#B45309;--warnbg:#FEF3E2;--bad:#C2263B;--badbg:#FDECEE;--grad:linear-gradient(90deg,#6012A8,#C80A76 55%,#E66B24)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1800px;background:#F6EEF3;font-family:'IBM Plex Sans',sans-serif;color:var(--ink);padding:44px 56px 44px;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,.hd{font-family:'Cabinet Grotesk',sans-serif;font-weight:800;letter-spacing:-.02em}
+.mono{font-family:'IBM Plex Mono',monospace}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* board */
+.board-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:30px}
+.board-head .tag{font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;color:var(--mag)}
+.board-head h1{font-size:46px;line-height:1.05;margin-top:6px}
+.board-head p{font-size:18px;color:var(--mute);margin-top:8px;max-width:820px;line-height:1.45}
+.pills{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:560px}
+.pill{background:#fff;border:1px solid var(--line);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:500}
+.pill b{color:var(--mag)}
+.stage{display:flex;gap:42px;align-items:flex-start;justify-content:center}
+.foot{margin-top:34px;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.foot div{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 22px;font-size:15px;line-height:1.5;color:#4d3a4c}
+.foot b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:18px;color:var(--ink);margin-bottom:4px}
+.cap{margin-top:16px;text-align:center;font-size:14px;line-height:1.4;color:var(--mute);max-width:330px}
+.cap b{display:block;font-family:'Cabinet Grotesk',sans-serif;font-size:18px;color:var(--ink);margin-bottom:2px}
+.col{display:flex;flex-direction:column;align-items:center}
+/* browser */
+.browser{width:1300px;height:860px;border-radius:18px;background:#fff;box-shadow:0 40px 80px rgba(50,17,58,.18);overflow:hidden;display:flex;flex-direction:column;border:1px solid #E3CFDB;position:relative}
+.chrome{height:38px;background:#F3EAF0;display:flex;align-items:center;gap:8px;padding:0 16px;flex:none}
+.chrome i{width:11px;height:11px;border-radius:50%}
+.chrome .url{margin-left:18px;width:520px;background:#fff;border-radius:8px;height:24px;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;padding:0 12px}
+.app{flex:1;display:flex;min-height:0;position:relative}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:#FBF7F9}
+/* sidebar (dark) */
+.side{width:232px;background:var(--ink2);color:#E9DCEB;padding:16px 12px;display:flex;flex-direction:column;gap:1px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-family:'Cabinet Grotesk',sans-serif;font-weight:800;font-size:17px;color:#fff}
+.brand .mk{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;color:#fff}
+.brand small{display:block;font-family:'IBM Plex Sans';font-weight:500;font-size:10.5px;color:#A890AB;letter-spacing:.04em}
+.grp{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#8F7793;padding:11px 10px 4px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:13px;font-weight:500;color:#D5C3D8}
+.nav.on{background:linear-gradient(90deg,rgba(200,10,118,.42),rgba(96,18,168,.18));color:#fff;box-shadow:inset 2px 0 0 #F25DAE}
+.nav .bd{margin-left:auto;font-size:10.5px;font-weight:600;background:rgba(255,255,255,.1);border-radius:99px;padding:1px 8px}
+.nav .bd.hot{background:#C80A76;color:#fff}
+.nav .bd.live{background:rgba(18,128,92,.25);color:#7FE0B6}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:700;font-size:11px;flex:none}
+.me b{display:block;color:#fff;font-size:12.5px}.me span{color:#A890AB;font-size:11px}
+/* sidebar (light) */
+.side.light{background:#fff;border-right:1px solid var(--line);color:var(--ink)}
+.side.light .brand{color:var(--ink)}.side.light .brand small{color:var(--mute)}
+.side.light .grp{color:#A9919F}
+.side.light .nav{color:#5B4559}
+.side.light .nav.on{background:#FFF0F7;color:#8D1B63;box-shadow:inset 3px 0 0 var(--mag);font-weight:600}
+.side.light .nav .bd{background:#F5EAF0;color:#7A6478}
+.side.light .nav .bd.hot{background:var(--mag);color:#fff}
+.side.light .nav .bd.live{background:var(--okbg);color:var(--ok)}
+.side.light .me{background:#FBF4F8}.side.light .me b{color:var(--ink)}.side.light .me span{color:var(--mute)}
+/* topbar */
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 22px;border-bottom:1px solid var(--line2);background:#fff;flex:none}
+.crumb{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.crumb b{color:var(--ink);font-weight:600}
+.search{margin-left:auto;width:330px;height:34px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px;color:#A48FA2;background:#FDFAFC}
+.kbd{margin-left:auto;font-size:10.5px;font-weight:600;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute);background:#fff}
+.env{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--ok);background:var(--okbg);border-radius:99px;padding:4px 10px}
+.env:before{content:"";width:7px;height:7px;border-radius:50%;background:#18A06F}
+.iconbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);position:relative;background:#fff}
+.iconbtn .dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--mag);border:1.5px solid #fff}
+/* common bits */
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{font-size:17px}
+.card .sub{font-size:12px;color:var(--mute);margin-top:2px;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;border:1px solid var(--line);background:#fff;padding:4px 10px;font-size:11.5px;font-weight:500;color:#5B4559;white-space:nowrap}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.mag{background:#FFF0F7;border-color:#F4C6DE;color:#8D1B63;font-weight:600}
+.chip.ok{background:var(--okbg);border-color:#BFE6D3;color:var(--ok);font-weight:600}
+.chip.warn{background:var(--warnbg);border-color:#F6D8A8;color:var(--warn);font-weight:600}
+.chip.bad{background:var(--badbg);border-color:#F6C3CA;color:var(--bad);font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:8px 14px;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap}
+.btn.pri{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 8px 18px rgba(200,10,118,.25)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.tog{display:inline-block;vertical-align:middle;width:32px;height:18px;border-radius:99px;background:#DCCAD5;position:relative;flex:none}
+.tog:after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tog.on{background:var(--mag)}.tog.on:after{left:16px}
+.inp{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;background:#fff;color:var(--ink);font-weight:500}
+.inp.focus{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.12)}
+.lbl{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--mute)}
+.th{border-radius:8px;flex:none;position:relative;overflow:hidden;display:grid;place-items:center;font-family:'Cormorant Garamond',serif;font-weight:600;text-align:center;line-height:1}
+.th:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 20%,rgba(255,255,255,.35),transparent 55%)}
+.dirty{position:relative}
+.dirty:before{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--ora);border:1.5px solid #fff}
+/* phone */
+.phone{width:330px;height:690px;border-radius:46px;background:#1d1020;padding:9px;box-shadow:0 30px 60px rgba(50,17,58,.22);flex:none}
+.screen{width:100%;height:100%;border-radius:38px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;padding:14px 26px 4px;font-size:12px;font-weight:600;flex:none}
+.tabbar{margin-top:auto;display:flex;justify-content:space-around;border-top:1px solid var(--line2);background:#fff;padding:8px 6px 22px;flex:none}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#A48FA2}
+.tabbar div.on{color:var(--mag)}
+.tabbar svg.i{width:20px;height:20px}
+
+.pg{flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.ph{display:flex;align-items:flex-end;gap:14px}
+.ph h2{font-size:28px;line-height:1}
+.ph p{font-size:13px;color:var(--mute);margin-top:5px}
+.seg{display:inline-flex;background:#F3E8EF;border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;color:var(--mute)}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(50,17,58,.12)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;position:relative;overflow:hidden}
+.kpi .lbl{font-size:10px}
+.kpi b{display:block;font-family:'Cabinet Grotesk';font-size:24px;margin-top:4px;letter-spacing:-.02em}
+.kpi small{font-size:11px;color:var(--ok);font-weight:600}
+.kpi svg.sp{position:absolute;right:12px;bottom:12px;width:90px;height:32px}
+.cols{display:grid;grid-template-columns:1fr 290px;gap:14px;min-height:0}
+.packs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.pk{border:1px solid var(--line);border-radius:14px;padding:12px;position:relative;background:#fff}
+.pk.best{border:1.5px solid var(--mag);box-shadow:0 10px 24px rgba(200,10,118,.12)}
+.pk .rib{position:absolute;top:-9px;left:12px;background:var(--grad);color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:2px 8px;letter-spacing:.04em}
+.pk h4{font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.pk .cr{font-family:'Cabinet Grotesk';font-weight:800;font-size:22px;margin-top:6px}
+.pk .cr span{font-size:12px;color:var(--ok);font-family:'IBM Plex Sans';font-weight:600}
+.pk .pr{display:flex;gap:6px;margin-top:8px}
+.pk .pr div{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 7px;font-size:12.5px;font-weight:600}
+.pk .pr div small{display:block;font-size:9.5px;color:var(--mute);font-weight:600;letter-spacing:.08em}
+.pk .per{font-size:11px;color:var(--mute);margin-top:7px;display:flex;justify-content:space-between;align-items:center}
+.pk.new{border:1.5px dashed #D9A9C6;background:var(--tint);display:grid;place-items:center;color:var(--mag);font-weight:600;font-size:13px;text-align:center}
+table.mx{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}
+table.mx th{text-align:left;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600;padding:0 8px 7px;border-bottom:1px solid var(--line2)}
+table.mx td{padding:6px 8px;border-bottom:1px solid #F7EEF3}
+table.mx tr.sel td{background:#FFF6FB}
+.nm{display:flex;align-items:center;gap:9px;font-weight:600}
+.cb{width:15px;height:15px;border-radius:4px;border:1.5px solid #D5BFCC;display:grid;place-items:center;flex:none}
+.cb.on{background:var(--mag);border-color:var(--mag);color:#fff}
+.cell{display:inline-block;min-width:54px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font-weight:600;background:#fff}
+.cell.f{color:var(--ok);background:var(--okbg);border-color:#BFE6D3}
+.cell.n{color:#C8B6C2;border-style:dashed}
+.cell.e{border-color:var(--mag);box-shadow:0 0 0 3px rgba(200,10,118,.12)}
+.bulk{display:flex;align-items:center;gap:10px;background:var(--ink2);color:#fff;border-radius:11px;padding:7px 8px 7px 14px;font-size:12.5px;margin-top:10px}
+.bulk .inp{padding:3px 8px;font-size:12px}
+.bulk .btn{padding:5px 10px;font-size:11.5px}
+.gv{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #F7EEF3;font-size:12.5px}
+.gv:last-child{border:0}
+.gv .cell{min-width:44px}
+.meter{height:8px;border-radius:99px;background:#F3E6EE;overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;background:var(--grad);border-radius:99px}
+.prev{border-radius:14px;background:linear-gradient(160deg,#2A0F33,#4B1650);color:#fff;padding:14px}
+.prev .lbl{color:#D7B9DA}
+.prev .box{background:#fff;color:var(--ink);border-radius:12px;padding:12px;margin-top:8px}
+/* phone B */
+.mtop{display:flex;align-items:center;gap:10px;padding:8px 18px 4px}
+.mtop h2{font-size:24px}
+.mscroll{padding:8px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden;flex:1}
+.mrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F7EEF3;font-size:12.5px}
+.mrow:last-child{border:0}
+.mini{display:flex;gap:4px;margin-left:auto}
+.mini span{white-space:nowrap;font-size:10.5px;font-weight:600;border-radius:6px;padding:2px 6px;background:#F7EEF3}
+.mini span.f{background:var(--okbg);color:var(--ok)}
+</style></head><body><div class="board-head"><div><div class="tag">Concept B · Pricing Hub</div><h1>Every price in one place, in ₹ and $</h1><p>Credit packs, per-template credit prices and AI video prices sit on one page today split across Template settings, Credit packs and AI videos. Each credit price shows what the user actually pays.</p></div><div class="pills"><span class="pill">Light sidebar · mobile bottom bar</span><span class="pill"><b>Bulk edit</b> template prices</span><span class="pill">Checkout preview</span></div></div><div class="stage"><div class="browser"><div class="chrome"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><div class="url"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>invitavideos.com/admin/pricing</div></div><div class="app"><aside class="side light"><div class="brand"><div class="mk"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></div><div>Invita Admin<small>invitavideos.com</small></div></div><div class="grp">Overview</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Dashboard</div><div class="grp">Catalog</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>Templates<span class="bd ">48</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music<span class="bd ">36</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>Asset library</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Category forms</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Audiences</div><div class="grp">Revenue</div><div class="nav on"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Pricing &amp; credits</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>AI videos</div><div class="grp">Operations</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Renders<span class="bd live">3 live</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>Error logs<span class="bd hot">12</span></div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 4a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.6"/></svg>Users</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></svg>API clients</div><div class="grp">System</div><div class="nav"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</div><div class="me"><div class="av">IV</div><div><b>Admin</b><span>Production · owner</span></div></div></aside><div class="main"><div class="top"><div class="crumb"><span>Revenue</span><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="m9 6 6 6-6 6"/></svg><b>Pricing &amp; credits</b></div>
+<div class="search"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Search templates, users, settings…<span class="kbd">⌘K</span></div>
+<span class="env">Production</span><div class="iconbtn"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span class="dot"></span></div><div class="av">IV</div></div><div class="pg"><div class="ph"><div><h2>Pricing &amp; credits</h2><p>Every price a user can see: packs, template lengths and AI videos.</p></div>
+<div style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="seg"><span>₹ INR</span><span>$ USD</span><span class="on">Both</span></span><span class="btn"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Change history</span></div></div>
+<div class="kpis"><div class="kpi"><div class="lbl">Revenue · 30d</div><b>₹1,82,400</b><small>▲ 12% vs last month</small><svg class="sp" viewBox="0 0 90 32"><path d="M0.0,29.0 L10.0,23.2 L20.0,26.1 L30.0,17.4 L40.0,20.3 L50.0,14.6 L60.0,17.4 L70.0,8.8 L80.0,11.7 L90.0,3.0 L90,32 L0,32 Z" fill="#C80A76" opacity=".1"/><path d="M0.0,29.0 L10.0,23.2 L20.0,26.1 L30.0,17.4 L40.0,20.3 L50.0,14.6 L60.0,17.4 L70.0,8.8 L80.0,11.7 L90.0,3.0" fill="none" stroke="#C80A76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi"><div class="lbl">Credits sold</div><b>6,240</b><small>▲ 9%</small><svg class="sp" viewBox="0 0 90 32"><path d="M0.0,29.0 L10.0,29.0 L20.0,20.3 L30.0,24.7 L40.0,16.0 L50.0,20.3 L60.0,11.7 L70.0,11.7 L80.0,7.3 L90.0,3.0 L90,32 L0,32 Z" fill="#C80A76" opacity=".1"/><path d="M0.0,29.0 L10.0,29.0 L20.0,20.3 L30.0,24.7 L40.0,16.0 L50.0,20.3 L60.0,11.7 L70.0,11.7 L80.0,7.3 L90.0,3.0" fill="none" stroke="#C80A76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi"><div class="lbl">Average order</div><b>₹412 · $5.80</b><small>▲ ₹18</small><svg class="sp" viewBox="0 0 90 32"><path d="M0.0,29.0 L10.0,20.3 L20.0,29.0 L30.0,20.3 L40.0,11.7 L50.0,20.3 L60.0,11.7 L70.0,11.7 L80.0,3.0 L90.0,3.0 L90,32 L0,32 Z" fill="#C80A76" opacity=".1"/><path d="M0.0,29.0 L10.0,20.3 L20.0,29.0 L30.0,20.3 L40.0,11.7 L50.0,20.3 L60.0,11.7 L70.0,11.7 L80.0,3.0 L90.0,3.0" fill="none" stroke="#C80A76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="kpi"><div class="lbl">Paid in USD</div><b>18%</b><small>USD checkout on</small><svg class="sp" viewBox="0 0 90 32"><path d="M0.0,29.0 L10.0,24.7 L20.0,24.7 L30.0,20.3 L40.0,20.3 L50.0,16.0 L60.0,11.7 L70.0,11.7 L80.0,7.3 L90.0,3.0 L90,32 L0,32 Z" fill="#C80A76" opacity=".1"/><path d="M0.0,29.0 L10.0,24.7 L20.0,24.7 L30.0,20.3 L40.0,20.3 L50.0,16.0 L60.0,11.7 L70.0,11.7 L80.0,7.3 L90.0,3.0" fill="none" stroke="#C80A76" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="cols"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>Credit packs</h3><div class="sub">What users buy with real money through Razorpay. Drag to reorder.</div></div><span class="chip ok"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>USD checkout on</span></div><div class="packs">
+<div class="pk"><h4>Starter <span class="tog on"></span></h4><div class="cr">5 <span>credits</span></div><div class="pr"><div><small>INR</small>₹199</div><div><small>USD</small>$2.99</div></div><div class="per"><span>₹39.80 / credit</span><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></div></div>
+<div class="pk best"><span class="rib">MOST BOUGHT</span><h4>Popular <span class="tog on"></span></h4><div class="cr">15 <span>+3 bonus</span></div><div class="pr"><div><small>INR</small>₹499</div><div><small>USD</small>$6.99</div></div><div class="per"><span>₹27.70 / credit</span><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></div></div>
+<div class="pk"><h4>Studio <span class="tog on"></span></h4><div class="cr">40 <span>+10 bonus</span></div><div class="pr"><div><small>INR</small>₹1,199</div><div><small>USD</small>$15.99</div></div><div class="per"><span>₹24.00 / credit</span><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></div></div>
+<div class="pk new"><div><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px;"><path d="M12 5v14M5 12h14"/></svg><br>Add pack</div></div></div></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><h3>Template prices <span style="font-family:'IBM Plex Sans';font-weight:500;font-size:12px;color:var(--mute)">· credits per video length</span></h3></div><div style="display:flex;gap:6px"><span class="chip on">All 48</span><span class="chip">Wedding</span><span class="chip">Engagement</span><span class="chip">Birthday</span></div></div><table class="mx"><tr><th>Template</th><th>Category</th><th>10s</th><th>20s</th><th>30s</th><th>60s</th><th style="text-align:right">Renders · 30d</th></tr><tr class="sel"><td><div class="nm"><span class="cb on"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;"><path d="m5 12 5 5 9-10"/></svg></span><div class="th" style="width:24px;height:30px;background:linear-gradient(150deg,#F8C55B,#E2562A);color:#fff;font-size:9px">A&amp;R</div>Marigold</div></td><td style="color:var(--mute)">Wedding</td><td><span class="cell f">Free</span></td><td><span class="cell ">2</span></td><td><span class="cell  e">3</span></td><td><span class="cell ">5</span></td><td style="color:var(--mute);text-align:right">1,284</td></tr><tr class="sel"><td><div class="nm"><span class="cb on"><svg class="i" viewBox="0 0 24 24" style="width:11px;height:11px;"><path d="m5 12 5 5 9-10"/></svg></span><div class="th" style="width:24px;height:30px;background:linear-gradient(160deg,#141B38,#3B2A63);color:#F4CF7A;font-size:9px">S&amp;K</div>Midnight</div></td><td style="color:var(--mute)">Wedding</td><td><span class="cell f">Free</span></td><td><span class="cell ">2</span></td><td><span class="cell  e">3</span></td><td><span class="cell ">5</span></td><td style="color:var(--mute);text-align:right">962</td></tr><tr class=""><td><div class="nm"><span class="cb"></span><div class="th" style="width:24px;height:30px;background:linear-gradient(160deg,#0C4A38,#1F7A5A);color:#F1DDA0;font-size:9px">Z&amp;A</div>Emerald Nikah</div></td><td style="color:var(--mute)">Wedding</td><td><span class="cell f">Free</span></td><td><span class="cell ">2</span></td><td><span class="cell ">4</span></td><td><span class="cell ">6</span></td><td style="color:var(--mute);text-align:right">611</td></tr><tr class=""><td><div class="nm"><span class="cb"></span><div class="th" style="width:24px;height:30px;background:linear-gradient(160deg,#2A1238,#B0407A);color:#FFE3F1;font-size:9px">N&amp;V</div>Engagement Glow</div></td><td style="color:var(--mute)">Engagement</td><td><span class="cell f">Free</span></td><td><span class="cell f">Free</span></td><td><span class="cell ">2</span></td><td><span class="cell n">—</span></td><td style="color:var(--mute);text-align:right">540</td></tr></table>
+<div class="bulk"><b>2 selected</b><span style="color:#BFA9C3">Set</span><span class="inp">30s</span><span style="color:#BFA9C3">to</span><span class="inp">3 credits</span><span style="color:#BFA9C3">= ₹83 · $1.17</span><span class="btn pri" style="margin-left:auto">Apply to 2</span></div></div></div><div style="display:flex;flex-direction:column;gap:14px">
+<div class="card"><h3>AI video prices</h3><div class="sub">Charged in credits. Changes apply to the next video.</div>
+<div style="margin-top:6px"><div class="gv"><span>Free quick videos / user</span><span class="cell">2</span></div><div class="gv"><span>Quick video after that</span><span class="cell">1 cr</span></div><div class="gv"><span>Unlock quick video</span><span class="cell">1 cr</span></div><div class="gv"><span>Full AI video</span><span class="cell">4 cr</span></div></div>
+<div class="lbl" style="margin-top:10px;display:flex;justify-content:space-between"><span>AI budget · December</span><span style="color:var(--ink)">$41 / $100</span></div><div class="meter"><i style="width:41%"></i></div></div>
+<div class="prev"><div class="lbl"><svg class="i" viewBox="0 0 24 24" style="width:12px;height:12px;"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg> What users see at checkout</div><div class="box"><div style="display:flex;gap:10px;align-items:center"><div class="th" style="width:34px;height:44px;background:linear-gradient(150deg,#F8C55B,#E2562A);color:#fff;font-size:11px">A&amp;R</div><div><b style="font-size:13px">Marigold · 30 seconds</b><div style="font-size:12px;color:var(--mute)">3 credits · you have 1</div></div></div>
+<div style="margin-top:10px;border-radius:10px;padding:9px 12px;background:var(--grad);color:#fff;font-size:12.5px;font-weight:600;display:flex;justify-content:space-between"><span>Buy Popular · 18 credits</span><span>₹499</span></div></div></div></div></div></div></div></div></div><div class="col"><div class="phone"><div class="screen"><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="mtop"><h2>Pricing</h2><span class="seg" style="margin-left:auto"><span class="on">₹</span><span>$</span></span></div>
+<div class="mscroll"><div class="lbl">Credit packs</div>
+<div class="pk"><h4>Starter <span class="tog on"></span></h4><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div class="cr" style="margin:0">5 <span>credits</span></div><b>₹199</b></div></div>
+<div class="pk best"><span class="rib">MOST BOUGHT</span><h4>Popular <span class="tog on"></span></h4><div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><div class="cr" style="margin:0">15 <span>+3 bonus</span></div><b>₹499</b></div></div>
+<div class="lbl" style="margin-top:4px;display:flex;justify-content:space-between"><span>Template prices</span><span style="color:var(--mag)">Edit all</span></div>
+<div class="card" style="padding:2px 12px"><div class="mrow"><div class="th" style="width:30px;height:38px;background:linear-gradient(150deg,#F8C55B,#E2562A);color:#fff;font-size:10px">A&amp;R</div><b>Marigold</b><div class="mini"><span>20s 2</span><span>30s 3</span></div></div><div class="mrow"><div class="th" style="width:30px;height:38px;background:linear-gradient(160deg,#141B38,#3B2A63);color:#F4CF7A;font-size:10px">S&amp;K</div><b>Midnight</b><div class="mini"><span>20s 2</span><span>30s 3</span></div></div><div class="mrow"><div class="th" style="width:30px;height:38px;background:linear-gradient(160deg,#0C4A38,#1F7A5A);color:#F1DDA0;font-size:10px">Z&amp;A</div><b>Emerald Nikah</b><div class="mini"><span>20s 2</span><span>30s 4</span></div></div><div class="mrow"><div class="th" style="width:30px;height:38px;background:linear-gradient(160deg,#2A1238,#B0407A);color:#FFE3F1;font-size:10px">N&amp;V</div><b>Engagement Glow</b><div class="mini"><span>20s Free</span><span>30s 2</span></div></div></div></div>
+<div class="tabbar"><div class=""><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg>Home</div><div class=""><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>Templates</div><div class="on"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Pricing</div><div class=""><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>Renders</div><div class=""><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</div></div></div></div><div class="cap"><b>Mobile: bottom tab bar</b>The 4 most-used sections stay one tap away; the rest live under More.</div></div></div><div class="foot"><div><b>All prices together</b>Packs, template lengths and AI videos on one page, with revenue and USD share at the top so you see the effect of a change.</div><div><b>A price grid you can edit</b>Every template × length in one table. Select several rows and set a price at once, instead of opening each template.</div><div><b>See it like a user</b>A live checkout preview shows the exact price, credits and pack suggestion a user will get before you save.</div></div></body></html>

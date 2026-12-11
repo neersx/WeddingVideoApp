@@ -82,7 +82,7 @@ Music tracks also have a `categories` array. Enter multiple categories as comma-
 
 The creation form accepts comma-separated tags such as `wedding`, `showcase`, `premium invitation`, `traditional`, `family celebration`, `engagement`, `birthday`, or `milestone`. Suggested tags change with the selected category. Tags are normalized, deduplicated, limited to 12 values, and stored on each render document in the `tags` array.
 
-The first Engagement template is `engagement-glow`. It uses the Remotion composition `EngagementGlow` and a versioned SVG background asset at `render-service/public/engagement-glow-bg.svg`.
+The first Engagement template is `engagement-glow`. It uses the Remotion composition `EngagementGlow` and five Lantern Courtyard backgrounds in `render-service/public/engagement-courtyard/`.
 
 ## MongoDB document shape
 

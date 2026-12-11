@@ -433,11 +433,12 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "engagement-glow",
         "id": "engagement-glow",
         "name": "Engagement Glow",
-        "desc": "Moody purple-rose engagement invite with soft bokeh background, champagne typography and cinematic reveal.",
+        "desc": "A lantern-lit courtyard engagement invitation with carved sandstone arches, warm brass and an indigo evening sky.",
         "category": "Engagement",
-        "swatch": ["#150D1F", "#6D3B63", "#C58B7D", "#E7C694"],
-        "bg": "#150D1F",
-        "text": "#FFF7F3",
+        "swatch": ["#101D35", "#BC7850", "#E3B878", "#FFF0D5"],
+        "bg": "#101D35",
+        "text": "#FFF0D5",
+        "settings": {"minImages": 0},
         "font": "'Cormorant Garamond', serif",
         "isActive": True,
         "sortOrder": 10,
@@ -531,14 +532,29 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "ring-reveal",
         "id": "ring-reveal",
         "name": "Ring Reveal",
-        "desc": "Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",
+        "desc": "A garden engagement ceremony invitation with jasmine, olive stationery and a glowing solitaire.",
         "category": "Engagement",
-        "swatch": ["#111111", "#D5B36A", "#F7E9DC", "#FFFFFF"],
-        "bg": "#111111",
-        "text": "#F7E9DC",
+        "swatch": ["#35421E", "#B89A52", "#F4E7C7", "#738254"],
+        "bg": "#F4E7C7",
+        "text": "#35421E",
         "font": "'Cormorant Garamond', serif",
+        "settings": {"minImages": 0},
         "isActive": True,
         "sortOrder": 20,
+    },
+    {
+        "_id": "velvet-ring",
+        "id": "velvet-ring",
+        "name": "Velvet Ring",
+        "desc": "A candlelit engagement ceremony invitation with burgundy velvet, antique gold and a glowing solitaire.",
+        "category": "Engagement",
+        "swatch": ["#FFF1D6", "#B89A52", "#390D20", "#74213B"],
+        "bg": "#390D20",
+        "text": "#FFF1D6",
+        "font": "'Cormorant Garamond', serif",
+        "settings": {"minImages": 0},
+        "isActive": True,
+        "sortOrder": 21,
     },
     {
         "_id": "confetti-pop",
@@ -842,7 +858,7 @@ DEFAULT_CATEGORY_DOCUMENTS = [
         "id": "engagement",
         "name": "Engagement",
         "type": "invitation",
-        "description": "Engagement announcement with couple names, date and venue.",
+        "description": "Engagement ceremony invitation with couple names, date and venue.",
         "icon": "💐",
         "sharedSteps": ["photos", "music"],
         "form": {
@@ -2305,6 +2321,7 @@ DEFAULT_TEMPLATE_CULTURES = {
     "showcase": ["universal"],
     "engagement-glow": ["universal"],
     "ring-reveal": ["universal"],
+    "velvet-ring": ["universal"],
     "confetti-pop": ["universal"],
     "birthday-era-v1": ["universal"],
     "golden-hour": ["universal"],
@@ -2317,6 +2334,8 @@ DEFAULT_TEMPLATE_CULTURES = {
 
 # Previous built-in descriptions, replaced on startup when still unedited.
 REPLACED_TEMPLATE_DESCRIPTIONS = {
+    "engagement-glow": ("Moody purple-rose engagement invite with soft bokeh background, champagne typography and cinematic reveal.",),
+    "ring-reveal": ("Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",),
     "royal-palace": ("Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",),
 }
 
@@ -2339,6 +2358,15 @@ async def seed_default_templates():
             # Refresh built-in copy that changed in a redesign, unless an admin edited it.
             if existing.get("desc") in REPLACED_TEMPLATE_DESCRIPTIONS.get(template["_id"], ()):
                 updates["desc"] = template["desc"]
+            if template["_id"] in {"ring-reveal", "engagement-glow"}:
+                old_palette = {"bg": "#111111", "text": "#F7E9DC", "swatch": ["#111111", "#D5B36A", "#F7E9DC", "#FFFFFF"]}
+                if template["_id"] == "engagement-glow":
+                    old_palette = {"bg": "#150D1F", "text": "#FFF7F3", "swatch": ["#150D1F", "#6D3B63", "#C58B7D", "#E7C694"]}
+                for key, old_value in old_palette.items():
+                    if existing.get(key) == old_value:
+                        updates[key] = template[key]
+                if (existing.get("settings") or {}).get("minImages") == 1:
+                    updates["settings"] = {**existing["settings"], "minImages": 0}
             existing_facets = updates.get("facets") or existing.get("facets") or {}
             if cultures and not existing_facets.get("cultures"):
                 updates["facets"] = {**existing_facets, "cultures": cultures}
@@ -2638,7 +2666,7 @@ def resolve_template_form(template_doc, category_doc):
                 # A template can opt out of photos entirely (settings.usesPhotos
                 # = false), e.g. text-only save-the-dates.
                 "enabled": "photos" in shared_steps and settings.get("usesPhotos", True) is not False,
-                "minImages": int(settings.get("minImages") or 1),
+                "minImages": int(settings.get("minImages", 1)),
                 "maxImages": int(settings.get("maxImages") or 6),
                 "imagesPerDuration": settings.get("imagesPerDuration") or {},
                 "captionPerImage": bool(settings.get("captionPerImage")),
