@@ -120,3 +120,55 @@ class CreditRuleTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AIPricingTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        import billing.db as billing_db
+        from ai import routes as ai_routes
+        self.ai = ai_routes
+        self.db = server._InMemoryDB()
+        billing_db.set_db(self.db)
+        self.user = server.GoogleUser(sub="web-user", email="web@example.test")
+        self.plan = AsyncMock(return_value={"jobId": "j"})
+        for p in (patch.object(server, "db", self.db), patch.object(ai_routes, "_plan_and_render", self.plan),
+                  patch.object(ai_routes, "_require_wedding_slides", AsyncMock())):
+            p.start()
+            self.addCleanup(p.stop)
+
+    async def create(self, mode="quick", **kwargs):
+        body = dict(mode=mode, partnerOne="Richa", partnerTwo="Neeraj")
+        if mode == "full":
+            body["events"] = [{"name": "Wedding", "isMain": True}]
+        body.update(kwargs)
+        return await self.ai.create_ai_video(self.ai.AIVideoRequest(**body), BackgroundTasks(), _request(), self.user)
+
+    async def test_old_saved_prices_are_replaced_by_new_defaults(self):
+        from ai.config import load_settings, save_settings
+        await self.db.app_config.insert_one({"_id": "ai_settings", "settings": {"fullCredits": 15, "monthlyBudgetUsd": 20.0}})
+        settings = await load_settings(self.db)
+        self.assertEqual((settings["quickCredits"], settings["fullCredits"], settings["monthlyBudgetUsd"]), (60, 100, 20.0))
+        await save_settings(self.db, {**settings, "fullCredits": 90}, "admin@example.test")
+        self.assertEqual((await load_settings(self.db))["fullCredits"], 90)  # saved under the new version: kept
+
+    async def test_quick_and_full_are_charged_up_front(self):
+        await wallet.grant(self.db, "web-user", 200, "topup", "t1", "t1")
+        await self.create("quick")
+        self.assertEqual((self.plan.await_args.kwargs["credit_cost"], self.plan.await_args.kwargs["free_preview"]), (60, False))
+        await self.create("full")
+        self.assertEqual(self.plan.await_args.kwargs["credit_cost"], 100)
+
+    async def test_quick_without_credits_uses_the_daily_free_preview(self):
+        with self.assertRaises(HTTPException) as error:
+            await self.create("quick")
+        self.assertEqual(error.exception.status_code, 402)
+        await self.create("quick", preview=True)
+        self.assertEqual((self.plan.await_args.kwargs["credit_cost"], self.plan.await_args.kwargs["free_preview"]), (0, True))
+        with self.assertRaises(HTTPException) as error:
+            await self.create("full", preview=True)
+        self.assertEqual(error.exception.status_code, 400)
+
+        await self.db.renders.insert_one({"_id": "p", "userId": "web-user", "freePreview": True, "created_at": server.datetime.now(server.timezone.utc).isoformat()})
+        with self.assertRaises(HTTPException) as error:
+            await self.create("quick", preview=True)
+        self.assertEqual(error.exception.status_code, 429)

@@ -16,9 +16,7 @@ const heading = "font-heading text-lg font-extrabold text-[#32113A]";
 const primary = "rounded-xl bg-[#32113A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40";
 
 const AI_FIELDS = [
-  ["freeQuickPerUser", "Free quick videos per user"],
-  ["quickRegenerateCredits", "Quick video after free ones (credits)"],
-  ["quickUnlockCredits", "Unlock a quick video (credits)"],
+  ["quickCredits", "Quick AI video, 30s (credits)"],
   ["fullCredits", "Full AI video (credits)"],
 ];
 

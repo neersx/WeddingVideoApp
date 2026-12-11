@@ -19,7 +19,7 @@ import { ArrowLeft, ArrowRight, Check, Download, ImagePlus, Loader2, Lock, Plus,
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
-import { AUDIENCE, Field, Optional, PhotoRoleTags, PrimaryButton, SectionTitle, downloadVideoFile, formatDate, inputClass, track, useIsDesktop } from "@/pages/CreateFlow";
+import { AUDIENCE, Field, FreeUsedNote, FreeWatermarkOption, Optional, PhotoRoleTags, PrimaryButton, SectionTitle, downloadVideoFile, formatDate, inputClass, track, useIsDesktop } from "@/pages/CreateFlow";
 
 // ───────────────────────────── configuration ─────────────────────────────
 
@@ -136,8 +136,13 @@ function useAIVideo() {
 
   const signedIn = Boolean(user && credential && !isTokenExpired(credential));
   const balance = quote?.balance ?? null;
-  const cost = mode === "full" ? Number(pricing?.fullCredits ?? 100) : Number(quote ? quote.quickCost : pricing && pricing.freeQuickPerUser > 0 ? 0 : pricing?.quickCredits ?? 0);
-  const unlockCost = Number(pricing?.quickUnlockCredits ?? 5);
+  const quickCost = Number(quote?.quickCost ?? pricing?.quickCredits ?? 60);
+  const cost = mode === "full" ? Number(quote?.fullCost ?? pricing?.fullCredits ?? 100) : quickCost;
+  // A locked (free, watermarked) quick video is unlocked for the quick price.
+  const unlockCost = Number(result?.unlockCredits ?? quickCost);
+  // Out of credits: a quick video can use the day's free watermarked video.
+  const canFreePreview = mode === "quick" && signedIn && balance != null && balance < cost && quote?.freePreviewLeft !== false;
+  const previewRef = useRef(false);
   const audience = audienceFor(country, culture);
 
   // ---- loading ----
@@ -250,6 +255,7 @@ function useAIVideo() {
         partnerOne: partnerOne.trim(), partnerTwo: partnerTwo.trim(),
         eventDate: formatDate(date), venue: { name: venue.trim(), city: "" },
         photos: photos.slice(0, 1), events: [], note: "", humanToken,
+        ...(previewRef.current ? { preview: true } : {}),
       };
     }
     const main = events[0];
@@ -336,7 +342,9 @@ function useAIVideo() {
   };
 
   // "Create my video": checks everything, then signs in / tops up / submits.
-  const create = async () => {
+  // With `free`, makes the day's free watermarked quick video instead of paying.
+  const run = async (free) => {
+    previewRef.current = free;
     const problem = problems();
     if (problem) {
       toast.error(problem.msg);
@@ -351,13 +359,15 @@ function useAIVideo() {
     }
     const latest = (await refreshQuote()) || quote;
     const price = mode === "full" ? Number(latest?.fullCost ?? cost) : Number(latest?.quickCost ?? cost);
-    if (price > 0 && Number(latest?.balance ?? 0) < price) {
+    if (!free && price > 0 && Number(latest?.balance ?? 0) < price) {
       pendingRef.current = "create";
       setTopUp({ required: price });
       return;
     }
     await submit();
   };
+  const create = () => run(false);
+  const createFree = () => run(true);
 
   const unlock = async () => {
     if (!video) return;
@@ -426,10 +436,10 @@ function useAIVideo() {
     partnerOne, setPartnerOne, partnerTwo, setPartnerTwo, date, setDate, venue, setVenue,
     photos, setPhotos, addPhotos, photoRoles, setPhotoRoles, events, addEvent, updateEvent, removeEvent, setEventPhoto, filledEvents, photoCount,
     note, setNote, uploading, audience, backgroundsReady, eventStyle, preview,
-    pricing, quote, balance, cost, unlockCost, names,
+    pricing, quote, balance, cost, unlockCost, canFreePreview, names,
     phase, progress, result, video, unlocking,
     loginOpen, setLoginOpen, topUp, setTopUp, onTopUpSuccess,
-    problems, create, unlock, save, startOver, retryQuick: create, refreshQuote,
+    problems, create, createFree, unlock, save, startOver, retryQuick: create, refreshQuote,
     cancelPending: () => { pendingRef.current = null; },
   };
 }
@@ -443,14 +453,11 @@ const Thumb = ({ url, onRemove }) => (
   </span>
 );
 
-function PriceBadge({ free, credits }) {
-  return free
-    ? <span className="rounded-full bg-[#E8F7EE] px-2.5 py-1 text-[11px] font-bold text-[#1B7A45]">1st one free</span>
-    : <span className="rounded-full bg-[#FFF0F7] px-2.5 py-1 text-[11px] font-bold text-[#8D1B63]">{credits} credits</span>;
+function PriceBadge({ credits }) {
+  return <span className="rounded-full bg-[#FFF0F7] px-2.5 py-1 text-[11px] font-bold text-[#8D1B63]">{credits} credits</span>;
 }
 
 function ModeChooser({ a }) {
-  const quickFree = a.quote ? a.quote.quickCost === 0 : Boolean(a.pricing?.freeQuickPerUser);
   const card = (value, Icon, title, blurb, tags, badge) => (
     <button
       type="button"
@@ -471,10 +478,10 @@ function ModeChooser({ a }) {
         <p className="mt-1 text-sm text-white/90">Tell us about your wedding. AI picks the look, music and words; your names and dates stay exactly as you type them.</p>
       </div>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        {card("quick", Zap, "Quick · 30s", "Names, date and venue. Ready in about a minute.", ["Bride & groom", "Date", "Venue", "1 photo (optional)"], <PriceBadge free={quickFree} credits={a.quote?.quickCost ?? a.pricing?.quickCredits ?? 2} />)}
+        {card("quick", Zap, "Quick · 30s", "Names, date and venue. Ready in about a minute.", ["Bride & groom", "Date", "Venue", "1 photo (optional)"], <PriceBadge credits={a.quote?.quickCost ?? a.pricing?.quickCredits ?? 60} />)}
         {card("full", Clapperboard, "Full · up to 45s", "Every event, your culture, your photos. Download included.", ["Mehndi", "Sangeet", "Nikah", "Wedding", "Reception", "+ photos"], <PriceBadge credits={a.pricing?.fullCredits ?? 100} />)}
       </div>
-      <p className="mt-3 text-center text-xs text-[#7A6478]">Quick videos are free to watch. Downloading or sharing one is {a.unlockCost} credits.</p>
+      <p className="mt-3 text-center text-xs text-[#7A6478]">Out of credits? You can make one free quick video a day, with a watermark.</p>
       <div className="mt-5 text-center"><Link to="/create-video" className="text-sm font-semibold text-[#C80A76]">or pick a template yourself →</Link></div>
     </div>
   );
@@ -641,24 +648,27 @@ function CostPanel({ a }) {
         {!quick && row("Events", `${a.filledEvents.length}`)}
         {row("Photos", a.photoCount || "None, designed background")}
         {row("Look & music", "✨ AI picks", true)}
-        {row("Download & share", quick ? `Unlock · ${a.unlockCost} credits` : "Included")}
+        {row("Download & share", "Included")}
       </div>
       {!quick && <EventBackgroundReview a={a} />}
       <CreateButton a={a} />
-      {!quick && <p className="text-center text-xs leading-5 text-[#7A6478]">Credits are only taken when your video is ready.<br />Names, dates and venues appear exactly as you typed them.</p>}
+      <p className="text-center text-xs leading-5 text-[#7A6478]">Credits are only taken when your video is ready.<br />Names, dates and venues appear exactly as you typed them.</p>
     </div>
   );
 }
 
 function CreateButton({ a }) {
   const label = a.cost > 0 ? `Create my video · ${a.cost} credits` : "Create my video";
-  const hint = a.cost > 0
-    ? (a.signedIn ? `You have ${a.balance ?? 0} credits.${(a.balance ?? 0) < a.cost ? " You'll top up first." : ""}` : "Sign in with Google to use your credits.")
-    : (a.signedIn ? "Free · your first quick video" : "Free · you'll sign in with Google to save it");
+  const hint = a.signedIn
+    ? `You have ${a.balance ?? 0} credits.${(a.balance ?? 0) < a.cost ? " You'll top up first." : ""}`
+    : "Sign in with Google — new accounts get 100 free credits.";
+  const busy = a.phase !== "form" || Boolean(a.uploading);
   return (
     <div>
-      <PrimaryButton onClick={a.create} disabled={a.phase !== "form" || Boolean(a.uploading) || (a.mode === "full" && a.filledEvents.length > 0 && !a.backgroundsReady)} data-testid="ai-create-btn"><Sparkles className="h-4 w-4" aria-hidden="true" /> {label}</PrimaryButton>
+      <PrimaryButton onClick={a.create} disabled={busy || (a.mode === "full" && a.filledEvents.length > 0 && !a.backgroundsReady)} data-testid="ai-create-btn"><Sparkles className="h-4 w-4" aria-hidden="true" /> {label}</PrimaryButton>
       <p className="mt-2 text-center text-xs text-[#7A6478]">{hint}</p>
+      {a.canFreePreview && <FreeWatermarkOption price={a.cost} onConfirm={a.createFree} disabled={busy} testId="ai-free-preview-btn" />}
+      {a.mode === "quick" && a.signedIn && a.quote?.freePreviewLeft === false && (a.balance ?? 0) < a.cost && <FreeUsedNote />}
     </div>
   );
 }

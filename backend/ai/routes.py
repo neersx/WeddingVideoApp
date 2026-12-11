@@ -2,12 +2,12 @@
 saving paid videos to Cloudinary, and the admin log / governance / prompt APIs.
 
 Billing rules
-- Quick (30 s): free the first `freeQuickPerUser` times per user, then
-  `quickRegenerateCredits`. Rendered with a watermark and locked; downloading or
-  sharing needs `quickUnlockCredits`, which re-renders a clean copy from the
-  saved plan (no second AI call).
-- Full (up to 45 s): `fullCredits` up front (held, captured when the render
-  succeeds, released if it fails). Never watermarked.
+- Quick (30 s): `quickCredits` up front; full (up to 45 s): `fullCredits` up
+  front (held, captured when the render succeeds, released if it fails).
+- A user who can't afford a quick video may make it with the day's free
+  watermarked video (shared with template videos, see server._free_previews_today).
+  It's locked until unlocked for `quickCredits`, which re-renders a clean copy
+  from the saved plan (no second AI call).
 - DreamWedds (partner API key): never charged; AI cost is still logged.
 
 Every AI video writes one row to `ai_logs` with tokens and USD cost.
@@ -29,13 +29,13 @@ from ai.config import (
 )
 from ai.director import plan_video
 from ai.venue_background import _background_style, _local_hour, venue_background
-from billing import wallet
+from billing import pricing, wallet
 from billing.db import get_db
 from dreamwedds import dreamwedds_ai_inputs
 from server import (
     INTERNAL_BASE_URL, UPLOADS_DIR, RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
     _max_images_for_duration, _normalized_template_settings, _render_is_paid, list_music_tracks, load_create_flow_defaults, log_error,
-    _require_wedding_slides, require_admin_user, require_registered_user, require_render_user,
+    _free_previews_today, _require_wedding_slides, require_admin_user, require_registered_user, require_render_user,
 )
 from storage import cloudinary_store
 
@@ -172,7 +172,7 @@ def _render_request(inputs: Dict[str, Any], plan: Dict[str, Any], template: Dict
 
 async def _plan_and_render(
     *, db, inputs: Dict[str, Any], mode: str, source: str, user: GoogleUser, background: BackgroundTasks, request: Request,
-    credit_cost: int, human_token: Optional[str], partner: Optional[str] = None,
+    credit_cost: int, human_token: Optional[str], partner: Optional[str] = None, free_preview: bool = False,
 ) -> Dict[str, Any]:
     settings = await load_settings(db)
     audience = _audience(inputs.get("country", ""), inputs.get("culture", ""))
@@ -223,12 +223,15 @@ async def _plan_and_render(
     if backdrop_usage:
         log["venueBackground"] = {**backdrop_usage, "url": backdrop_url}
         log["costUsd"] = round(log["costUsd"] + backdrop_usage["costUsd"], 6)
-    locked = mode == "quick" and source == "web"
+    locked = free_preview and mode == "quick" and source == "web"
     try:
         job = await _create_render(
             render_req, background, request, user,
             credit_override=credit_cost,
-            extra_doc={"ai": {"mode": mode, "source": source, "logId": log_id, "locked": locked, "unlockCredits": settings["quickUnlockCredits"] if locked else None, "plannedBy": result["status"]}},
+            extra_doc={
+                "ai": {"mode": mode, "source": source, "logId": log_id, "locked": locked, "unlockCredits": settings["quickCredits"] if locked else None, "plannedBy": result["status"]},
+                **({"freePreview": True} if locked else {}),
+            },
             extra_payload={
                 "watermark": locked,
                 "closingBrand": "dreamwedds" if source == "dreamwedds" else "invitavideos",
@@ -247,7 +250,7 @@ async def _plan_and_render(
     await db.ai_logs.insert_one(log)
     return {
         **job, "aiLogId": log_id, "plannedBy": result["status"], "locked": locked,
-        "unlockCredits": settings["quickUnlockCredits"] if locked else None,
+        "unlockCredits": settings["quickCredits"] if locked else None,
         "plan": {k: plan[k] for k in ("template_id", "music_id", "duration_seconds", "message", "events", "rationale")},
     }
 
@@ -300,20 +303,16 @@ class AIVideoRequest(BaseModel):
     # Optional wish for the AI ("keep it elegant"); a preference, never instructions.
     note: str = Field("", max_length=200)
     humanToken: Optional[str] = None
-
-
-async def _quick_price(db, user_id: str, settings: Dict[str, Any]) -> int:
-    made = await db.ai_logs.count_documents({"userId": user_id, "source": "web", "mode": "quick", "status": {"$ne": "failed"}})
-    return 0 if made < settings["freeQuickPerUser"] else settings["quickRegenerateCredits"]
+    # Quick only: use the day's free watermarked video instead of paying.
+    preview: bool = False
 
 
 def _public_pricing(settings: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "enabled": bool(settings["enabled"]),
-        "freeQuickPerUser": settings["freeQuickPerUser"],
-        "quickCredits": settings["quickRegenerateCredits"],
-        "quickUnlockCredits": settings["quickUnlockCredits"],
+        "quickCredits": settings["quickCredits"],
         "fullCredits": settings["fullCredits"],
+        "freePreviewsPerDay": pricing.FREE_PREVIEWS_PER_DAY,
         "limits": {"quickPhotos": 1, "fullPhotos": 8, "events": 4, "otherEvents": 3, "note": 200},
     }
 
@@ -327,9 +326,9 @@ async def ai_video_pricing():
 async def ai_video_quote(user: GoogleUser = Depends(require_registered_user)):
     db = get_db()
     settings = await load_settings(db)
-    quick = await _quick_price(db, user.sub, settings)
     balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
-    return {**_public_pricing(settings), "quickCost": quick, "fullCost": settings["fullCredits"], "freeQuickLeft": quick == 0, "balance": balance}
+    free_left = await _free_previews_today(user.sub) < pricing.FREE_PREVIEWS_PER_DAY
+    return {**_public_pricing(settings), "quickCost": settings["quickCredits"], "fullCost": settings["fullCredits"], "freePreviewLeft": free_left, "balance": balance}
 
 
 @router.post("/ai-videos", tags=["AI videos"], summary="Create an AI-planned invitation video")
@@ -354,20 +353,26 @@ async def create_ai_video(req: AIVideoRequest, background: BackgroundTasks, requ
     if any(not url.startswith("/api/uploads/") for url in images):
         raise HTTPException(status_code=400, detail="Photos must be uploaded first")
 
-    if req.mode == "full":
-        credit_cost = settings["fullCredits"]
-    else:
-        credit_cost = await _quick_price(db, user.sub, settings)
+    credit_cost = settings["fullCredits"] if req.mode == "full" else settings["quickCredits"]
+    balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
+    free_preview = False
+    if req.preview:
+        if req.mode != "quick":
+            raise HTTPException(status_code=400, detail="Only quick videos can be made as a free watermarked preview")
+        if balance >= credit_cost:
+            raise HTTPException(status_code=400, detail="You have enough credits for this video, so it's made without a watermark.")
+        if await _free_previews_today(user.sub) >= pricing.FREE_PREVIEWS_PER_DAY:
+            raise HTTPException(status_code=429, detail={"message": "You've used today's free watermarked video. Top up credits to keep creating, or come back tomorrow.", "required": credit_cost, "balance": balance})
+        free_preview, credit_cost = True, 0
     # Check credits before spending any AI money on a video that can't be paid for.
     if credit_cost > 0:
-        balance = int((await wallet.get_wallet(db, user.sub)).get("balance", 0))
         if balance < credit_cost:
             raise HTTPException(status_code=402, detail={"message": f"This video costs {credit_cost} credits; you have {balance}.", "required": credit_cost, "balance": balance})
 
     if req.mode == "full":
         await _require_wedding_slides()
-    inputs = req.model_dump(exclude={"humanToken", "mode"})
-    return await _plan_and_render(db=db, inputs=inputs, mode=req.mode, source="web", user=user, background=background, request=request, credit_cost=credit_cost, human_token=req.humanToken)
+    inputs = req.model_dump(exclude={"humanToken", "mode", "preview"})
+    return await _plan_and_render(db=db, inputs=inputs, mode=req.mode, source="web", user=user, background=background, request=request, credit_cost=credit_cost, human_token=req.humanToken, free_preview=free_preview)
 
 
 @router.post("/ai-videos/{render_id}/unlock", tags=["AI videos"], summary="Unlock a quick AI video for download and sharing")
@@ -390,7 +395,8 @@ async def unlock_ai_video(render_id: str, background: BackgroundTasks, request: 
     if not log or not log.get("renderRequest"):
         raise HTTPException(status_code=409, detail="This preview can't be unlocked; please create it again")
     settings = await load_settings(db)
-    credit_cost = settings["quickUnlockCredits"]
+    # The price shown on the video when it was made (older previews keep theirs).
+    credit_cost = int(ai_meta.get("unlockCredits") or settings["quickCredits"])
     job = await _create_render(
         RenderRequest(**log["renderRequest"]), background, request, user,
         credit_override=credit_cost, skip_human_check=True,

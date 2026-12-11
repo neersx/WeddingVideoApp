@@ -8,7 +8,7 @@ from billing import catalog, payments, pricing, wallet
 from billing import gateway_razorpay as gateway
 from billing.db import get_db
 from billing.models import AdminCreditPackRequest, AdminWalletAdjustRequest, TopupRequest, VerifyPaymentRequest
-from server import GoogleUser, log_error, require_admin_user, require_registered_user, resolve_template_form
+from server import GoogleUser, _free_previews_today, log_error, require_admin_user, require_registered_user, resolve_template_form
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -53,6 +53,8 @@ async def get_my_wallet(user: GoogleUser = Depends(require_registered_user)):
         "balance": w["balance"],
         "currency": w.get("currency", "CREDITS"),
         "updated_at": w.get("updated_at"),
+        # Whether today's free watermarked video is still available.
+        "freePreviewLeft": await _free_previews_today(user.sub) < pricing.FREE_PREVIEWS_PER_DAY,
     }
 
 

@@ -235,6 +235,7 @@ function useCreateFlow() {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [resumeAfterTopUp, setResumeAfterTopUp] = useState(false);
   const [walletBalance, setWalletBalance] = useState(null);
+  const [freePreviewLeft, setFreePreviewLeft] = useState(true);
   const [humanPass, setHumanPass] = useState(null);
   const pollRef = useRef(null);
 
@@ -342,7 +343,7 @@ function useCreateFlow() {
 
   const refreshWallet = useCallback(() => {
     if (!credential) { setWalletBalance(null); return; }
-    axios.get(`${API}/wallet`, { headers: { Authorization: `Bearer ${credential}` } }).then((r) => setWalletBalance(r.data.balance)).catch(() => {});
+    axios.get(`${API}/wallet`, { headers: { Authorization: `Bearer ${credential}` } }).then((r) => { setWalletBalance(r.data.balance); setFreePreviewLeft(r.data.freePreviewLeft !== false); }).catch(() => {});
   }, [credential]);
   useEffect(() => { refreshWallet(); }, [refreshWallet]);
 
@@ -478,9 +479,10 @@ function useCreateFlow() {
       } else {
         const detail = error?.response?.data?.detail;
         toast.error((typeof detail === "string" ? detail : detail?.message) || "Could not start your video. Please try again.");
+        refreshWallet();
       }
     }
-  }, [template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [refreshWallet, template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video" (or "Try it free" with a watermark): checks everything in
   // the order the person would fix it.
@@ -603,7 +605,7 @@ function useCreateFlow() {
     renderMeta, setRenderMeta,
     user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
     partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, photoRoles, setPhotoRoles, uploading, musicId,
-    cost, costOf, insufficientCredits, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
+    cost, costOf, insufficientCredits, freePreviewLeft, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
     setPartnerOne, setPartnerTwo, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
     setMusicId: (value) => { setMusicId(value); setMusicTouched(true); },
@@ -645,6 +647,44 @@ export const PrimaryButton = ({ children, className = "", ...props }) => (
   </button>
 );
 
+// The "free video with a watermark" option for users out of credits. Asks for a
+// confirmation first, so nobody is surprised by the watermark or the daily limit.
+export function FreeWatermarkOption({ price, onConfirm, disabled, testId = "try-preview-btn" }) {
+  const [open, setOpen] = useState(false);
+  const confirm = () => {
+    setOpen(false);
+    toast.info("Making your free video with a watermark. Only 1 free video can be made a day.");
+    onConfirm();
+  };
+  return (
+    <div className="mt-3 rounded-2xl border border-[#ECD5E2] bg-white p-3 text-center">
+      <button type="button" onClick={() => setOpen(true)} disabled={disabled} className="text-sm font-semibold text-[#8D1B63] underline-offset-2 hover:underline disabled:opacity-50" data-testid={testId}>Make today's free video (with watermark)</button>
+      <p className="mt-1 text-[11px] leading-4 text-[#7A6478]">Out of credits? You can make 1 free video a day. It has a watermark until you remove it with {price} credits.</p>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-sm rounded-3xl border-[#EBD3E0] bg-white p-6" data-testid="watermark-notice">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[#32113A]"><Lock className="h-5 w-5 text-[#C80A76]" aria-hidden="true" /> This video will have a watermark</DialogTitle>
+            <DialogDescription className="pt-1 leading-6 text-[#7A6478]">You're out of credits, so this is your free video for today.</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2 rounded-2xl border border-[#F3DDB8] bg-[#FFF8EE] px-4 py-3 text-sm leading-5 text-[#4d3a4c]">
+            <li><b>Only 1 free video can be made a day.</b> This uses today's.</li>
+            <li>You can watch it, but downloading and sharing are locked.</li>
+            <li>Remove the watermark any time for {price} credits.</li>
+          </ul>
+          <PrimaryButton className="mt-3" onClick={confirm} data-testid={`${testId}-confirm`}>Make it with a watermark</PrimaryButton>
+          <button type="button" onClick={() => setOpen(false)} className="text-sm text-[#7A6478]">Not now</button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export const FreeUsedNote = () => (
+  <p className="mt-3 rounded-2xl border border-[#ECD5E2] bg-white p-3 text-center text-[11px] leading-4 text-[#7A6478]" data-testid="free-used-note">
+    You've used today's free video. Only 1 free video can be made a day. Top up credits, or come back tomorrow.
+  </p>
+);
+
 // "Make it with AI" entry, shown only while AI videos are switched on.
 function AIEntryCard({ compact }) {
   const [pricing, setPricing] = useState(null);
@@ -654,7 +694,6 @@ function AIEntryCard({ compact }) {
     return () => { cancelled = true; };
   }, []);
   if (!pricing?.enabled) return null;
-  const quickFree = pricing.freeQuickPerUser > 0;
   return (
     <Link
       to="/create/ai"
@@ -665,7 +704,7 @@ function AIEntryCard({ compact }) {
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/15"><Sparkles className="h-6 w-6" aria-hidden="true" /></span>
       <span className="min-w-0">
         <span className="block font-heading text-xl font-extrabold">Make it with AI</span>
-        <span className="block text-sm text-white/90">Tell us about your wedding; AI picks the look, music and words.{quickFree ? " First quick video free." : ""}</span>
+        <span className="block text-sm text-white/90">Tell us about your wedding; AI picks the look, music and words.</span>
       </span>
       <ArrowRight className="ml-auto h-5 w-5 shrink-0" aria-hidden="true" />
     </Link>
@@ -1072,12 +1111,7 @@ function CreateBar({ f }) {
       <p className="mt-2 text-center text-xs text-[#7A6478]">
         {f.cost > 0 ? (f.signedIn ? `You have ${f.walletBalance ?? 0} credits.` : "Sign in with Google — new accounts get 100 free credits.") : f.signedIn ? "Free · takes about a minute" : "Free · you'll sign in with Google to save it"}
       </p>
-      {f.signedIn && f.insufficientCredits && (
-        <div className="mt-3 rounded-2xl border border-[#ECD5E2] bg-white p-3 text-center">
-          <button type="button" onClick={f.createPreview} className="text-sm font-semibold text-[#8D1B63] underline-offset-2 hover:underline" data-testid="try-preview-btn">Make today's free video (with watermark)</button>
-          <p className="mt-1 text-[11px] leading-4 text-[#7A6478]">Out of credits? You get one free watermarked video a day. It can be watched but not downloaded or shared until you remove the watermark with {f.cost} credits.</p>
-        </div>
-      )}
+      {f.signedIn && f.insufficientCredits && (f.freePreviewLeft ? <FreeWatermarkOption price={f.cost} onConfirm={f.createPreview} /> : <FreeUsedNote />)}
     </div>
   );
 }

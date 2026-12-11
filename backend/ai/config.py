@@ -39,14 +39,18 @@ DEFAULT_AI_SETTINGS: Dict[str, Any] = {
     # still made but planned by the built-in rules instead of the AI.
     "monthlyBudgetUsd": 50.0,
     "alertThresholdPct": 80,
-    # Credits. Quick: free the first N times per user, then `quickRegenerateCredits`;
-    # downloading or sharing a quick video always needs `quickUnlockCredits`.
-    # Full: `fullCredits` up front. DreamWedds (partner API) is never charged.
-    "freeQuickPerUser": 1,
-    "quickRegenerateCredits": 2,
-    "quickUnlockCredits": 5,
+    # Credits, charged up front (held, captured when the render succeeds).
+    # Quick (30s) costs the same as a 30s template video. A user who can't afford
+    # one may use the day's free watermarked video instead, unlocked later for
+    # `quickCredits`. DreamWedds (partner API) is never charged.
+    "quickCredits": 60,
     "fullCredits": 100,
 }
+
+# Bumped when default prices change on purpose: prices saved by an admin under
+# an older version are ignored, so the new defaults apply until saved again.
+PRICING_VERSION = 2
+PRICE_KEYS = ("quickCredits", "fullCredits")
 
 # The editable part of the director's instructions. The fixed safety rules in
 # director.py always apply on top of this and cannot be removed from the admin.
@@ -97,7 +101,10 @@ def cost_usd(model: str, input_tokens: int, output_tokens: int, cache_read: int 
 
 async def load_settings(db) -> Dict[str, Any]:
     doc = await db.app_config.find_one({"_id": "ai_settings"}) or {}
-    stored = doc.get("settings") or {}
+    stored = dict(doc.get("settings") or {})
+    if int(doc.get("pricingVersion") or 0) < PRICING_VERSION:
+        for key in PRICE_KEYS:
+            stored.pop(key, None)
     return {**DEFAULT_AI_SETTINGS, **{k: v for k, v in stored.items() if k in DEFAULT_AI_SETTINGS}}
 
 
@@ -126,7 +133,7 @@ def validate_settings(values: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("monthlyBudgetUsd can't be negative")
     if not 1 <= out["alertThresholdPct"] <= 100:
         raise ValueError("alertThresholdPct must be between 1 and 100")
-    for key in ("freeQuickPerUser", "quickRegenerateCredits", "quickUnlockCredits", "fullCredits"):
+    for key in PRICE_KEYS:
         if out[key] < 0:
             raise ValueError(f"{key} can't be negative")
     return out
@@ -135,7 +142,7 @@ def validate_settings(values: Dict[str, Any]) -> Dict[str, Any]:
 async def save_settings(db, values: Dict[str, Any], admin_email: str) -> Dict[str, Any]:
     settings = validate_settings(values)
     now = datetime.now(timezone.utc).isoformat()
-    record = {"settings": settings, "updated_at": now, "updatedBy": admin_email}
+    record = {"settings": settings, "pricingVersion": PRICING_VERSION, "updated_at": now, "updatedBy": admin_email}
     if await db.app_config.find_one({"_id": "ai_settings"}):
         await db.app_config.update_one({"_id": "ai_settings"}, {"$set": record})
     else:
