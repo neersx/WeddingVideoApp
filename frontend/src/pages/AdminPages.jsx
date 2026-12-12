@@ -18,6 +18,7 @@ import {
 import AdminShell from "./admin/AdminShell";
 import AdminDashboardPage from "./admin/AdminDashboard";
 import PricingHub from "./admin/PricingHub";
+import UserCreditsDialog from "./admin/UserCredits";
 import TemplateStudio from "./admin/TemplateStudio";
 
 function AdminPageFrame({ eyebrow, title, description, children }) {
@@ -178,8 +179,40 @@ function AdminCategoryFormsPage() {
 function AdminUsersPage() {
   const { credential } = useAuth();
   const [users, setUsers] = useState(null);
+  const [query, setQuery] = useState("");
+  const [target, setTarget] = useState(null);
   useEffect(() => { axios.get(`${API}/admin/users`, { headers: { Authorization: `Bearer ${credential}` } }).then((response) => setUsers(response.data)).catch(() => setUsers([])); }, [credential]);
-  return <AdminPageFrame eyebrow="Users" title="User accounts" description="See registered users and how many invitation videos each account has created."><div className="mt-6 overflow-hidden rounded-3xl border border-[#ECD5E2] bg-white">{users === null ? <div className="p-8 text-sm text-neutral-500">Loading users…</div> : <div className="divide-y divide-[#F0DDE7]">{users.map((item) => <div key={item.id} className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-3">{item.picture ? <img src={item.picture} alt="" className="h-10 w-10 rounded-full object-cover" referrerPolicy="no-referrer" /> : <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8EAF2] font-bold text-[#A4176D]">{(item.name || item.email || "U").slice(0, 1).toUpperCase()}</div>}<div><div className="font-semibold text-[#32113A]">{item.name || "Unnamed user"}</div><div className="text-sm text-neutral-500">{item.email}</div></div></div><div className="flex items-center gap-5 text-sm"><span><strong className="text-[#32113A]">{item.renderCount}</strong> videos</span><span className="text-xs text-neutral-400">Last activity: {item.lastRender ? new Date(item.lastRender).toLocaleDateString() : "Never"}</span></div></div>)}{!users.length && <div className="p-8 text-sm text-neutral-500">No users found.</div>}</div>}</div></AdminPageFrame>;
+  const setBalance = (id, balance) => setUsers((list) => list.map((u) => (u.id === id ? { ...u, balance } : u)));
+  const needle = query.trim().toLowerCase();
+  const shown = (users || []).filter((u) => !needle || `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(needle));
+  return (
+    <AdminPageFrame eyebrow="Users" title="User accounts" description="See registered users, their credits, and add or remove credits with a reason.">
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" aria-label="Search users"
+        className="mt-6 w-full max-w-sm rounded-full border border-[#E2C9D8] bg-white px-4 py-2.5 text-sm focus:border-[#C80A76] focus:outline-none" />
+      <div className="mt-4 overflow-hidden rounded-3xl border border-[#ECD5E2] bg-white">
+        {users === null ? <div className="p-8 text-sm text-neutral-500">Loading users…</div> : (
+          <div className="divide-y divide-[#F0DDE7]">
+            {shown.map((item) => (
+              <div key={item.id} className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  {item.picture ? <img src={item.picture} alt="" className="h-10 w-10 rounded-full object-cover" referrerPolicy="no-referrer" /> : <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F8EAF2] font-bold text-[#A4176D]">{(item.name || item.email || "U").slice(0, 1).toUpperCase()}</div>}
+                  <div><div className="font-semibold text-[#32113A]">{item.name || "Unnamed user"}</div><div className="text-sm text-neutral-500">{item.email}</div></div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                  <span><strong className="text-[#32113A]">{item.renderCount}</strong> videos</span>
+                  <span className="text-xs text-neutral-400">Last activity: {item.lastRender ? new Date(item.lastRender).toLocaleDateString() : "Never"}</span>
+                  <span className="rounded-full bg-[#FFF8E6] px-3 py-1 font-bold text-[#7A4B00]" data-testid={`balance-${item.id}`}>{item.balance ?? 0} credits</span>
+                  <button type="button" onClick={() => setTarget(item)} className="rounded-full border border-[#E2C9D8] px-4 py-1.5 font-semibold text-[#85155F] hover:bg-[#FFF0F7]">Credits</button>
+                </div>
+              </div>
+            ))}
+            {!shown.length && <div className="p-8 text-sm text-neutral-500">{users.length ? "No users match that search." : "No users found."}</div>}
+          </div>
+        )}
+      </div>
+      <UserCreditsDialog user={target} onClose={() => setTarget(null)} onBalance={setBalance} />
+    </AdminPageFrame>
+  );
 }
 
 function AdminApiClientsPage() {

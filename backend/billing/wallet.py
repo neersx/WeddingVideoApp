@@ -162,3 +162,44 @@ async def grant(db, user_id: str, amount: int, ref_type: str, ref_id: str, idemp
     except DuplicateKeyError:
         return await _find_by_idempotency_key(db, idempotency_key)
     return entry
+
+
+async def adjust(db, user_id: str, amount: int, admin_id: str, note: str, idempotency_key: str) -> dict:
+    """Admin credit or debit with a written reason. A debit can never take the
+    balance below zero (InsufficientCreditsError), and the reason is stored on
+    the ledger entry so every manual change can be explained later."""
+    if amount == 0:
+        raise ValueError("adjustment amount must not be zero")
+    existing = await _find_by_idempotency_key(db, idempotency_key)
+    if existing:
+        return existing
+
+    await _get_or_create_wallet(db, user_id)
+    query = {"_id": user_id}
+    if amount < 0:
+        query["balance"] = {"$gte": -amount}
+    updated = await db.wallets.find_one_and_update(
+        query, {"$inc": {"balance": amount}}, return_document=ReturnDocument.AFTER,
+    )
+    if updated is None:
+        current = await db.wallets.find_one({"_id": user_id})
+        raise InsufficientCreditsError(required=-amount, balance=current["balance"])
+
+    entry = {
+        "_id": uuid.uuid4().hex,
+        "userId": user_id,
+        "type": "admin",
+        "amount": amount,
+        "balanceAfter": updated["balance"],
+        "status": "committed",
+        "refType": "admin",
+        "refId": admin_id,
+        "note": note,
+        "idempotencyKey": idempotency_key,
+        "created_at": _now(),
+    }
+    try:
+        await db.wallet_transactions.insert_one(entry)
+    except DuplicateKeyError:
+        return await _find_by_idempotency_key(db, idempotency_key)
+    return entry

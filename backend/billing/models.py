@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Dict, Optional
 
 
@@ -22,8 +22,23 @@ class WalletTransactionOut(BaseModel):
 
 class AdminWalletAdjustRequest(BaseModel):
     userId: str
-    amount: int  # signed: positive to grant, negative to deduct
-    reason: str = Field(min_length=1)
+    amount: int = Field(ge=-10000, le=10000)  # signed: positive to grant, negative to deduct
+    reason: str = Field(min_length=3, max_length=200)
+
+    @field_validator("amount")
+    @classmethod
+    def _not_zero(cls, value):
+        if value == 0:
+            raise ValueError("amount must not be zero")
+        return value
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_has_text(cls, value):
+        value = value.strip()
+        if len(value) < 3:
+            raise ValueError("reason must be at least 3 characters")
+        return value
 
 
 class TopupRequest(BaseModel):

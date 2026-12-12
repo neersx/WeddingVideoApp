@@ -83,15 +83,19 @@ async def admin_adjust_wallet(
     admin: GoogleUser = Depends(require_admin_user),
 ):
     db = get_db()
-    idempotency_key = f"adjust:{uuid.uuid4().hex}"
-    entry = await wallet.grant(
-        db,
-        user_id=req.userId,
-        amount=req.amount,
-        ref_type="admin",
-        ref_id=admin.sub,
-        idempotency_key=idempotency_key,
-    )
+    if not await db.users.find_one({"_id": req.userId}):
+        raise HTTPException(status_code=404, detail="User not found")
+    try:
+        entry = await wallet.adjust(
+            db,
+            user_id=req.userId,
+            amount=req.amount,
+            admin_id=admin.sub,
+            note=req.reason.strip(),
+            idempotency_key=f"adjust:{uuid.uuid4().hex}",
+        )
+    except wallet.InsufficientCreditsError as exc:
+        raise HTTPException(status_code=400, detail=f"User only has {exc.balance} credits, so {exc.required} can't be removed") from exc
     w = await wallet.get_wallet(db, req.userId)
     return {
         "userId": req.userId,
@@ -100,7 +104,23 @@ async def admin_adjust_wallet(
             "id": entry["_id"],
             "amount": entry["amount"],
             "balanceAfter": entry["balanceAfter"],
+            "note": entry.get("note"),
         },
+    }
+
+
+@router.get("/admin/wallet/{user_id}/transactions")
+async def admin_wallet_transactions(user_id: str, _: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    w = await wallet.get_wallet(db, user_id)
+    txns = await wallet.list_transactions(db, user_id, limit=10)
+    return {
+        "userId": user_id,
+        "balance": w["balance"],
+        "transactions": [
+            {"id": t["_id"], "type": t["type"], "amount": t["amount"], "balanceAfter": t["balanceAfter"], "status": t["status"], "note": t.get("note"), "created_at": t["created_at"]}
+            for t in txns
+        ],
     }
 
 

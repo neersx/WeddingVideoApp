@@ -3783,7 +3783,8 @@ async def admin_users(_: GoogleUser = Depends(require_admin_user)):
     result = []
     for user in users:
         user_renders = await db.renders.find({"userId": user["_id"]}).to_list(500)
-        result.append({"id": user["_id"], "email": user.get("email"), "name": user.get("name"), "picture": user.get("picture"), "created_at": user.get("created_at"), "updated_at": user.get("updated_at"), "renderCount": len(user_renders), "lastRender": user_renders[-1].get("created_at") if user_renders else None})
+        wallet_doc = await db.wallets.find_one({"_id": user["_id"]})
+        result.append({"id": user["_id"], "balance": (wallet_doc or {}).get("balance", 0), "email": user.get("email"), "name": user.get("name"), "picture": user.get("picture"), "created_at": user.get("created_at"), "updated_at": user.get("updated_at"), "renderCount": len(user_renders), "lastRender": user_renders[-1].get("created_at") if user_renders else None})
     return result
 
 
