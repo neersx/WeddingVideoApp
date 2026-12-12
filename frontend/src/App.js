@@ -14,20 +14,21 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  Menu,
   Music,
   Palette,
   PartyPopper,
   ShieldCheck,
   Sparkles,
   Users,
-  Volume2,
-  VolumeX,
   Wand2,
+  X,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import axios from "axios";
 import { guessCountry } from "@/lib/country";
 import { HomePricingSection } from "@/components/Pricing";
+import HomeHero from "@/components/HomeHero";
 import "@/App.css";
 import {
   Dialog,
@@ -405,34 +406,45 @@ const navClass = ({ isActive }) =>
 function SiteHeader({ reloadDocument }) {
   const { user } = useAuth();
   const showAdminMenu = isAdminUser(user);
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
     <header className="sticky top-0 z-50 border-b border-black/5 bg-[#fffdf9]/90 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-10">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5 sm:py-3 lg:px-10">
         <Link reloadDocument={reloadDocument} to="/" className="flex items-center" aria-label="Invita Videos home">
           <img
             src="/images/ivlogo-header.webp"
             width="560"
             height="142"
             alt="Invita Videos"
-            className="h-16 w-auto max-w-[250px] rounded-xl object-contain sm:h-10 sm:max-w-[320px] lg:h-14 lg:max-w-[390px]"
+            className="h-10 w-auto max-w-[170px] rounded-xl object-contain sm:max-w-[320px] lg:h-14 lg:max-w-[390px]"
             data-testid="app-title"
           />
         </Link>
 
-        <nav className="order-3 flex w-full flex-wrap items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0" aria-label="Main navigation">
+        <nav
+          id="main-navigation"
+          className={`order-3 w-full flex-col gap-1 border-t border-black/5 pb-2 pt-2 sm:order-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:border-0 sm:p-0 ${menuOpen ? "flex" : "hidden"}`}
+          aria-label="Main navigation"
+        >
           <NavLink reloadDocument={reloadDocument} to="/" end className={navClass}>Home</NavLink>
+          {/* Plain <a>: a static page served by nginx, not a React route. */}
+          <a href="/wedding-invitation-video-templates/" className={navClass({ isActive: false })}>Templates</a>
           <NavLink reloadDocument={reloadDocument} to="/pricing" className={navClass}>Pricing</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/about" className={navClass}>About</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/contact" className={navClass}>Contact</NavLink>
           {user && <NavLink reloadDocument={reloadDocument} to="/my-downloads" className={navClass}>My Downloads</NavLink>}
           {user && <NavLink reloadDocument={reloadDocument} to="/my-orders" className={navClass}>My Orders</NavLink>}
           {showAdminMenu && <NavLink reloadDocument={reloadDocument} to="/admin/templates" className={navClass}>Admin</NavLink>}
+          {!user && <NavLink reloadDocument={reloadDocument} to="/login" className={(state) => `${navClass(state)} sm:hidden`}>Sign in</NavLink>}
         </nav>
 
         <div className="order-2 flex items-center gap-2 sm:order-3">
           {user ? <UserMenu /> : (
-            <NavLink reloadDocument={reloadDocument} to="/login" className="shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5]">
+            <NavLink reloadDocument={reloadDocument} to="/login" className="hidden shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5] sm:inline-flex">
               Sign in
             </NavLink>
           )}
@@ -441,8 +453,18 @@ function SiteHeader({ reloadDocument }) {
             to="/create-video"
             className="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D]"
           >
-            Create Video <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <span>Create<span className="hidden sm:inline"> Video</span></span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={menuOpen}
+            aria-controls="main-navigation"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#EBD3E0] bg-white text-[#32113A] sm:hidden"
+          >
+            {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+          </button>
         </div>
       </div>
     </header>
@@ -551,210 +573,10 @@ const serviceCards = [
 ];
 
 function LandingPage() {
-  const heroVideoRef = useRef(null);
-  const [heroMuted, setHeroMuted] = useState(true);
-  const [heroVideoWanted, setHeroVideoWanted] = useState(false);
-
-  // The reel is the heaviest thing on the page: fetch it only after the page has
-  // loaded and the player is close to the viewport (it's below the fold on phones).
-  useEffect(() => {
-    let observer;
-    const watch = () => {
-      const video = heroVideoRef.current;
-      if (!video) return;
-      if (!("IntersectionObserver" in window)) {
-        setHeroVideoWanted(true);
-        return;
-      }
-      observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setHeroVideoWanted(true);
-          observer.disconnect();
-        }
-      }, { rootMargin: "200px" });
-      observer.observe(video);
-    };
-    if (document.readyState === "complete") watch();
-    else window.addEventListener("load", watch, { once: true });
-    return () => {
-      window.removeEventListener("load", watch);
-      observer?.disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    const video = heroVideoRef.current;
-    if (!video) return undefined;
-
-    let playPending = false;
-    let disposed = false;
-    const options = { passive: true };
-
-    const removeListeners = () => {
-      window.removeEventListener("pointerdown", enableSound);
-      window.removeEventListener("keydown", enableSound);
-      window.removeEventListener("scroll", enableSound, options);
-    };
-
-    const enableSound = async () => {
-      if (disposed || playPending || !video.getAttribute("src")) return;
-
-      playPending = true;
-      try {
-        video.muted = false;
-        video.volume = 0.8;
-        await video.play();
-        if (disposed || heroVideoRef.current !== video) return;
-        setHeroMuted(video.muted);
-        removeListeners();
-      } catch {
-        // Most browsers require a click or tap before sound can start. If a
-        // scroll attempt is rejected, the pointer and keyboard listeners stay.
-        if (disposed || heroVideoRef.current !== video) return;
-        video.muted = true;
-        setHeroMuted(true);
-      } finally {
-        playPending = false;
-      }
-    };
-
-    window.addEventListener("pointerdown", enableSound);
-    window.addEventListener("keydown", enableSound);
-    window.addEventListener("scroll", enableSound, options);
-
-    return () => {
-      disposed = true;
-      removeListeners();
-    };
-  }, []);
-
-  const toggleHeroSound = async () => {
-    const video = heroVideoRef.current;
-    if (!video) return;
-    if (!video.getAttribute("src")) setHeroVideoWanted(true);
-
-    const shouldUnmute = video.muted;
-    video.muted = !shouldUnmute;
-    setHeroMuted(!shouldUnmute);
-    if (shouldUnmute) {
-      video.volume = 0.8;
-      try {
-        await video.play();
-      } catch {
-        if (heroVideoRef.current !== video) return;
-        video.muted = true;
-        setHeroMuted(true);
-      }
-    }
-  };
-
   return (
     <MarketingLayout>
       <main>
-        <section className="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] via-[#FFFBFE] to-[#FFFDF9] px-6 pb-20 pt-12 lg:px-10 lg:pb-28 lg:pt-16">
-          <div className="absolute -left-28 top-16 h-80 w-80 rounded-full bg-[#F6B6D4]/30 blur-3xl" aria-hidden="true" />
-          <div className="absolute -right-16 top-0 h-96 w-96 rounded-full bg-[#F7CE7A]/25 blur-3xl" aria-hidden="true" />
-          <div className="absolute left-1/2 bottom-0 h-72 w-72 -translate-x-1/2 rounded-full bg-[#C7A3F0]/20 blur-3xl" aria-hidden="true" />
-          <div
-            className="absolute inset-0 opacity-[0.55] [background-image:radial-gradient(circle_at_1px_1px,rgba(138,20,104,0.09)_1px,transparent_0)] [background-size:26px_26px]"
-            aria-hidden="true"
-          />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
-            <div className="text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] backdrop-blur">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> No editing needed
-              </div>
-              <h1 className="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">
-                Make a Video Invitation{" "}
-                <span className="relative whitespace-nowrap">
-                  <span className="relative z-10 bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">
-                    in Minutes
-                  </span>
-                  <svg className="absolute -bottom-2 left-0 z-0 h-3 w-full text-[#F4B93E]" viewBox="0 0 300 12" fill="none" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M2 8C60 3 150 2 298 6" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-                  </svg>
-                </span>
-              </h1>
-              <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">
-                Make a wedding, engagement, or birthday invitation video. Choose a template in a color palette you love, add your photos and event details, and share it. Start with 100 free credits.
-              </p>
-              <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
-                {[["wedding", "Wedding"], ["engagement", "Engagement"], ["birthday", "Birthday"]].map(([event, label]) => (
-                  <Link key={event} to={`/create-video?event=${event}`}
-                    onClick={() => window.gtag?.("event", "invitation_maker_start", { event_type: event, landing_page: "/" })}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-5 py-3 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] focus-visible:ring-2 focus-visible:ring-[#B41374]">
-                    {label} <ArrowRight className="h-4 w-4 text-[#B41374]" aria-hidden="true" />
-                  </Link>
-                ))}
-              </div>
-              <p className="mt-5 text-sm leading-6 text-neutral-600">
-                <Link to="/create/ai"
-                  onClick={() => window.gtag?.("event", "ai_video_entry_clicked", { event_type: "wedding", landing_page: "/" })}
-                  className="inline-flex items-center gap-2 font-semibold text-[#85155F] underline decoration-[#85155F]/40 underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-[#B41374]">
-                  <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" /> Create a wedding invitation video with AI in a few clicks.
-                </Link>
-              </p>
-              <div className="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-neutral-600 lg:justify-start">
-                {["Beautiful templates", "Photos and music", "Ready in minutes"].map((item) => (
-                  <span key={item} className="inline-flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#B41374]" aria-hidden="true" /> {item}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative flex justify-center lg:justify-end">
-              <div className="absolute left-1/2 top-1/2 -z-10 h-[92%] w-[88%] -translate-x-1/2 -translate-y-1/2 rotate-3 rounded-[3rem] bg-gradient-to-br from-[#7A1AB5]/22 via-[#EC267D]/18 to-[#F6B000]/28 blur-[2px]" aria-hidden="true" />
-              <div className="relative w-full max-w-[360px] rounded-[2.35rem] border border-white/70 bg-white p-2.5 shadow-[0_28px_90px_rgba(67,26,53,0.22)] sm:max-w-[390px]">
-                <div className="absolute left-1/2 top-5 z-10 h-1.5 w-14 -translate-x-1/2 rounded-full bg-black/45" aria-hidden="true" />
-                <video
-                  ref={heroVideoRef}
-                  src={heroVideoWanted ? "/brand/hero-showcase.webm" : undefined}
-                  poster="/brand/hero-showcase-poster.webp"
-                  className="aspect-[9/16] w-full rounded-[1.85rem] bg-[#32113A] object-cover"
-                  autoPlay
-                  loop
-                  muted={heroMuted}
-                  playsInline
-                  preload="none"
-                  aria-label="Invita Videos vertical wedding invitation reel preview"
-                />
-                <div className="pointer-events-none absolute left-5 top-6 rounded-full border border-white/25 bg-black/45 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md">
-                  Invitation reel · 9:16
-                </div>
-                <button
-                  type="button"
-                  onClick={toggleHeroSound}
-                  className="absolute bottom-6 right-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/55 px-4 py-2 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white"
-                  aria-label={heroMuted ? "Enable preview sound" : "Mute preview sound"}
-                >
-                  {heroMuted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
-                  {heroMuted ? "Sound on" : "Mute"}
-                </button>
-
-                <div className="pointer-events-none absolute -left-6 top-24 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(67,26,53,0.16)] backdrop-blur sm:flex sm:items-center sm:gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F8EAF2] text-[#A4176D]">
-                    <Clock className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-extrabold text-[#32113A]">Ready in minutes</span>
-                    <span className="block text-[11px] text-neutral-500">No editing needed</span>
-                  </span>
-                </div>
-
-                <div className="pointer-events-none absolute -right-5 bottom-28 hidden rounded-2xl border border-white/70 bg-white/90 px-4 py-3 shadow-[0_16px_40px_rgba(67,26,53,0.16)] backdrop-blur sm:flex sm:items-center sm:gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FBF0DC] text-[#C98A12]">
-                    <Music className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-extrabold text-[#32113A]">Music included</span>
-                    <span className="block text-[11px] text-neutral-500">Matched to your design</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <HomeHero />
 
         <section className="border-y border-[#EFDDE7] bg-[#FFF7FB] px-6 py-16 lg:px-10 lg:py-24">
           <div className="mx-auto max-w-7xl">

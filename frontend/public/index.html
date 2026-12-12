@@ -134,46 +134,47 @@
            SiteHeader and LandingPage in src/App.js. -->
       <div class="min-h-screen bg-[#FFFDF9] text-[#281E28]">
         <header class="sticky top-0 z-50 border-b border-black/5 bg-[#fffdf9]/90 backdrop-blur-xl">
-          <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-10">
+          <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:px-5 sm:py-3 lg:px-10">
             <a href="/" class="flex items-center" aria-label="Invita Videos home">
-              <img src="/images/ivlogo-header.webp" width="560" height="142" alt="Invita Videos" class="h-16 w-auto max-w-[250px] rounded-xl object-contain sm:h-10 sm:max-w-[320px] lg:h-14 lg:max-w-[390px]" />
+              <img src="/images/ivlogo-header.webp" width="560" height="142" alt="Invita Videos" class="h-10 w-auto max-w-[170px] rounded-xl object-contain sm:max-w-[320px] lg:h-14 lg:max-w-[390px]" />
             </a>
-            <nav class="order-3 flex w-full items-center justify-center gap-1 border-t border-black/5 pt-3 sm:order-2 sm:w-auto sm:border-0 sm:pt-0" aria-label="Main navigation">
+            <nav class="order-3 hidden w-full flex-col gap-1 border-t border-black/5 pb-2 pt-2 sm:order-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:border-0 sm:p-0" aria-label="Main navigation">
               <a href="/" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">Home</a>
+              <a href="/wedding-invitation-video-templates/" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">Templates</a>
               <a href="/pricing" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">Pricing</a>
               <a href="/about" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">About</a>
               <a href="/contact" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">Contact</a>
             </nav>
             <div class="order-2 flex items-center gap-2 sm:order-3">
-              <a href="/login" class="shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5]">Sign in</a>
-              <a href="/create-video" class="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm">Create Video <span class="inline-block h-4 w-4 text-center leading-4" aria-hidden="true">&rarr;</span></a>
+              <a href="/login" class="hidden shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5] sm:inline-flex">Sign in</a>
+              <a href="/create-video" class="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm"><span>Create<span class="hidden sm:inline"> Video</span></span> <span class="inline-block h-4 w-4 text-center leading-4" aria-hidden="true">&rarr;</span></a>
+              <span class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#EBD3E0] bg-white text-[#32113A] sm:hidden" aria-hidden="true">&#9776;</span>
             </div>
           </div>
         </header>
         <main>
-          <section class="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] via-[#FFFBFE] to-[#FFFDF9] px-6 pb-20 pt-12 lg:px-10 lg:pb-28 lg:pt-16">
-            <div class="relative mx-auto grid max-w-7xl items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12">
+          <section class="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] via-[#FFFBFE] to-[#FFFDF9] px-5 pb-16 pt-8 sm:px-6 lg:px-10 lg:pb-24 lg:pt-14">
+            <div class="relative mx-auto grid max-w-7xl items-center gap-8 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
               <div class="text-center lg:text-left">
-                <div class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] backdrop-blur"><span class="inline-block h-4 w-4" aria-hidden="true"></span> No editing needed</div>
-                <h1 class="mx-auto mt-7 max-w-3xl font-heading text-5xl font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:text-6xl lg:mx-0 lg:text-[4.4rem]">Make a Video Invitation <span class="relative whitespace-nowrap"><span class="relative z-10 bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">in Minutes</span></span></h1>
-                <p class="mx-auto mt-6 max-w-xl text-lg leading-8 text-neutral-600 lg:mx-0">Make a wedding, engagement, or birthday invitation video. Choose a template in a color palette you love, add your photos and event details, and share it. Start with 100 free credits.</p>
-                <div class="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
-                  <a href="/create-video?event=wedding" class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-5 py-3 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] focus-visible:ring-2 focus-visible:ring-[#B41374]">Wedding <span class="inline-block h-4 w-4 text-[#B41374]" aria-hidden="true">&rarr;</span></a>
-                  <a href="/create-video?event=engagement" class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-5 py-3 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] focus-visible:ring-2 focus-visible:ring-[#B41374]">Engagement <span class="inline-block h-4 w-4 text-[#B41374]" aria-hidden="true">&rarr;</span></a>
-                  <a href="/create-video?event=birthday" class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-5 py-3 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] focus-visible:ring-2 focus-visible:ring-[#B41374]">Birthday <span class="inline-block h-4 w-4 text-[#B41374]" aria-hidden="true">&rarr;</span></a>
+                <div class="hidden items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F] shadow-[0_6px_20px_rgba(138,20,104,0.08)] sm:inline-flex"><span class="inline-block h-4 w-4" aria-hidden="true"></span> Wedding · Engagement · Birthday</div>
+                <h1 class="mx-auto max-w-3xl font-heading text-[2.6rem] font-extrabold leading-[0.98] tracking-[-0.04em] text-[#32113A] sm:mt-7 sm:text-6xl lg:mx-0 lg:text-[4.4rem]">Make a Video Invitation <span class="bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">in Minutes</span></h1>
+                <p class="mx-auto mt-4 max-w-xl text-base leading-7 text-neutral-600 sm:mt-6 sm:text-lg sm:leading-8 lg:mx-0">Pick a design, add your names, date and photos, and get a vertical MP4 to send on WhatsApp. No editing needed.</p>
+                <div class="mt-8 hidden flex-wrap items-center gap-3 lg:flex">
+                  <a href="/create-video?event=wedding" class="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-7 py-4 text-base font-bold text-white shadow-[0_14px_30px_rgba(200,10,118,0.3)]">Create my invitation, free <span aria-hidden="true">&rarr;</span></a>
+                  <a href="/wedding-invitation-video-templates/" class="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white px-6 py-4 font-semibold text-[#32113A] shadow-sm"><span class="inline-block h-4 w-4" aria-hidden="true"></span> Browse templates</a>
                 </div>
-                <p class="mt-5 text-sm leading-6 text-neutral-600">
-                  <a href="/create/ai" class="inline-flex items-center gap-2 font-semibold text-[#85155F] underline decoration-[#85155F]/40 underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-[#B41374]"><span aria-hidden="true" class="inline-block h-4 w-4 shrink-0">&#10022;</span> Create a wedding invitation video with AI in a few clicks.</a>
-                </p>
-                <div class="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm text-neutral-600 lg:justify-start">
-                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Beautiful templates</span>
-                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Photos and music</span>
-                  <span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Ready in minutes</span>
-                </div>
+                <div class="mt-7 hidden flex-wrap gap-x-6 gap-y-2 text-sm text-neutral-600 lg:flex"><span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> 100 free credits</span><span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> No watermark with credits</span><span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> WhatsApp-ready MP4</span><span class="inline-flex items-center gap-2"><span class="inline-block h-4 w-4 leading-4 text-[#B41374]" aria-hidden="true">&#10003;</span> Credits never expire</span></div>
               </div>
-              <div class="relative flex justify-center lg:justify-end">
-                <div class="relative w-full max-w-[360px] rounded-[2.35rem] border border-white/70 bg-white p-2.5 shadow-[0_28px_90px_rgba(67,26,53,0.22)] sm:max-w-[390px]">
-                  <img src="/brand/hero-showcase-poster.webp" width="540" height="960" alt="Sample Invita Videos wedding invitation" class="aspect-[9/16] w-full rounded-[1.85rem] bg-[#32113A] object-cover" />
+              <div>
+                <div class="flex justify-center"><div class="inline-flex max-w-full overflow-x-auto rounded-full border border-[#ECD5E2] bg-white p-1 shadow-sm"><span class="whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm bg-[#32113A] text-white">Wedding</span><span class="whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm text-[#6B5A69]">Engagement</span><span class="whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm text-[#6B5A69]">Birthday</span><span class="whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold sm:px-4 sm:text-sm text-[#6B5A69]">Save the date</span></div></div>
+                <div class="relative mx-auto mt-5 aspect-[1.05] w-full max-w-[340px] sm:mt-8 sm:max-w-[520px]">
+                  <span class="absolute top-[12%] z-10 w-[40%] rounded-[1.4rem] bg-white p-1.5 shadow-[0_24px_60px_rgba(67,26,53,0.22)] sm:rounded-[1.75rem] sm:p-2 -rotate-[8deg] left-0"><img src="/previews/marigold.b9363516.webp" alt="Marigold template preview" width="270" height="480" class="aspect-[9/16] w-full rounded-[1.1rem] bg-[#F3E8F5] object-cover sm:rounded-[1.4rem]" /></span>
+                  <span class="absolute top-[12%] z-10 w-[40%] rounded-[1.4rem] bg-white p-1.5 shadow-[0_24px_60px_rgba(67,26,53,0.22)] sm:rounded-[1.75rem] sm:p-2 rotate-[8deg] right-0"><img src="/previews/royal-palace.35802460.webp" alt="Royal Palace template preview" width="270" height="480" class="aspect-[9/16] w-full rounded-[1.1rem] bg-[#F3E8F5] object-cover sm:rounded-[1.4rem]" /></span>
+                  <span class="absolute left-1/2 top-0 z-20 w-[48%] -translate-x-1/2 rounded-[1.6rem] bg-white p-1.5 shadow-[0_28px_80px_rgba(67,26,53,0.26)] sm:rounded-[2rem] sm:p-2"><img src="/previews/dreamwedds-royal-blush.0bf2bb12.webp" alt="Royal Blush template preview" width="270" height="480" fetchpriority="high" class="aspect-[9/16] w-full rounded-[1.25rem] bg-[#F3E8F5] object-cover sm:rounded-[1.6rem]" /></span>
+                </div>
+                <div class="mt-10 flex flex-col items-center gap-4 lg:hidden">
+                  <a href="/create-video?event=wedding" class="inline-flex w-full max-w-sm items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-7 py-4 text-base font-bold text-white shadow-[0_14px_30px_rgba(200,10,118,0.3)]">Create my invitation, free <span aria-hidden="true">&rarr;</span></a>
+                  <p class="text-center text-xs text-neutral-600">100 free credits · No watermark with credits · Credits never expire</p>
                 </div>
               </div>
             </div>
