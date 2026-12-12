@@ -1,7 +1,7 @@
 // /pricing: everything about credits in one place. Loaded lazily from App.js.
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clapperboard, Minus, Plus, ShieldCheck, Sparkles, Tag } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clapperboard, Gift, Minus, Plus, ShieldCheck, Sparkles, Tag } from "lucide-react";
 import { MarketingLayout, useAuth } from "@/App";
 import {
   CurrencyToggle,
@@ -9,6 +9,7 @@ import {
   baseRate,
   bestValueId,
   formatMoney,
+  packTotal,
   useBuyPack,
   useCurrency,
   useTrackListView,
@@ -119,20 +120,54 @@ export default function PricingPage() {
   return (
     <MarketingLayout>
       <main data-testid="pricing-page">
-        <section className="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] to-[#FFFDF9] px-6 pb-14 pt-14 text-center lg:px-10 lg:pt-20">
+        <section className="relative overflow-hidden bg-gradient-to-b from-[#FFF6FB] to-[#FFFDF9] px-6 pb-12 pt-10 lg:px-10 lg:pb-16 lg:pt-16" data-testid="pricing-hero">
           <div className="absolute -left-24 top-10 h-80 w-80 rounded-full bg-[#F6B6D4]/30 blur-3xl" aria-hidden="true" />
           <div className="absolute -right-16 -top-10 h-96 w-96 rounded-full bg-[#F7CE7A]/25 blur-3xl" aria-hidden="true" />
-          <div className="relative mx-auto max-w-4xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F]"><Tag className="h-4 w-4" aria-hidden="true" />Pricing</span>
-            <h1 className="mt-6 font-heading text-5xl font-extrabold tracking-[-0.03em] text-[#32113A] sm:text-6xl">
-              Simple pricing, <span className="bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">no subscription</span>
-            </h1>
-            <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-neutral-600">Sign up and get {w} free credits. Pay only for the videos you make, and top up when you need more.</p>
-            <CurrencyToggle currency={currency} onChange={setCurrency} available={available} className="mt-7" />
-            <div className="mt-6 flex flex-col items-center justify-center gap-x-7 gap-y-2 text-sm text-neutral-600 sm:flex-row">
-              {[`${w} credits free when you sign up`, "Credits never expire", `${pricing.freeVideosPerDay} free video a day, even with no credits`].map((t) => (
-                <span key={t} className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#B41374]" aria-hidden="true" />{t}</span>
-              ))}
+          <div className="relative mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+            <div className="text-center lg:text-left">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E9C9DC] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#85155F]"><Tag className="h-4 w-4" aria-hidden="true" />Pricing</span>
+              <h1 className="mt-5 font-heading text-[2.6rem] font-extrabold leading-[1] tracking-[-0.035em] text-[#32113A] sm:text-6xl lg:mt-6 lg:text-[4.25rem]">
+                Simple pricing, <span className="whitespace-nowrap bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">no subscription</span>
+              </h1>
+              <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-neutral-600 sm:text-lg sm:leading-8 lg:mx-0 lg:mt-5">Sign up and get {w} free credits. Pay only for the videos you make, and top up when you need more.</p>
+              <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+                <Link to="/create-video" onClick={() => window.gtag?.("event", "pricing_hero_start", { signed_in: Boolean(user) })}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-7 py-4 text-base font-bold text-white shadow-[0_14px_30px_rgba(200,10,118,0.3)] transition hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#B41374] focus-visible:ring-offset-2 sm:w-auto">
+                  {user ? "Create a video" : `Start free with ${w} credits`} <ArrowRight className="h-5 w-5" aria-hidden="true" />
+                </Link>
+                <a href="#video-costs" className="hidden items-center justify-center rounded-full border border-[#E9C9DC] bg-white px-6 py-4 font-semibold text-[#32113A] shadow-sm transition hover:bg-[#FFF0F7] sm:inline-flex">See what a video costs</a>
+              </div>
+              <div className="mt-6 flex flex-col items-center gap-x-6 gap-y-2 text-sm text-neutral-600 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
+                {["Credits never expire", "No subscription", `${pricing.freeVideosPerDay} free video a day, even with no credits`].map((t) => (
+                  <span key={t} className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-[#B41374]" aria-hidden="true" />{t}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[1.9rem] bg-gradient-to-br from-[#32113A] to-[#5A1650] p-5 text-white shadow-[0_30px_70px_rgba(50,17,58,0.25)] sm:p-7" data-testid="hero-packs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-heading text-2xl font-extrabold">Credit packs</h2>
+                <CurrencyToggle currency={currency} onChange={setCurrency} available={available} />
+              </div>
+              <div className="mt-5 flex items-center gap-3 rounded-2xl border border-[#F2B94B]/35 bg-[#F2B94B]/15 px-4 py-3">
+                <Gift className="h-5 w-5 shrink-0 text-[#F2B94B]" aria-hidden="true" />
+                <div className="flex-1 text-sm"><b>{w} credits free</b><span className="block text-xs text-white/70">when you sign up{ten ? ` · makes ${Math.floor(w / ten.credits)} videos of ${ten.seconds} s` : ""}</span></div>
+                <span className="font-heading text-xl font-extrabold text-[#F2B94B]">{formatMoney(0, currency)}</span>
+              </div>
+              <div className="mt-2">
+                {packs.map((pack) => (
+                  <button key={pack.id} type="button" onClick={() => buy(pack)} disabled={busyId === pack.id} data-testid={`hero-pack-${pack.id}`}
+                    className="flex w-full items-center gap-3 border-t border-white/10 py-3.5 text-left transition hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-60">
+                    <span className="flex-1">
+                      <span className="flex items-center gap-2 font-semibold">{pack.name}{pack.id === best && <span className="rounded-full bg-[#F2B94B] px-2 py-0.5 text-[11px] font-bold text-[#32113A]">Best value</span>}</span>
+                      <span className="block text-[13px] text-white/65">{packTotal(pack)} credits{pack.bonusCredits > 0 ? ` · ${pack.bonusCredits} bonus` : ""}</span>
+                    </span>
+                    <span className="font-heading text-2xl font-extrabold">{formatMoney(pack.prices[currency], currency)}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-white/50" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-center text-xs text-white/60">Out of credits? One free video a day, with a watermark.</p>
             </div>
           </div>
         </section>
@@ -154,7 +189,7 @@ export default function PricingPage() {
           </ol>
         </section>
 
-        <section className="mx-auto grid max-w-7xl gap-6 px-6 py-10 lg:grid-cols-[1.55fr_1fr] lg:px-10" data-testid="video-costs">
+        <section id="video-costs" className="mx-auto grid max-w-7xl scroll-mt-24 gap-6 px-6 py-10 lg:grid-cols-[1.55fr_1fr] lg:px-10" data-testid="video-costs">
           <div>
             <Eyebrow>What a video costs</Eyebrow>
             <h2 className="mt-3 font-heading text-4xl font-extrabold tracking-tight text-[#32113A]">Priced by length</h2>

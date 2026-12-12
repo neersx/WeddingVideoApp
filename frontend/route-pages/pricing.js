@@ -79,13 +79,22 @@ const eyebrow = "text-sm font-semibold uppercase tracking-[0.2em] text-[#B41374]
 
 const main = `
 <main>
-  <section class="bg-gradient-to-b from-[#FFF6FB] to-[#FFFDF9] px-6 pb-14 pt-14 text-center lg:px-10 lg:pt-20">
-    <div class="mx-auto max-w-4xl">
-      <h1 class="font-heading text-5xl font-extrabold tracking-[-0.03em] text-[#32113A] sm:text-6xl">Simple pricing, no subscription</h1>
-      <p class="mx-auto mt-5 max-w-2xl text-lg leading-8 text-neutral-600">Sign up and get 100 free credits. Pay only for the videos you make, and top up when you need more.</p>
-      <ul class="mt-6 flex flex-col items-center justify-center gap-x-7 gap-y-2 text-sm text-neutral-600 sm:flex-row">
-        <li>100 credits free when you sign up</li><li>Credits never expire</li><li>1 free video a day, even with no credits</li>
-      </ul>
+  <section class="bg-gradient-to-b from-[#FFF6FB] to-[#FFFDF9] px-6 pb-12 pt-10 lg:px-10 lg:pb-16 lg:pt-16">
+    <div class="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+      <div class="text-center lg:text-left">
+        <h1 class="font-heading text-[2.6rem] font-extrabold leading-[1] tracking-[-0.035em] text-[#32113A] sm:text-6xl lg:text-[4.25rem]">Simple pricing, <span class="whitespace-nowrap bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] bg-clip-text text-transparent">no subscription</span></h1>
+        <p class="mx-auto mt-4 max-w-xl text-base leading-7 text-neutral-600 sm:text-lg sm:leading-8 lg:mx-0 lg:mt-5">Sign up and get 100 free credits. Pay only for the videos you make, and top up when you need more.</p>
+        <p class="mt-7"><a href="/create-video" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-7 py-4 text-base font-bold text-white sm:w-auto">Start free with 100 credits</a></p>
+        <ul class="mt-6 flex flex-col items-center gap-x-6 gap-y-2 text-sm text-neutral-600 sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start">
+          <li>Credits never expire</li><li>No subscription</li><li>1 free video a day, even with no credits</li>
+        </ul>
+      </div>
+      <div class="rounded-[1.9rem] bg-gradient-to-br from-[#32113A] to-[#5A1650] p-5 text-white sm:p-7">
+        <h2 class="font-heading text-2xl font-extrabold">Credit packs</h2>
+        <p class="mt-5 flex items-center justify-between rounded-2xl border border-[#F2B94B]/35 bg-[#F2B94B]/15 px-4 py-3 text-sm"><span><b>100 credits free</b><span class="block text-xs text-white/70">when you sign up · makes 5 videos of 10 s</span></span><b class="font-heading text-xl text-[#F2B94B]">₹0</b></p>
+        <ul class="mt-2">${packs.map((p) => `<li class="flex items-center justify-between gap-3 border-t border-white/10 py-3.5"><span><b>${p.name}${p.best ? " · Best value" : ""}</b><span class="block text-[13px] text-white/65">${p.credits + p.bonus} credits${p.bonus ? ` · ${p.bonus} bonus` : ""}</span></span><b class="font-heading text-2xl">${inr(p.inr)}</b></li>`).join("")}</ul>
+        <p class="mt-3 text-center text-xs text-white/60">Out of credits? One free video a day, with a watermark.</p>
+      </div>
     </div>
   </section>
   <section class="mx-auto max-w-7xl px-6 py-10 lg:px-10">
