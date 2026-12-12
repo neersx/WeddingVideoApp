@@ -1,0 +1,104 @@
+# SEO strategy: India and US (December 2026)
+
+Source: Semrush keyword and ranking data, pulled 2026-12-12. Volumes are
+monthly searches and are estimates. Re-pull in 4 to 6 weeks: wedding search is
+seasonal (strongest in the winter wedding season, weakest mid-year).
+
+"Competition" below is Semrush's advertiser density (how many bid on the
+term), **not** how hard it is to rank. Organic difficulty is the KD number,
+which was pulled for India and, for a shortlist, the US.
+
+## Where the site stands today
+
+- India: ranks for only 3 keywords, all weak. Best is "wedding invitation video
+  templates free download without watermark" (590 a month) at position 55, from
+  the templates page.
+- US: no ranking data came back (the report errored twice), so assume none.
+- Who holds the top spots for "wedding invitation video templates free
+  download" in India: Canva, Pinterest (several boards), Adobe Express, Envato,
+  Vecteezy, Pixabay and seemymarriage.com. These are big template and stock
+  sites, so the page has to look like a template gallery and links will matter.
+
+## India is the main market
+
+| Keyword | Searches/mo | Notes |
+|---|---|---|
+| wedding invitation video | 22,200 | KD 43, head term, long game |
+| wedding invitation video templates free download | 6,600 | low ad competition. Templates page |
+| online editable wedding invitation cards free download | 6,600 | cards, not video. Adjacent |
+| wedding invitation video templates | 4,400 | templates page |
+| wedding invitation video online free | 3,600 | low. Templates page and maker page |
+| wedding invitation video maker online free | 3,600 | maker page owns it, templates page supports |
+| wedding invitation video maker | 3,600 | KD 41 |
+| free wedding invitation video maker | 2,400 | KD 34, maker page |
+| how to make wedding invitation video | 2,400 | needs a guide page (not built) |
+| 3D wedding invitation video templates free download | 2,400 | we have no true 3D, do not claim it |
+| engagement invitation video | 1,900 | KD 23, best easy win, page exists |
+| ai invitation video maker free | 1,600 | later: AI page |
+| muslim wedding invitation video | 590 | KD 25, retarget the Nikah page here ("nikah" alone is 20) |
+
+Skip as standalone pages: haldi, mehndi, sangeet (about 20 a month or no data),
+Tamil (20), Hindi and Kannada (no data), Marathi (decided against). Telugu is
+small (140).
+
+Actions, in order:
+1. Templates page reworked (done): targets the free-download, online-free and
+   templates keywords. Re-check its position in 4 to 6 weeks.
+2. Maker page: make it the owner of "wedding invitation video maker online free"
+   and "free wedding invitation video maker" (title, H1, first paragraph). The
+   templates page now links to it, but the two pages must not compete for the
+   same phrase.
+3. Nikah page: retitle around "Muslim wedding invitation video".
+4. Engagement page: it already has the right keyword and low difficulty. Add a
+   questions section and structured data like the templates page.
+5. Write one guide: "How to make a wedding invitation video" (2,400).
+6. Off-page: Pinterest ranks for these terms. Pin the template previews, and
+   publish a few on YouTube with the page link. Links to the templates page
+   matter more than more on-page changes here.
+
+## US is a different market
+
+"Video" phrases are tiny in the US: wedding invitation video 260, wedding
+invitation video templates 390, save the date video 210, free video invitation
+maker 110. The demand is for the digital version of the same thing, and clicks
+are worth far more (about $1.50 to $3 each, against about $0.05 in India):
+
+| Keyword | Searches/mo | CPC | KD | Notes |
+|---|---|---|---|---|
+| wedding save the dates | 9,900 | $2.67 | n/a | head term, very competitive |
+| digital wedding invitations | 3,600 | $2.39 | 33 | |
+| digital save the dates | 2,400 | $3.03 | 26 | |
+| electronic invitations free | 2,400 | $1.42 | 31 | ad competition .77, lower |
+| digital save the date | 1,900 | $3.03 | 20 | best target for its size |
+| free save the date templates | 1,000 | $1.34 | 44 | harder |
+| digital wedding invitations free | 720 | $2.01 | 61 | hard, skip for now |
+| free online wedding invitations | 590 | $2.22 | 37 | |
+| wedding invitation website | 880 | $3.24 | n/a | |
+| animated wedding invitation | 170 | $1.65 | 32 | |
+| boarding pass save the date | 170 | $1.45 | 9 | very easy, we have this design |
+| text message save the date | 90 | $1.46 | 22 | easy, we have this design |
+| wedding invitation video templates | 390 | $1.17 | 28 | video phrase, small |
+
+Advertisers bid heavily on these (Zola, Canva, Paperless Post, Greenvelope and
+similar), but the organic difficulty of the save-the-date cluster is low, so
+it is winnable. Realistic plan:
+1. Make the save-the-date page the US page. Aim it at "digital save the date",
+   "free save the date templates" and the two designs nobody else leads with:
+   boarding pass and text message. Add an `en-US` price note in dollars when
+   `BILLING_USD_ENABLED` is on.
+2. Do not build US pages around "wedding invitation video". The volume is too low.
+3. Difficulty is now known (table above). Start with "digital save the date"
+   (KD 20), "digital save the dates" (26), "text message save the date" (22) and
+   "boarding pass save the date" (9). Leave "digital wedding invitations free"
+   (KD 61) and "free save the date templates" (KD 44) for later.
+4. High CPCs mean paid search is also an option for "digital save the date".
+   Test with a small budget before relying on organic.
+
+## Measurement
+
+- Google Analytics events are in place (view_item_list, select_item,
+  begin_checkout, purchase, plus pricing page clicks).
+- Add Google Search Console for invitavideos.com if it is not set up. It shows
+  real queries and positions, free.
+- Re-pull Semrush rankings for invitavideos.com in 4 to 6 weeks, with the US
+  query retried.
