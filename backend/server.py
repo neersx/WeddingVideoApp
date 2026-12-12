@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import DuplicateKeyError
 from billing import catalog, pricing, wallet
+from geoip import client_ip, country_for_ip
 from dreamwedds import available_dreamwedds_templates, normalize_dreamwedds_request
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
@@ -2894,7 +2895,8 @@ async def _log_login_failure(provider: str, sub: Optional[str], source: str, pat
     )
 
 
-# Country headers set by a CDN or proxy in front of the API, most trusted first.
+# Country signals, most trusted first: a CDN header, then a local IP lookup
+# (geoip.py), then the browser's own guess (time zone / language).
 COUNTRY_HEADERS = ("cf-ipcountry", "cloudfront-viewer-country", "x-vercel-ip-country", "x-country-code")
 
 
@@ -2903,6 +2905,10 @@ def _login_country(request: Optional[Request], claimed: Optional[str]) -> Option
         value = (request.headers.get(header) if request else "") or ""
         if re.fullmatch(r"[A-Za-z]{2}", value.strip()) and value.strip().upper() not in ("XX", "T1"):
             return value.strip().upper()
+    if request is not None:
+        looked_up = country_for_ip(client_ip(request.headers, request.client.host if request.client else None))
+        if looked_up:
+            return looked_up
     claimed = (claimed or "").strip()
     return claimed.upper() if re.fullmatch(r"[A-Za-z]{2}", claimed) else None
 

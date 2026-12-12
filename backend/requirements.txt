@@ -122,3 +122,4 @@ yarl==1.24.2
 zipp==4.1.0
 # AI video director (Claude). anthropic 1.x needs Python 3.10+; 0.125 runs on 3.9 and up.
 anthropic>=0.125,<1
+maxminddb==2.8.2

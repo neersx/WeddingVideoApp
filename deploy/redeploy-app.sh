@@ -142,6 +142,12 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
   log "Installing backend Python dependencies"
   runuser -u "$APP_USER" -- bash -lc "cd '$APP_DIR/backend' && { [ -d .venv ] || python3 -m venv .venv; } && .venv/bin/pip install --upgrade pip >/dev/null && .venv/bin/pip install -r requirements.txt"
 
+  # Country-by-IP database (backend/geoip.py). Optional: sign-in works without it.
+  if [[ ! -s "$APP_DIR/backend/geoip/country.mmdb" ]]; then
+    log "Downloading GeoIP country database"
+    runuser -u "$APP_USER" -- bash "$APP_DIR/deploy/update-geoip.sh" "$APP_DIR" || log "GeoIP download failed; continuing without it"
+  fi
+
   log "Installing frontend dependencies"
   runuser -u "$APP_USER" -- bash -lc "cd '$APP_DIR/frontend' && npm_config_cache='$NPM_CACHE_DIR' npm install --legacy-peer-deps"
 fi
