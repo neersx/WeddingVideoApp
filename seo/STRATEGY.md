@@ -82,12 +82,20 @@ are worth far more (about $1.50 to $3 each, against about $0.05 in India):
 Advertisers bid heavily on these (Zola, Canva, Paperless Post, Greenvelope and
 similar), but the organic difficulty of the save-the-date cluster is low, so
 it is winnable. Realistic plan:
-1. Make the save-the-date page the US page. Aim it at "digital save the date",
+1. Make the save-the-date page the US page (done 2026-12-12: title, H1, copy, FAQ and structured data reworked). Aim it at "digital save the date",
    "free save the date templates" and the two designs nobody else leads with:
    boarding pass and text message. Add an `en-US` price note in dollars when
    `BILLING_USD_ENABLED` is on.
-2. Do not build US pages around "wedding invitation video". The volume is too low.
-3. Difficulty is now known (table above). Start with "digital save the date"
+2. Added /free-save-the-date-video/ (2026-12-12) for the "free" cluster (free
+   save the date templates 1,000, digital save the date free 720, free save the
+   date 320, free save the date invitations 260, free digital save the date 110).
+   The digital page (/save-the-date-video/) is retitled "Digital Save the Date
+   Invitations & Video Maker" to take "save the date invitations" (5,400, KD 45)
+   and owns the design videos, timing and wording. The free page has no design
+   videos and no shared copy; it covers only what is free, credits and tips. Keep
+   it that way: do not copy sections between the two.
+3. Do not build US pages around "wedding invitation video". The volume is too low.
+4. Difficulty is now known (table above). Start with "digital save the date"
    (KD 20), "digital save the dates" (26), "text message save the date" (22) and
    "boarding pass save the date" (9). Leave "digital wedding invitations free"
    (KD 61) and "free save the date templates" (KD 44) for later.
