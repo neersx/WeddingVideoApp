@@ -49,8 +49,12 @@ Actions, in order:
    templates page now links to it, but the two pages must not compete for the
    same phrase.
 3. Nikah page: retitle around "Muslim wedding invitation video".
-4. Engagement page: it already has the right keyword and low difficulty. Add a
-   questions section and structured data like the templates page.
+4. Engagement page (done 2026-12-12): retitled "Engagement Invitation Video
+   Maker Online", added ring ceremony section, cost section, six FAQs and
+   FAQPage/ItemList/BreadcrumbList data. India volumes: engagement invitation
+   video 1,900 (KD 23), engagement video invitation 880 (KD 17), maker 590
+   (KD 28), maker online free 480 (KD 28), ring ceremony invitation video 390
+   (KD 27), templates free download 320 (KD 24). Roka, sagai, Marathi are tiny.
 5. Write one guide: "How to make a wedding invitation video" (2,400).
 6. Off-page: Pinterest ranks for these terms. Pin the template previews, and
    publish a few on YouTube with the page link. Links to the templates page
