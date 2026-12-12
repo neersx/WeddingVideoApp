@@ -2,8 +2,9 @@ import React from 'react';
 import {AbsoluteFill, Audio, Img, Sequence, useVideoConfig} from 'remotion';
 import {KineticText, musicVolume} from './motion/kit';
 import {namedPhotoSlides, WeddingProps} from './types';
+import {ArchPhotoScreen} from './marigold/decor';
 
-const Photo: React.FC<{src: string; name: string; role?: string; matte?: boolean}> = ({src, name, role, matte}) => (
+const Photo: React.FC<{src: string; name: string; role?: string; matte?: boolean}> = ({src, name, role, matte}) => matte ? <ArchPhotoScreen src={src} name={name} role={role} /> : (
   <AbsoluteFill style={{overflow: 'hidden', backgroundColor: matte ? '#FFF8F0' : '#291a24'}}>
     {!matte && <Img src={src} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(28px)', opacity: .42, transform: 'scale(1.08)'}} />}
     <Img src={src} style={{width: '100%', height: matte ? '78%' : '100%', objectFit: 'contain'}} />
