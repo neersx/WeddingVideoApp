@@ -95,6 +95,7 @@ export async function checkoutPack({ pack, currency, credential, userEmail, onSu
           }, authHeader);
           toast.success("Credits added to your wallet");
           window.gtag?.("event", "purchase", { transaction_id: order.paymentId, currency, value: item.price, items: [item], checkout_source: source });
+          if (typeof verified.balance === "number") window.dispatchEvent(new CustomEvent("wallet-balance", { detail: verified.balance }));
           onSuccess?.(verified.balance);
         } catch {
           toast.error("Payment could not be verified. If you were charged, contact support.");

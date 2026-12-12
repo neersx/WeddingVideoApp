@@ -6,7 +6,9 @@ import {
   CalendarHeart,
   CheckCircle2,
   Clapperboard,
+  ChevronDown,
   Clock,
+  Download,
   FileText,
   Gift,
   Heart,
@@ -18,6 +20,7 @@ import {
   Music,
   Palette,
   PartyPopper,
+  Receipt,
   ShieldCheck,
   Sparkles,
   Users,
@@ -277,30 +280,105 @@ function GoogleSignInButton({ className = "", text = "signin_with", onSuccess })
   );
 }
 
-function UserMenu() {
+// Credit balance. Other screens that change it (create flow, top-up) announce the
+// new value with a "wallet-balance" window event.
+function useWalletBalance() {
+  const { credential } = useAuth();
+  const [balance, setBalance] = useState(null);
+
+  useEffect(() => {
+    if (!credential) return undefined;
+    let live = true;
+    axios.get(`${API}/wallet`, { headers: { Authorization: `Bearer ${credential}` } })
+      .then((r) => { if (live) setBalance(r.data.balance); })
+      .catch(() => {});
+    const onBalance = (event) => { if (typeof event.detail === "number") setBalance(event.detail); };
+    window.addEventListener("wallet-balance", onBalance);
+    return () => { live = false; window.removeEventListener("wallet-balance", onBalance); };
+  }, [credential]);
+
+  return balance;
+}
+
+function CreditsChip({ balance, reloadDocument }) {
+  if (balance == null) return null;
+  return (
+    <Link
+      reloadDocument={reloadDocument}
+      to="/pricing"
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#F2D9A0] bg-[#FFF8E6] px-3 py-2 text-sm font-bold text-[#7A4B00] transition hover:bg-[#FFF1CC]"
+      title="Your credits. See pricing to buy more."
+      data-testid="header-credits"
+    >
+      <Gift className="h-4 w-4" aria-hidden="true" /> {balance}<span className="hidden font-semibold sm:inline"> credits</span>
+    </Link>
+  );
+}
+
+function UserMenu({ balance, reloadDocument }) {
   const { user, signOut } = useAuth();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const label = user.name || user.email;
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (event) => { if (!wrapRef.current?.contains(event.target)) setOpen(false); };
+    const onKey = (event) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  const item = "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#3E2B3C] transition hover:bg-[#FFF0F7]";
 
   return (
-    <div className="flex items-center gap-2 rounded-full border border-[#EBD3E0] bg-white px-2 py-1 shadow-sm">
-      {user.picture ? (
-        <img src={user.picture} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />
-      ) : (
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F8EAF2] text-xs font-bold text-[#A4176D]">
-          {(user.name || user.email || "U").slice(0, 1).toUpperCase()}
-        </span>
-      )}
-      <span className="hidden max-w-[120px] truncate text-xs font-semibold text-[#32113A] sm:block">
-        {user.name || user.email}
-      </span>
+    <div ref={wrapRef} className="sm:relative">
       <button
         type="button"
-        onClick={signOut}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition hover:bg-[#FFF3F8] hover:text-[#A4176D]"
-        aria-label="Sign out"
-        title="Sign out"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="Account menu"
+        data-testid="account-menu-btn"
+        className="flex items-center gap-2 rounded-full border border-[#EBD3E0] bg-white p-1 shadow-sm sm:pr-2 transition hover:bg-[#FFF7FB] focus-visible:ring-2 focus-visible:ring-[#B41374] lg:pr-3"
       >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
+        {user.picture ? (
+          <img src={user.picture} alt="" className="h-8 w-8 rounded-full object-cover" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#6012A8] to-[#C80A76] text-xs font-bold text-white">
+            {(label || "U").slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        <span className="hidden max-w-[110px] truncate text-sm font-semibold text-[#32113A] xl:block">{(user.name || "").split(" ")[0] || user.email}</span>
+        <ChevronDown className={`hidden h-4 w-4 text-neutral-500 transition sm:block ${open ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
+
+      {open && (
+        <div role="menu" className="absolute inset-x-3 top-full z-50 mt-1 rounded-2xl sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-64 sm:rounded-2xl border border-[#ECD5E2] bg-white p-2 shadow-[0_22px_50px_rgba(50,17,58,0.2)]">
+          <div className="border-b border-[#F3E6EE] px-3 pb-3 pt-2">
+            <div className="truncate text-sm font-bold text-[#32113A]">{user.name || user.email}</div>
+            {user.name && <div className="truncate text-xs text-neutral-500">{user.email}</div>}
+          </div>
+          {balance != null && (
+            <div className="mx-0 my-2 flex items-center justify-between rounded-xl bg-[#FFF8E6] px-3 py-2.5 text-[#7A4B00]">
+              <span className="text-xs">Available<span className="block text-lg font-extrabold leading-tight">{balance} credits</span></span>
+              <Link reloadDocument={reloadDocument} to="/pricing" role="menuitem" className="text-xs font-bold text-[#85155F] underline decoration-[#85155F]/40 underline-offset-4">Buy more</Link>
+            </div>
+          )}
+          <Link reloadDocument={reloadDocument} to="/my-downloads" role="menuitem" className={item}><Download className="h-4 w-4 text-[#B41374]" aria-hidden="true" /> My Downloads</Link>
+          <Link reloadDocument={reloadDocument} to="/my-orders" role="menuitem" className={item}><Receipt className="h-4 w-4 text-[#B41374]" aria-hidden="true" /> My Orders</Link>
+          {isAdminUser(user) && (
+            <Link reloadDocument={reloadDocument} to="/admin/templates" role="menuitem" className={item}><ShieldCheck className="h-4 w-4 text-[#B41374]" aria-hidden="true" /> Admin</Link>
+          )}
+          <div className="my-1 border-t border-[#F3E6EE]" />
+          <button type="button" role="menuitem" onClick={signOut} className={`${item} w-full`}>
+            <LogOut className="h-4 w-4 text-neutral-500" aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -405,7 +483,7 @@ const navClass = ({ isActive }) =>
 
 function SiteHeader({ reloadDocument }) {
   const { user } = useAuth();
-  const showAdminMenu = isAdminUser(user);
+  const balance = useWalletBalance();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -420,7 +498,7 @@ function SiteHeader({ reloadDocument }) {
             width="560"
             height="142"
             alt="Invita Videos"
-            className="h-10 w-auto max-w-[170px] rounded-xl object-contain sm:max-w-[320px] lg:h-14 lg:max-w-[390px]"
+            className="h-9 w-auto max-w-[150px] rounded-xl object-contain sm:h-10 sm:max-w-[320px] lg:h-14 lg:max-w-[390px]"
             data-testid="app-title"
           />
         </Link>
@@ -436,14 +514,12 @@ function SiteHeader({ reloadDocument }) {
           <NavLink reloadDocument={reloadDocument} to="/pricing" className={navClass}>Pricing</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/about" className={navClass}>About</NavLink>
           <NavLink reloadDocument={reloadDocument} to="/contact" className={navClass}>Contact</NavLink>
-          {user && <NavLink reloadDocument={reloadDocument} to="/my-downloads" className={navClass}>My Downloads</NavLink>}
-          {user && <NavLink reloadDocument={reloadDocument} to="/my-orders" className={navClass}>My Orders</NavLink>}
-          {showAdminMenu && <NavLink reloadDocument={reloadDocument} to="/admin/templates" className={navClass}>Admin</NavLink>}
           {!user && <NavLink reloadDocument={reloadDocument} to="/login" className={(state) => `${navClass(state)} sm:hidden`}>Sign in</NavLink>}
         </nav>
 
         <div className="order-2 flex items-center gap-2 sm:order-3">
-          {user ? <UserMenu /> : (
+          {user && <CreditsChip balance={balance} reloadDocument={reloadDocument} />}
+          {user ? <UserMenu balance={balance} reloadDocument={reloadDocument} /> : (
             <NavLink reloadDocument={reloadDocument} to="/login" className="hidden shrink-0 rounded-full border border-[#EBD3E0] bg-white px-4 py-2.5 text-sm font-semibold text-[#32113A] hover:bg-[#F3E8F5] sm:inline-flex">
               Sign in
             </NavLink>
@@ -451,7 +527,7 @@ function SiteHeader({ reloadDocument }) {
           <Link
             reloadDocument={reloadDocument}
             to="/create-video"
-            className="inline-flex items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D]"
+            className={`items-center gap-2 rounded-full bg-[#32113A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#52184D] ${user ? "hidden sm:inline-flex" : "inline-flex"}`}
           >
             <span>Create<span className="hidden sm:inline"> Video</span></span> <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>

@@ -346,6 +346,7 @@ function useCreateFlow() {
     axios.get(`${API}/wallet`, { headers: { Authorization: `Bearer ${credential}` } }).then((r) => { setWalletBalance(r.data.balance); setFreePreviewLeft(r.data.freePreviewLeft !== false); }).catch(() => {});
   }, [credential]);
   useEffect(() => { refreshWallet(); }, [refreshWallet]);
+  useEffect(() => { if (walletBalance != null) window.dispatchEvent(new CustomEvent("wallet-balance", { detail: walletBalance })); }, [walletBalance]);
 
   useEffect(() => () => { clearInterval(pollRef.current); pollRef.current = null; }, []);
 
