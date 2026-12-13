@@ -9,7 +9,7 @@ import {AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame, useVideoCon
 import {WeddingProps} from './types';
 import {useBeat, staggerFor, Beat} from './motion/rhythm';
 import {KineticText, LightLeak, Scene, musicVolume} from './motion/kit';
-import {Diya, MarigoldDefs, Toran, devanagari, playfair, montserrat} from './marigold/decor';
+import {Diya, Head, MarigoldDefs, Toran, devanagari, playfair, montserrat} from './marigold/decor';
 import {parseDate} from './Marigold';
 import {
   ArchPhoto, Chhatri, Elephant, Glints, HawaFacade, JharokhaTop, Kalash, PC, PINK_SKY, Pink, PinkCityDefs, Rangoli, RosePetals,
@@ -160,12 +160,10 @@ const Monogram: React.FC<{props: WeddingProps; stagger: number}> = ({props, stag
   );
 };
 
-/** Palace-arch cards with a kalash per event, landing one per beat. */
-const Celebrations: React.FC<{props: WeddingProps; beat: Beat; stagger: number}> = ({props, beat, stagger}) => {
+/** Four or more events: palace-arch cards with a kalash per event, landing one per beat. */
+const EventCards: React.FC<{props: WeddingProps; beat: Beat; stagger: number}> = ({props, beat, stagger}) => {
   const frame = useCurrentFrame();
-  const events = props.schedule?.length
-    ? props.schedule.slice(0, 5)
-    : [{name: 'The Wedding', time: props.eventDate || 'Save the date', venue: place(props.venue)}];
+  const events = archEvents(props).slice(0, 5).map((e) => ({...e, time: e.time || (e.main ? props.eventDate : undefined)}));
   const step = Math.max(stagger, Math.round(beat.beat * 0.75));
   const big = events.length <= 3;
   return (
@@ -182,7 +180,7 @@ const Celebrations: React.FC<{props: WeddingProps; beat: Beat; stagger: number}>
       <div style={{position: 'absolute', left: 72, right: 72, top: big ? 470 : 366}}>
         {events.map((item, i) => {
           const p = usePopAt(frame, stagger + i * step);
-          const venue = 'venue' in item ? item.venue : undefined;
+          const venue = item.venue;
           return (
             <div key={`${item.name}-${i}`} style={{display: 'flex', alignItems: 'center', gap: 36, padding: big ? '44px 48px' : '30px 42px', marginBottom: big ? 40 : 27,
               background: PC.ivory, border: `4px solid ${PC.gold}`, borderRadius: '180px 180px 30px 30px', opacity: Math.min(1, p), transform: `translateY(${(1 - Math.min(1, p)) * 60}px) scale(${0.92 + 0.08 * p})`}}>
@@ -198,6 +196,177 @@ const Celebrations: React.FC<{props: WeddingProps; beat: Beat; stagger: number}>
       </div>
     </Pink>
   );
+};
+
+// ───────────── Celebrations: one to three events as palace arches ─────────────
+
+type ArchEvent = {name: string; time?: string; venue?: string; main: boolean};
+const WEDDING_NAME = /wedding|vivah|vivaah|phera|phere|shaadi|shadi|lagna|kanyadaan|ceremony|pheras/i;
+
+/**
+ * The events to show, in the couple's order. The main wedding is the item
+ * marked isMain, else the one named like a wedding; with neither, it is built
+ * from the invitation's own date and venue and added last.
+ */
+const archEvents = (props: WeddingProps): ArchEvent[] => {
+  const schedule = props.schedule ?? [];
+  const marked = schedule.findIndex((e) => e.isMain);
+  const mainIndex = marked >= 0 ? marked : schedule.findIndex((e) => WEDDING_NAME.test(e.name));
+  const events: ArchEvent[] = schedule.map((e, i) => ({name: e.name, time: e.time, venue: e.venue, main: i === mainIndex}));
+  if (mainIndex < 0) events.push({name: 'The Wedding', venue: place(props.venue), main: true});
+  return events;
+};
+
+/** A small line icon for an event, matched by name. */
+const EventGlyph: React.FC<{name: string; size: number; color: string}> = ({name, size, color}) => {
+  const n = name.toLowerCase();
+  let body: React.ReactNode;
+  if (/haldi|pithi/.test(n)) body = <g><circle r={7} fill="#F6C54A" />{Array.from({length: 8}, (_, i) => <ellipse key={i} cy={-13} rx={4} ry={7} fill="#F6A91B" transform={`rotate(${i * 45})`} />)}</g>;
+  else if (/mehndi|mehendi|henna/.test(n)) body = <path d="M-6 14V-2C-6-6-12-8-12-12M-6-2V-16M0-2V-18M6-2V-16M12 0V-12M-6 14H10C14 8 14 2 12 0" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="round" />;
+  else if (/sangeet|music|dance|garba|dandiya/.test(n)) body = <g fill="none" stroke={color} strokeWidth={2.4}><ellipse rx={16} ry={10} /><path d="M-16 0V10A16 10 0 0 0 16 10V0" /><path d="M-10-5L10 15M10-5L-10 15" strokeWidth={1.2} /></g>;
+  else if (WEDDING_NAME.test(n)) body = <g><path d="M-16 14H16L12 4H-12Z" fill={PC.gold} /><path d="M0-18C8-8 10 0 0 4C-10 0-8-8 0-18Z" fill="#FF8A2A" /><path d="M0-8C4-3 4 1 0 3C-4 1-4-3 0-8Z" fill="#FFE7A8" /></g>;
+  else body = <g transform="scale(.5) translate(0 -14)"><Kalash cx={0} cy={0} s={60} color={color} /></g>;
+  return <svg width={size} height={size} viewBox="-22 -22 44 44" style={{display: 'block', margin: '0 auto', overflow: 'visible'}}>{body}</svg>;
+};
+
+const dateParts = (eventDate: string) => {
+  const d = parseDate(eventDate || '');
+  if (!d) return null;
+  const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', {...o, timeZone: 'UTC'});
+  return {day: String(d.getUTCDate()), month: f({month: 'long'}), year: String(d.getUTCFullYear()), weekday: f({weekday: 'long'})};
+};
+
+const Heading: React.FC = () => (
+  <Fade at={0} style={centred(110)}>
+    <div style={{fontFamily: devanagari, fontSize: 50, color: PC.maroon}}>मंगल उत्सव</div>
+    <div style={{...caps(28, '#FFFFFF'), marginTop: 10}}>The celebrations</div>
+  </Fade>
+);
+
+/** Only the wedding: one grand arch, the day as a huge bold numeral, flanked by saluting elephants. */
+const GrandArch: React.FC<{props: WeddingProps; main: ArchEvent; stagger: number}> = ({props, main, stagger}) => {
+  const d = dateParts(props.eventDate);
+  const salute = usePop(stagger * 2, 9);
+  const names = `${props.couple.partnerOne} & ${props.couple.partnerTwo}`;
+  return (
+    <Pink>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcJaali)" opacity={0.22} />
+        <Chhatri cx={70} base={126} s={44} />
+        <Chhatri cx={290} base={126} s={44} />
+        <path d={cuspedArch(34, 120, 292, 440, 9, 0.32)} fill={PC.ivory} stroke={PC.sindoor} strokeWidth={5} />
+        <path d={cuspedArch(24, 110, 312, 452, 9, 0.32)} fill="none" stroke={PC.gold} strokeWidth={2} />
+        <g opacity={usePop(stagger, 200)}><Kalash cx={180} cy={168} s={40} /></g>
+        <Elephant x={-14} y={520} s={104} trunk={salute} />
+        <Elephant x={270} y={520} s={104} flip trunk={salute} />
+        <rect x={0} y={606} width={360} height={34} fill="#B5584A" />
+      </Stage>
+      <Heading />
+      <Fade at={stagger} style={centred(612, {padding: '0 150px'})}>
+        <div style={{fontFamily: devanagari, fontSize: 66, color: PC.sindoor}}>शुभ विवाह</div>
+        <div style={{...caps(24, '#8C4A2A', 0.2), marginTop: 6}}>The wedding of {names}</div>
+      </Fade>
+      {d ? (
+        <>
+          <Fade at={stagger * 2} style={centred(790)}><div style={{fontFamily: playfair, fontWeight: 700, fontSize: 330, lineHeight: 1, color: PC.sindoor}}>{d.day}</div></Fade>
+          <Fade at={stagger * 3} style={centred(1130)}>
+            <div style={{...caps(58, PC.maroon, 0.2), fontWeight: 700}}>{d.month} {d.year}</div>
+            <div style={{...caps(30, '#8C4A2A'), fontWeight: 700, marginTop: 14}}>{d.weekday}</div>
+          </Fade>
+        </>
+      ) : (
+        <Fade at={stagger * 2} style={centred(860, {padding: '0 150px'})}><div style={{fontFamily: playfair, fontWeight: 700, fontSize: 110, lineHeight: 1.1, color: PC.sindoor}}>{props.eventDate || 'Save the date'}</div></Fade>
+      )}
+      <Fade at={stagger * 4} style={centred(1310, {padding: '0 170px'})}>
+        <svg width={420} height={40} viewBox="0 0 140 14" style={{display: 'block', margin: '0 auto 20px'}}><path d="M0 7H52M88 7H140" stroke={PC.gold} strokeWidth={1.2} /><Head x={70} y={7} size={13} tone="O" /></svg>
+        {main.time ? <div style={{fontFamily: montserrat, fontWeight: 700, fontSize: 40, color: PC.maroon}}>{main.time}</div> : null}
+        {main.venue ? <div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: 46, color: '#8C4A2A', marginTop: 8, lineHeight: 1.2}}>{main.venue}</div> : null}
+      </Fade>
+    </Pink>
+  );
+};
+
+/** Two or three events: stacked arches, the wedding's larger and filled in sindoor. */
+const StackedArches: React.FC<{props: WeddingProps; events: ArchEvent[]; beat: Beat; stagger: number}> = ({props, events, beat, stagger}) => {
+  const frame = useCurrentFrame();
+  const step = Math.max(stagger, Math.round(beat.beat));
+  const d = dateParts(props.eventDate);
+  // Grid units (×3 = pixels): arches fill y 100–596, the wedding weighted 1.6×.
+  const gap = 24;
+  const weights = events.map((e) => (e.main ? 1.6 : 1));
+  const unit = (496 - gap * (events.length - 1)) / weights.reduce((a, b) => a + b, 0);
+  let y = 100;
+  const boxes = events.map((e, i) => {
+    const h = weights[i] * unit;
+    const box = {x: e.main ? 30 : 42, y, w: e.main ? 300 : 276, h};
+    y += h + gap;
+    return box;
+  });
+  const three = events.length === 3;
+  return (
+    <Pink>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcJaali)" opacity={0.22} />
+        {boxes.map((b, i) => {
+          const p = Math.min(1, usePopAt(frame, stagger + i * step));
+          const springAt = events[i].main ? 0.36 : 0.5;
+          return (
+            <g key={i} opacity={p} transform={`translate(0 ${(1 - p) * 20})`}>
+              {events[i].main ? <path d={cuspedArch(b.x - 6, b.y - 5, b.w + 12, b.h + 5, 9, springAt)} fill="none" stroke={PC.gold} strokeWidth={1.4} /> : null}
+              <path d={cuspedArch(b.x, b.y, b.w, b.h, 9, springAt)} fill={events[i].main ? PC.sindoor : PC.ivory} stroke={PC.gold} strokeWidth={events[i].main ? 4 : 3} />
+            </g>
+          );
+        })}
+        <rect x={0} y={612} width={360} height={28} fill="#B5584A" />
+      </Stage>
+      <Heading />
+      {events.map((e, i) => {
+        const b = boxes[i];
+        const p = Math.min(1, usePopAt(frame, stagger + i * step + 4));
+        const pad = b.h * (e.main ? 0.2 : 0.3);
+        const wrap: React.CSSProperties = {position: 'absolute', left: (b.x + 18) * 3, width: (b.w - 36) * 3, top: (b.y + pad) * 3, height: (b.h - pad - 6) * 3,
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', opacity: p, transform: `translateY(${(1 - p) * 30}px)`};
+        if (!e.main) {
+          return (
+            <div key={i} style={wrap}>
+              <EventGlyph name={e.name} size={three ? 70 : 92} color={PC.sindoor} />
+              <div style={{fontFamily: playfair, fontWeight: 700, fontSize: three ? 60 : 72, color: PC.maroon, lineHeight: 1.1, marginTop: 10}}>{e.name}</div>
+              {e.time ? <div style={{...caps(three ? 28 : 32, PC.sindoor, 0.14), fontWeight: 700, marginTop: 10}}>{e.time}</div> : null}
+              {e.venue ? <div style={{fontFamily: montserrat, fontSize: three ? 28 : 32, color: '#8C5A4A', marginTop: 8}}>{e.venue}</div> : null}
+            </div>
+          );
+        }
+        const dateSize = three ? 170 : 210;
+        return (
+          <div key={i} style={wrap}>
+            <EventGlyph name="wedding" size={three ? 80 : 100} color={PC.gold} />
+            <div style={{fontFamily: devanagari, fontSize: three ? 46 : 54, color: '#FFE2A8', marginTop: 8}}>शुभ विवाह</div>
+            <div style={{...caps(26, '#FFE9C4'), marginTop: 4}}>{e.name}</div>
+            {d ? (
+              <div style={{fontFamily: playfair, fontWeight: 700, fontSize: dateSize, lineHeight: 1.05, marginTop: 8, ...foilText(frame)}}>{d.day} {d.month}</div>
+            ) : props.eventDate ? (
+              <div style={{fontFamily: playfair, fontWeight: 700, fontSize: 90, lineHeight: 1.1, marginTop: 12, ...foilText(frame)}}>{props.eventDate}</div>
+            ) : null}
+            <div style={{...caps(three ? 28 : 32, '#FFFFFF', 0.16), fontWeight: 700, marginTop: 12}}>{[d ? `${d.weekday.slice(0, 3)} · ${d.year}` : '', e.time].filter(Boolean).join(' · ')}</div>
+            {e.venue ? <div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: three ? 38 : 42, color: '#FFE2A8', marginTop: 10}}>{e.venue}</div> : null}
+          </div>
+        );
+      })}
+    </Pink>
+  );
+};
+
+const foilText = (frame: number): React.CSSProperties => ({
+  backgroundImage: 'linear-gradient(110deg,#C9963E 0%,#F2D28A 40%,#FFF4C8 50%,#E7BC6A 62%,#C99440 100%)', backgroundSize: '220% 100%',
+  backgroundPosition: `${(frame * 1.5) % 220 - 60}% 50%`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+});
+
+/** One event → grand arch; two or three → stacked arches; four or more → kalash cards. */
+const Celebrations: React.FC<{props: WeddingProps; beat: Beat; stagger: number}> = ({props, beat, stagger}) => {
+  const events = archEvents(props);
+  if (events.length === 1) return <GrandArch props={props} main={events[0]} stagger={stagger} />;
+  if (events.length <= 3) return <StackedArches props={props} events={events} beat={beat} stagger={stagger} />;
+  return <EventCards props={props} beat={beat} stagger={stagger} />;
 };
 
 /** Finale: foil date over a blooming rangoli, petals and five diyas lighting on the beat. */
