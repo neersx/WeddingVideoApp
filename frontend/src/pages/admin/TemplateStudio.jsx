@@ -5,11 +5,11 @@ import { ArrowLeft, Check, Plus, Search, Trash2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
-import { API, useAuth } from "@/App";
+import { API, BACKEND_URL, useAuth } from "@/App";
 import AdminShell from "./AdminShell";
 import { creditCost, effectiveCost, moneyFor, ratePack, withSettingDefaults } from "./pricingUtils";
 
-const TABS = [["pricing", "Limits & pricing"], ["overview", "Overview & music"], ["assets", "Assets"], ["json", "Advanced JSON"]];
+const TABS = [["pricing", "Limits & pricing"], ["overview", "Overview & music"], ["assets", "Assets"], ["demo", "Demo video"], ["json", "Advanced JSON"]];
 const input = "w-full rounded-xl border border-[#ECD5E2] bg-white px-3 py-2 text-sm text-[#32113A] outline-none focus:border-[#C80A76]";
 const card = "rounded-2xl border border-[#ECD5E2] bg-white p-4 sm:p-5";
 
@@ -201,6 +201,63 @@ function JsonTab({ d, onApply }) {
   );
 }
 
+// Demo video shown on the public site (home hero, create flow) for this template.
+// Saves immediately — it is not part of the Save bar's draft.
+function DemoTab({ t, auth, onChange }) {
+  const [file, setFile] = useState(null);
+  const [poster, setPoster] = useState(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const demo = t.demo;
+  const href = (u) => (u && u.startsWith("/") ? `${BACKEND_URL}${u}` : u);
+
+  const save = async () => {
+    if (!file && !url.trim()) return toast.error("Choose a video file or paste a video URL");
+    const form = new FormData();
+    if (file) { form.append("file", file); if (poster) form.append("poster", poster); } else form.append("videoUrl", url.trim());
+    setBusy(true);
+    try {
+      const r = await axios.post(`${API}/admin/templates/${t.id}/demo`, form, auth);
+      onChange(r.data);
+      setFile(null); setPoster(null); setUrl("");
+      toast.success("Demo video saved — live on the public site");
+    } catch (e) { toast.error(e?.response?.data?.detail || "Could not save the demo video"); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    if (!window.confirm("Remove this demo video? The built-in preview (if any) will be used again.")) return;
+    setBusy(true);
+    try { onChange((await axios.delete(`${API}/admin/templates/${t.id}/demo`, auth)).data); toast.success("Demo video removed"); }
+    catch (e) { toast.error(e?.response?.data?.detail || "Could not remove the demo video"); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <section className={card}>
+        <h3 className="font-heading text-lg font-extrabold text-[#32113A]">Current demo</h3>
+        {demo ? (
+          <>
+            <video key={demo.video} src={href(demo.video)} poster={href(demo.poster)} controls muted playsInline className="mt-3 aspect-[9/16] w-full rounded-xl bg-[#32113A] object-cover" />
+            <p className="mt-2 text-xs text-neutral-500">{demo.source === "url" ? "Linked URL" : "Uploaded file"}{demo.poster ? "" : " · no poster image"}</p>
+            <button type="button" onClick={remove} disabled={busy} className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"><Trash2 className="h-4 w-4" />Remove</button>
+          </>
+        ) : <p className="mt-3 text-sm text-neutral-600">None assigned. The public site uses the built-in preview for this template, if it has one.</p>}
+      </section>
+      <section className={card}>
+        <h3 className="font-heading text-lg font-extrabold text-[#32113A]">{demo ? "Replace demo video" : "Assign a demo video"}</h3>
+        <p className="mt-1 text-sm text-neutral-600">Shown on the home page hero and in the create flow's "Sample video". Use a portrait 9:16 clip, ideally 15–30 s and under 8 MB. Static landing pages (e.g. /indian-wedding-invitation-video) keep the built-in preview.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-neutral-500">Video file (.webm or .mp4, max 40 MB)<input type="file" accept=".webm,.mp4,video/webm,video/mp4" onChange={(e) => { setFile(e.target.files?.[0] || null); if (e.target.files?.[0]) setUrl(""); }} className={`${input} mt-1`} /></label>
+          <label className="text-xs font-semibold text-neutral-500">Poster image (optional, .webp/.jpg/.png)<input type="file" accept=".webp,.jpg,.jpeg,.png,image/*" disabled={!file} onChange={(e) => setPoster(e.target.files?.[0] || null)} className={`${input} mt-1 disabled:opacity-50`} /></label>
+        </div>
+        <p className="mt-1 text-[11px] text-neutral-500">No poster? One is taken from the video automatically when the server has ffmpeg.</p>
+        <div className="my-3 text-center text-xs font-semibold uppercase tracking-[0.14em] text-neutral-400">or</div>
+        <label className="text-xs font-semibold text-neutral-500">Link an existing video (https:// or /api/… — e.g. a render's URL from Video activity)<input value={url} disabled={Boolean(file)} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={`${input} mt-1 disabled:opacity-50`} /></label>
+        <button type="button" onClick={save} disabled={busy || (!file && !url.trim())} className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Check className="h-4 w-4" />{busy ? "Saving…" : "Save demo video"}</button>
+      </section>
+    </div>
+  );
+}
+
 export default function TemplateStudio({ EditModal, AssetManager }) {
   const { credential } = useAuth();
   const auth = useMemo(() => ({ headers: { Authorization: `Bearer ${credential}` } }), [credential]);
@@ -306,6 +363,7 @@ export default function TemplateStudio({ EditModal, AssetManager }) {
               {tab === "pricing" && <PricingTab key={t.id} d={d} update={update} rate={rate} />}
               {tab === "overview" && <OverviewTab t={t} d={d} update={update} tracks={tracks} categories={categories} onEditAll={() => { if (!isDirty(t) || window.confirm("Saving in the full editor replaces your unsaved changes. Continue?")) setEditing(t); }} />}
               {tab === "assets" && <div className="[&>section]:mt-0"><AssetManager key={t.id} template={t} credential={credential} onClose={() => setTab("pricing")} /></div>}
+              {tab === "demo" && <DemoTab key={t.id} t={t} auth={auth} onChange={replaceTemplate} />}
               {tab === "json" && <JsonTab key={`${t.id}-${JSON.stringify(buildSettings(d))}`} d={d} onApply={update} />}
             </div>
             {isDirty(t) && (

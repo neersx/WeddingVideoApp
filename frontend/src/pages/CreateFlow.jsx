@@ -39,7 +39,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 // Sample clip + thumbnail per template, made by scripts/generate_template_previews.py.
-import TEMPLATE_PREVIEWS from "@/templatePreviews.json";
+import { useTemplatePreviews } from "@/lib/templatePreviews";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
 
 // ───────────────────────────── configuration ─────────────────────────────
@@ -879,7 +879,7 @@ function PhotosSection({ f }) {
 
 function LookTile({ look, selected, needsPhoto, onSelect }) {
   const [c0, c1, c2] = [look.bg || "#32113A", look.swatch?.[1] || look.bg || "#6D3B63", look.swatch?.[2] || "#D4AF37"];
-  const poster = TEMPLATE_PREVIEWS[look.id]?.poster;
+  const poster = useTemplatePreviews()[look.id]?.poster;
   const [posterFailed, setPosterFailed] = useState(false);
   return (
     <button type="button" onClick={onSelect} aria-pressed={selected} className="w-[96px] shrink-0 text-center" data-testid={`look-${look.id}`}>
@@ -1065,7 +1065,8 @@ function LivePreview({ f, className = "" }) {
  * templates without a generated preview.
  */
 function PreviewPanel({ f, className = "" }) {
-  const preview = f.template ? TEMPLATE_PREVIEWS[f.template] : null;
+  const previews = useTemplatePreviews();
+  const preview = f.template ? previews[f.template] : null;
   const [tab, setTab] = useState("sample");
   const [muted, setMuted] = useState(true);
   const videoRef = useRef(null);

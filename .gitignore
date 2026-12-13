@@ -81,6 +81,7 @@ memory/test_credentials.md
 # Backend runtime data (created by server.py at startup; never source)
 backend/uploads/*
 backend/renders/*
+backend/template-demos/*
 backend/template-assets/*
 !backend/template-assets/ivory-chapel-background.png
 !backend/template-assets/garden-vows-background.png

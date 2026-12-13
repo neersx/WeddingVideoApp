@@ -24,6 +24,7 @@ import secrets
 import hashlib
 import json
 import mimetypes
+import shutil
 from collections import defaultdict, deque
 from urllib.parse import urlparse
 from pathlib import Path
@@ -127,9 +128,11 @@ UPLOADS_DIR = ROOT_DIR / 'uploads'
 RENDERS_DIR = ROOT_DIR / 'renders'
 MUSIC_DIR = ROOT_DIR / 'music'
 TEMPLATE_ASSETS_DIR = ROOT_DIR / 'template-assets'
+TEMPLATE_DEMOS_DIR = ROOT_DIR / 'template-demos'
 UPLOADS_DIR.mkdir(exist_ok=True)
 RENDERS_DIR.mkdir(exist_ok=True)
 TEMPLATE_ASSETS_DIR.mkdir(exist_ok=True)
+TEMPLATE_DEMOS_DIR.mkdir(exist_ok=True)
 
 # How long a rendered .mp4 stays downloadable before the background cleanup
 # loop deletes it (the render's database record and history are kept).
@@ -2146,7 +2149,21 @@ def _serialize_template(document):
         "renderCount": int(document.get("renderCount", 0)),
         "isActive": bool(document.get("isActive", True)),
         "sortOrder": int(document.get("sortOrder", 100)),
+        "demo": _serialize_template_demo(document),
         "updated_at": document.get("updated_at"),
+    }
+
+
+def _serialize_template_demo(document):
+    """Admin-assigned demo video for public marketing pages, or None."""
+    demo = document.get("demo")
+    if not demo or not demo.get("video"):
+        return None
+    return {
+        "video": demo["video"],
+        "poster": demo.get("poster") or None,
+        "source": demo.get("source", "upload"),
+        "updated_at": demo.get("updated_at"),
     }
 
 
@@ -3521,6 +3538,135 @@ async def get_template_asset_file(asset_id: str):
     if not path.exists():
         raise HTTPException(status_code=404, detail="Template asset file missing")
     return FileResponse(path, media_type=asset.get("mimeType") or "application/octet-stream")
+
+
+# ───────────── Template demo videos (public marketing pages) ─────────────
+# An admin can attach one demo video (+ poster) to a template. Uploaded files
+# live in TEMPLATE_DEMOS_DIR under content-hashed names so they cache forever;
+# alternatively a demo can point at any https:// or /api/ URL (e.g. a render).
+DEMO_VIDEO_EXTS = {".webm", ".mp4"}
+DEMO_POSTER_EXTS = {".webp", ".jpg", ".jpeg", ".png"}
+DEMO_VIDEO_MAX_BYTES = 40 * 1024 * 1024
+DEMO_POSTER_MAX_BYTES = 3 * 1024 * 1024
+
+
+def _delete_demo_files(demo):
+    for key in ("video", "poster"):
+        url = (demo or {}).get(key) or ""
+        if url.startswith("/api/template-demos/"):
+            (TEMPLATE_DEMOS_DIR / Path(url).name).unlink(missing_ok=True)
+
+
+async def _extract_demo_poster(video_path: Path, out_path: Path) -> bool:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return False
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            ffmpeg, "-y", "-loglevel", "error", "-ss", "1", "-i", str(video_path),
+            "-frames:v", "1", "-vf", "scale=540:-2", str(out_path),
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=30)
+    except Exception:
+        return False
+    return out_path.exists() and out_path.stat().st_size > 0
+
+
+@api_router.get("/template-demos")
+async def list_template_demos():
+    """Public map of template id → demo video for templates that have one."""
+    docs = await db.templates.find({"isActive": True}).to_list(200)
+    result = {}
+    for doc in docs:
+        demo = _serialize_template_demo(doc)
+        if demo:
+            result[doc.get("id") or doc.get("_id")] = demo
+    return result
+
+
+@api_router.get("/template-demos/{filename}")
+async def get_template_demo_file(filename: str):
+    path = TEMPLATE_DEMOS_DIR / Path(filename).name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Demo file not found")
+    media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@api_router.post("/admin/templates/{template_id}/demo")
+async def admin_set_template_demo(
+    template_id: str,
+    file: Optional[UploadFile] = File(None),
+    poster: Optional[UploadFile] = File(None),
+    videoUrl: str = Form(""),
+    posterUrl: str = Form(""),
+    _: GoogleUser = Depends(require_admin_user),
+):
+    template = await db.templates.find_one({"_id": template_id})
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    video_url = videoUrl.strip()
+    poster_url = posterUrl.strip()
+    has_file = file is not None and bool(file.filename)
+    if has_file == bool(video_url):
+        raise HTTPException(status_code=400, detail="Upload a video file or give a video URL, not both")
+    for value in (video_url, poster_url):
+        if value and not (value.startswith("https://") or value.startswith("/api/")):
+            raise HTTPException(status_code=400, detail="URLs must start with https:// or /api/")
+
+    stored = {}
+    if has_file:
+        ext = Path(file.filename).suffix.lower()
+        if ext not in DEMO_VIDEO_EXTS:
+            raise HTTPException(status_code=400, detail="Demo video must be .webm or .mp4")
+        data = await file.read()
+        if not data:
+            raise HTTPException(status_code=400, detail="Video file is empty")
+        if len(data) > DEMO_VIDEO_MAX_BYTES:
+            raise HTTPException(status_code=400, detail="Demo video is too large (max 40MB)")
+        digest = hashlib.sha256(data).hexdigest()[:8]
+        name = f"{re.sub(r'[^a-z0-9-]+', '-', template_id.lower()).strip('-')}.{digest}{ext}"
+        video_path = TEMPLATE_DEMOS_DIR / name
+        video_path.write_bytes(data)
+        stored["video"] = f"/api/template-demos/{name}"
+        poster_url = ""
+        if poster is not None and poster.filename:
+            pext = Path(poster.filename).suffix.lower()
+            if pext not in DEMO_POSTER_EXTS:
+                raise HTTPException(status_code=400, detail="Poster must be .webp, .jpg or .png")
+            pdata = await poster.read()
+            if len(pdata) > DEMO_POSTER_MAX_BYTES:
+                raise HTTPException(status_code=400, detail="Poster is too large (max 3MB)")
+            pname = f"{Path(name).stem}-poster{pext}"
+            (TEMPLATE_DEMOS_DIR / pname).write_bytes(pdata)
+            stored["poster"] = f"/api/template-demos/{pname}"
+        else:
+            pname = f"{Path(name).stem}-poster.jpg"
+            if await _extract_demo_poster(video_path, TEMPLATE_DEMOS_DIR / pname):
+                stored["poster"] = f"/api/template-demos/{pname}"
+    else:
+        stored["video"] = video_url
+        if poster_url:
+            stored["poster"] = poster_url
+
+    _delete_demo_files({k: v for k, v in (template.get("demo") or {}).items() if v not in stored.values()})
+    now = datetime.now(timezone.utc).isoformat()
+    demo = {**stored, "source": "upload" if has_file else "url", "updated_at": now}
+    await db.templates.update_one({"_id": template_id}, {"$set": {"demo": demo, "updated_at": now}})
+    updated = await db.templates.find_one({"_id": template_id})
+    return _serialize_template(updated)
+
+
+@api_router.delete("/admin/templates/{template_id}/demo")
+async def admin_clear_template_demo(template_id: str, _: GoogleUser = Depends(require_admin_user)):
+    template = await db.templates.find_one({"_id": template_id})
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    _delete_demo_files(template.get("demo"))
+    await db.templates.update_one({"_id": template_id}, {"$set": {"demo": None, "updated_at": datetime.now(timezone.utc).isoformat()}})
+    updated = await db.templates.find_one({"_id": template_id})
+    return _serialize_template(updated)
 
 
 @api_router.patch("/admin/template-assets/{asset_id}")

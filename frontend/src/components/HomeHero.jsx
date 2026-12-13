@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Clock, LayoutGrid, Music, Sparkles, Volume2, VolumeX } from "lucide-react";
-import TEMPLATE_PREVIEWS from "@/templatePreviews.json";
+import { useTemplatePreviews } from "@/lib/templatePreviews";
 
 // Home page hero, design A ("template fan"). Three real templates per occasion;
 // only the posters load up front. The centre template's clip is fetched after the
@@ -46,8 +46,8 @@ function useClipWanted(ref) {
   return wanted;
 }
 
-function SideCard({ id, name, side }) {
-  const poster = TEMPLATE_PREVIEWS[id]?.poster;
+function SideCard({ id, name, side, previews }) {
+  const poster = previews[id]?.poster;
   const tilt = side === "left" ? "-rotate-[8deg] left-0" : "rotate-[8deg] right-0";
   return (
     <Link
@@ -67,10 +67,11 @@ export default function HomeHero() {
   const fanRef = useRef(null);
   const videoRef = useRef(null);
   const clipWanted = useClipWanted(fanRef);
+  const previews = useTemplatePreviews();
 
   const event = HERO_EVENTS.find((item) => item.id === eventId);
   const [left, centre, right] = event.looks;
-  const centrePreview = TEMPLATE_PREVIEWS[centre[0]] || {};
+  const centrePreview = previews[centre[0]] || {};
 
   const chooseEvent = (id) => {
     if (id === eventId) return;
@@ -139,8 +140,8 @@ export default function HomeHero() {
           </div>
 
           <div ref={fanRef} className="relative mx-auto mt-5 aspect-[1.05] w-full max-w-[340px] sm:mt-8 sm:max-w-[520px]">
-            <SideCard key={`l-${left[0]}`} id={left[0]} name={left[1]} side="left" />
-            <SideCard key={`r-${right[0]}`} id={right[0]} name={right[1]} side="right" />
+            <SideCard key={`l-${left[0]}`} id={left[0]} name={left[1]} side="left" previews={previews} />
+            <SideCard key={`r-${right[0]}`} id={right[0]} name={right[1]} side="right" previews={previews} />
 
             <div className="absolute left-1/2 top-0 z-20 w-[48%] -translate-x-1/2 rounded-[1.6rem] bg-white p-1.5 shadow-[0_28px_80px_rgba(67,26,53,0.26)] sm:rounded-[2rem] sm:p-2">
               <Link to={`/create-video?template=${centre[0]}`} onClick={() => track("invitation_maker_start", { template_style: centre[0], source: "hero_fan" })} aria-label={`Use the ${centre[1]} template`}>
