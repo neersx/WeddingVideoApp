@@ -244,7 +244,7 @@ function DemoTab({ t, auth, onChange }) {
       </section>
       <section className={card}>
         <h3 className="font-heading text-lg font-extrabold text-[#32113A]">{demo ? "Replace demo video" : "Assign a demo video"}</h3>
-        <p className="mt-1 text-sm text-neutral-600">Shown on the home page hero and in the create flow's "Sample video". Use a portrait 9:16 clip, ideally 15–30 s and under 8 MB. Static landing pages (e.g. /indian-wedding-invitation-video) keep the built-in preview.</p>
+        <p className="mt-1 text-sm text-neutral-600">Shown on the home page hero, the create flow's "Sample video" and the public landing pages that feature this template. Use a portrait 9:16 clip, ideally 15–30 s and under 8 MB. Search engines still see the built-in preview in the page source; visitors see yours.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold text-neutral-500">Video file (.webm or .mp4, max 40 MB)<input type="file" accept=".webm,.mp4,video/webm,video/mp4" onChange={(e) => { setFile(e.target.files?.[0] || null); if (e.target.files?.[0]) setUrl(""); }} className={`${input} mt-1`} /></label>
           <label className="text-xs font-semibold text-neutral-500">Poster image (optional, .webp/.jpg/.png)<input type="file" accept=".webp,.jpg,.jpeg,.png,image/*" disabled={!file} onChange={(e) => setPoster(e.target.files?.[0] || null)} className={`${input} mt-1 disabled:opacity-50`} /></label>
