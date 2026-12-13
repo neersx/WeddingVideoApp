@@ -311,15 +311,15 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "circle-the-date",
         "id": "circle-the-date",
         "name": "Circle the Date",
-        "desc": "Save-the-date: the wedding month builds in, the date is circled by hand, then bold editorial type lands on the beat.",
+        "desc": "A newspaper save-the-date: your names headline the front page of The Wedding Times over a halftone photo, the date is circled in red on the society calendar, and an EXTRA! EXTRA! front page spins in.",
         "category": "Wedding",
-        "style": "Editorial Save the Date",
-        "swatch": ["#FBF7F0", "#E9C3C0", "#C8323C", "#2B2420"],
-        "bg": "#FBF7F0",
-        "text": "#2B2420",
+        "style": "Newspaper Save the Date",
+        "swatch": ["#F2ECDF", "#1E1A16", "#D7262E", "#8F877C"],
+        "bg": "#F2ECDF",
+        "text": "#1E1A16",
         "font": "'Playfair Display', serif",
         "defaultMusicId": "romantic",
-        "settings": {"minImages": 0, "maxImages": 1, "durations": [15, 20, 30], "usesPhotos": False, "pricing": {"default": 0, "byDuration": {}}},
+        "settings": {"minImages": 0, "maxImages": 2, "durations": [15, 20, 30], "pricing": {"default": 0, "byDuration": {}}},
         "isActive": True,
         "sortOrder": 1,
     },
@@ -2373,6 +2373,7 @@ DEFAULT_TEMPLATE_CULTURES = {
 REPLACED_TEMPLATE_DESCRIPTIONS = {
     "engagement-glow": ("Moody purple-rose engagement invite with soft bokeh background, champagne typography and cinematic reveal.",),
     "ring-reveal": ("Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",),
+    "circle-the-date": ("Save-the-date: the wedding month builds in, the date is circled by hand, then bold editorial type lands on the beat.",),
     "royal-palace": (
         "Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",
         "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
@@ -2407,6 +2408,17 @@ async def seed_default_templates():
                         updates[key] = template[key]
                 if (existing.get("settings") or {}).get("minImages") == 1:
                     updates["settings"] = {**existing["settings"], "minImages": 0}
+            if template["_id"] == "circle-the-date":
+                # Redesigned as "The Wedding Times": photos are now optional (up to two).
+                old_palette = {"bg": "#FBF7F0", "text": "#2B2420", "swatch": ["#FBF7F0", "#E9C3C0", "#C8323C", "#2B2420"], "style": "Editorial Save the Date"}
+                for key, old_value in old_palette.items():
+                    if existing.get(key) == old_value:
+                        updates[key] = template[key]
+                existing_settings = dict(updates.get("settings") or existing.get("settings") or {})
+                if existing_settings.get("usesPhotos") is False:
+                    existing_settings.pop("usesPhotos")
+                    existing_settings["maxImages"] = max(2, int(existing_settings.get("maxImages") or 0))
+                    updates["settings"] = existing_settings
             if template["_id"] == "royal-palace":
                 # Redesigned from an emerald (Mughal) look to a Hindu Pink City one.
                 old_palette = {"bg": "#0D3028", "text": "#FFF4D6", "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"], "font": "'Cormorant Garamond', serif"}
