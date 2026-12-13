@@ -21,7 +21,7 @@ PV = "../../frontend/public/previews/"
 IMG = {
     "royal-blush": PV + "dreamwedds-royal-blush.0bf2bb12.webp",
     "marigold": PV + "marigold.6ead3faa.webp",
-    "royal-palace": PV + "royal-palace.35802460.webp",
+    "royal-palace": PV + "royal-palace.1180d855.webp",
     "ring-reveal": PV + "ring-reveal.e277e4c7.webp",
     "velvet-ring": PV + "velvet-ring.804c45f8.webp",
     "engagement-glow": PV + "engagement-glow.9bc09134.webp",

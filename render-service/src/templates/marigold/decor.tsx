@@ -222,7 +222,7 @@ export const MarigoldDivider: React.FC<{width?: number; style?: React.CSSPropert
 // ───────────────────────────── photos in a temple arch ─────────────────────────────
 
 /** Natural aspect ratio (w/h) of an image, or null until it has loaded. Holds the render until known. */
-const useAspect = (src: string | undefined): number | null => {
+export const useAspect = (src: string | undefined): number | null => {
   const [aspect, setAspect] = useState<number | null>(null);
   const [handle] = useState(() => delayRender(`marigold-aspect ${src ?? ''}`, {timeoutInMilliseconds: 30000}));
   useEffect(() => {

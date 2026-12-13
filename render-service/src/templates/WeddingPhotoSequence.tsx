@@ -3,8 +3,17 @@ import {AbsoluteFill, Audio, Img, Sequence, useVideoConfig} from 'remotion';
 import {KineticText, musicVolume} from './motion/kit';
 import {namedPhotoSlides, WeddingProps} from './types';
 import {ArchPhotoScreen} from './marigold/decor';
+import {PinkCityPhotoScreen} from './RoyalPalace';
 
-const Photo: React.FC<{src: string; name: string; role?: string; matte?: boolean}> = ({src, name, role, matte}) => matte ? <ArchPhotoScreen src={src} name={name} role={role} /> : (
+export type PhotoScreenStyle = 'marigold' | 'pink-city';
+const SCREENS = {marigold: ArchPhotoScreen, 'pink-city': PinkCityPhotoScreen};
+
+const Photo: React.FC<{src: string; name: string; role?: string; matte?: PhotoScreenStyle}> = ({src, name, role, matte}) => {
+  if (matte) {
+    const Screen = SCREENS[matte];
+    return <Screen src={src} name={name} role={role} />;
+  }
+  return (
   <AbsoluteFill style={{overflow: 'hidden', backgroundColor: matte ? '#FFF8F0' : '#291a24'}}>
     {!matte && <Img src={src} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(28px)', opacity: .42, transform: 'scale(1.08)'}} />}
     <Img src={src} style={{width: '100%', height: matte ? '78%' : '100%', objectFit: 'contain'}} />
@@ -16,10 +25,11 @@ const Photo: React.FC<{src: string; name: string; role?: string; matte?: boolean
       {role && <div style={{font: '27px Arial', letterSpacing: 6, color: matte ? '#805038' : '#F4D394', marginTop: 16}}>{role}</div>}
     </div>
   </AbsoluteFill>
-);
+  );
+};
 
 export function WeddingPhotoSequence<P extends WeddingProps>({component: Component, props, endingFrames, footer, mattePhotos}: {
-  component: React.FC<P>; props: P; endingFrames: number; footer?: WeddingProps['closingBrand']; mattePhotos?: boolean;
+  component: React.FC<P>; props: P; endingFrames: number; footer?: WeddingProps['closingBrand']; mattePhotos?: PhotoScreenStyle;
 }) {
   const {fps, durationInFrames} = useVideoConfig();
   const photos = props.photos ?? [];

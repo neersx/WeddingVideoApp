@@ -14,7 +14,7 @@ const DEFAULT_BLESSING = '॥ शुभ विवाह ॥';
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
 /** "June 12, 2027", "2027-06-12" and "12 June 2027" parse; anything else is shown as typed. */
-const parseDate = (date: string) => {
+export const parseDate = (date: string) => {
   const d = date.trim();
   return /^(?:\d{4}-\d{2}-\d{2}|[A-Za-z]+ \d{1,2},? \d{4}|\d{1,2} [A-Za-z]+ \d{4})$/.test(d)
     ? parseEventDate(/^\d/.test(d) && d.includes('-') ? d : `${d} UTC`) : null;

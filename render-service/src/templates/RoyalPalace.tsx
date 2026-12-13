@@ -1,208 +1,296 @@
-// Royal Palace — "Palace Doors". Carved emerald-and-gold doors swing open on
-// the first bar of the music onto a palace courtyard at dusk. Names appear in
-// gold foil inside a jharokha arch, photos sit in arched palace windows, each
-// event lights up in its own arch, and fireworks burst over the palace at the end.
+// Royal Palace — "Hathi Pol", a Hindu (Rajput) wedding invitation in Jaipur's
+// Pink City. Two caparisoned elephants walk up to a cusped palace gate and
+// raise their trunks on the first bar; a marigold garland drops and the names
+// appear under ॥ श्री गणेशाय नमः ॥. Photos open in the windows of a Hawa Mahal
+// façade (or one sheesh-mahal arch), each event gets a kalash card, and the
+// date lands over a blooming rangoli as five diyas light in turn.
 import React from 'react';
-import {AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
-import {loadFont as loadCinzel} from '@remotion/google-fonts/Cinzel';
-import {loadFont as loadAllura} from '@remotion/google-fonts/Allura';
+import {AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {WeddingProps} from './types';
 import {useBeat, staggerFor, Beat} from './motion/rhythm';
-import {KenBurns, KineticText, LightLeak, MotionCaption, Scene, Sparkles, musicVolume} from './motion/kit';
-import {ArchOutline, EventIcon, Firework, Lantern, Mandala, Skyline, Stars, archClip, foil, venueLine} from './royal/art';
+import {KineticText, LightLeak, Scene, musicVolume} from './motion/kit';
+import {Diya, MarigoldDefs, Toran, devanagari, playfair, montserrat} from './marigold/decor';
+import {parseDate} from './Marigold';
+import {
+  ArchPhoto, Chhatri, Elephant, Glints, HawaFacade, JharokhaTop, Kalash, PC, PINK_SKY, Pink, PinkCityDefs, Rangoli, RosePetals,
+  Stage, Swag, cinzel, cuspedArch, script, usePop,
+} from './royal/pinkcity';
 
-const {fontFamily: serif} = loadCormorant();
-const {fontFamily: cinzel} = loadCinzel();
-const {fontFamily: script} = loadAllura();
-const C = {emerald: '#0D3028', deep: '#061813', gold: '#D6B56D', cream: '#FFF4D6', glow: '#FFE2A0'};
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const DEFAULT_BLESSING = '॥ श्री गणेशाय नमः ॥';
 
-const caps = (size: number): React.CSSProperties => ({fontFamily: cinzel, fontSize: size, letterSpacing: '0.22em', textTransform: 'uppercase'});
-
-/** Dusk courtyard behind everything: sky, palace silhouette, warm glow, drifting sparkles. */
-const Courtyard: React.FC<{pulse: number}> = ({pulse}) => {
-  const frame = useCurrentFrame();
-  return (
-    <AbsoluteFill style={{background: 'linear-gradient(180deg, #172446 0%, #4E2F55 34%, #A2596A 58%, #E9A56C 78%, #F6D69A 100%)', overflow: 'hidden', transform: `scale(${1.04 + frame * 0.00004})`}}>
-      <Stars seed="rp-dusk" count={40} height={700} />
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse 70% 40% at 50% 64%, rgba(255,226,160,.55), transparent 70%)'}} />
-      <Skyline color="#2A1830" base={1480} opacity={0.92} />
-      <AbsoluteFill style={{background: 'linear-gradient(180deg, transparent 70%, rgba(20,10,20,.55) 100%)'}} />
-      <Sparkles color={C.glow} seed="rp-court" count={18} pulse={pulse} />
-    </AbsoluteFill>
-  );
+const caps = (size: number, color: string, spacing = 0.24): React.CSSProperties => ({fontFamily: cinzel, fontSize: size, letterSpacing: `${spacing}em`, textTransform: 'uppercase', color});
+const centred = (top: number, extra?: React.CSSProperties): React.CSSProperties => ({position: 'absolute', left: 0, right: 0, top, textAlign: 'center', ...extra});
+const place = (venue: WeddingProps['venue']) => [venue.name, venue.city].filter(Boolean).join(', ');
+/** Script names fit inside the gate arch (~520 px wide). */
+const nameSize = (name: string, max = 144) => Math.max(78, Math.min(max, Math.floor(520 / (Math.max(4, name.length) * 0.42))));
+const Fade: React.FC<{at: number; children: React.ReactNode; style?: React.CSSProperties}> = ({at, children, style}) => {
+  const p = usePop(at, 200);
+  return <div style={{...style, opacity: p, transform: `translateY(${(1 - p) * 30}px)`}}>{children}</div>;
 };
 
-/** One carved door leaf. `side` is the hinge side. */
-const DoorLeaf: React.FC<{side: 'left' | 'right'; open: number}> = ({side, open}) => (
-  <div style={{position: 'absolute', top: 0, bottom: 0, [side]: 0, width: 540, transformOrigin: `${side} center`, transform: `perspective(1900px) rotateY(${(side === 'left' ? -1 : 1) * open * 105}deg)`, background: 'linear-gradient(180deg, #14402F 0%, #0B2A20 60%, #071C15 100%)', borderLeft: side === 'right' ? '4px solid #8C6A2A' : undefined, borderRight: side === 'left' ? '4px solid #8C6A2A' : undefined, boxShadow: 'inset 0 0 120px rgba(0,0,0,.55)'}}>
-    <div style={{position: 'absolute', inset: 40, border: `6px solid ${C.gold}`, borderRadius: '240px 240px 12px 12px'}} />
-    <div style={{position: 'absolute', left: 80, right: 80, top: 200, height: 420, border: `3px solid ${C.gold}`, borderRadius: '160px 160px 6px 6px', opacity: 0.85}} />
-    <div style={{position: 'absolute', left: 80, right: 80, top: 700, bottom: 110, opacity: 0.45, backgroundImage: `repeating-linear-gradient(45deg, transparent 0 30px, ${C.gold} 31px 33px), repeating-linear-gradient(-45deg, transparent 0 30px, ${C.gold} 31px 33px)`}} />
-    <div style={{position: 'absolute', top: 980, [side === 'left' ? 'right' : 'left']: 34, width: 30, height: 110, borderRadius: 15, background: `linear-gradient(180deg, #F7E4A6, ${C.gold}, #8C6A2A)`}} />
-  </div>
-);
-
-const Doors: React.FC<{openAt: number}> = ({openAt}) => {
+/** Opening: elephants walk to the gate, salute on the bar, garland drops, names appear. */
+const Gate: React.FC<{props: WeddingProps; openAt: number; stagger: number; blessing: string}> = ({props, openAt, stagger, blessing}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const open = interpolate(frame, [openAt, openAt + fps * 1.1], [0, 1], {...clamp, easing: (t) => 1 - (1 - t) ** 3});
-  const seam = interpolate(frame, [0, openAt], [0.3, 1], clamp);
-  if (open >= 1) return null;
+  const walk = interpolate(frame, [0, openAt], [0, 1], {...clamp, easing: (t) => 1 - (1 - t) ** 2});
+  const raise = usePop(openAt, 9);
+  const drop = usePop(openAt + stagger, 11);
+  const namesAt = openAt + stagger * 2;
+  const one = props.couple.partnerOne;
+  const two = props.couple.partnerTwo;
+  const stepping = walk < 1 ? 1 : 0;
   return (
-    <AbsoluteFill style={{opacity: interpolate(open, [0.8, 1], [1, 0], clamp)}}>
-      <DoorLeaf side="left" open={open} />
-      <DoorLeaf side="right" open={open} />
-      {open < 0.05 ? (
-        <>
-          <div style={{position: 'absolute', left: 534, top: 0, bottom: 0, width: 12, background: 'linear-gradient(180deg, transparent, #FFE7A8 30%, #FFF6DA 50%, #FFE7A8 70%, transparent)', opacity: seam, boxShadow: `0 0 ${80 * seam}px ${30 * seam}px rgba(255,220,150,.55)`}} />
-          <div style={{position: 'absolute', left: 0, right: 0, top: 120, textAlign: 'center'}}>
-            <MotionCaption text="A royal invitation" start={Math.round(fps * 0.2)} color={C.gold} rule={C.gold} fontFamily={cinzel} size={30} />
-          </div>
-        </>
-      ) : null}
+    <Pink>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcJaali)" opacity={0.18} />
+        <path d="M30 640V200H330V640Z" fill={PC.wall} />
+        <path d="M30 640V200H330V640Z" fill="url(#pcMirror)" opacity={0.28} />
+        <path d="M30 200H330" stroke={PC.gold} strokeWidth={3} />
+        <Chhatri cx={70} base={202} s={52} />
+        <Chhatri cx={290} base={202} s={52} />
+        <Chhatri cx={180} base={202} s={70} />
+        <path d={cuspedArch(74, 214, 212, 330, 9, 0.36)} fill={PC.ivory} stroke={PC.sindoor} strokeWidth={5} />
+        <path d={cuspedArch(64, 204, 232, 340, 9, 0.36)} fill="none" stroke={PC.gold} strokeWidth={2} />
+        <Swag x0={96} x1={264} y={262} sag={22} size={13} drop={drop} seed="pg" />
+        <Elephant x={-8 - (1 - walk) * 150} y={478} s={130} trunk={raise} walk={stepping} />
+        <Elephant x={238 + (1 - walk) * 150} y={478} s={130} flip trunk={raise} walk={stepping} />
+        <rect x={0} y={606} width={360} height={34} fill="#B5584A" />
+      </Stage>
+      <Fade at={Math.round(fps * 0.15)} style={centred(84)}>
+        {blessing ? <div style={{fontFamily: devanagari, fontSize: 52, color: PC.maroon}}>{blessing}</div> : null}
+        <div style={{...caps(25, '#7A2A20'), marginTop: blessing ? 18 : 60}}>A royal invitation</div>
+      </Fade>
+      <div style={centred(918)}>
+        <Fade at={namesAt - stagger}><div style={caps(22, '#8C4A2A', 0.2)}>Together with their families</div></Fade>
+        <KineticText text={one} motion="letters" start={namesAt} stagger={2} style={{fontFamily: script, fontSize: nameSize(one), lineHeight: 1.05, color: PC.sindoor, marginTop: 16}} />
+        <KineticText text="weds" motion="blur" start={namesAt + stagger} style={{fontFamily: playfair, fontStyle: 'italic', fontSize: 52, color: '#B87A2A'}} />
+        <KineticText text={two} motion="letters" start={namesAt + stagger * 2} stagger={2} style={{fontFamily: script, fontSize: nameSize(two), lineHeight: 1.05, color: PC.sindoor}} />
+      </div>
+      <Fade at={namesAt + stagger * 3} style={centred(1336, {padding: '0 220px'})}>
+        <div style={caps(28, PC.ink, 0.18)}>{props.eventDate || 'Save the date'}</div>
+      </Fade>
+      <RosePetals count={10} seed="gate" toY={1300} />
+    </Pink>
+  );
+};
+
+/** One photo: a sheesh-mahal arch with mirror work and a hung garland. */
+const SheeshMahal: React.FC<{props: WeddingProps; src: string; duration: number; stagger: number}> = ({props, src, duration, stagger}) => {
+  const frame = useCurrentFrame();
+  const enter = usePop(0, 16);
+  const names = `${props.couple.partnerOne} & ${props.couple.partnerTwo}`;
+  return (
+    <AbsoluteFill style={{background: '#F7EDE0'}}>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcMirror)" opacity={0.55} />
+        <path d={cuspedArch(34, 66, 292, 450, 9, 0.34)} fill={PC.ivory} stroke={PC.gold} strokeWidth={3} />
+      </Stage>
+      <ArchPhoto src={src} x={52} y={84} w={256} h={420} lobes={9} frame={PC.sindoor} enter={enter} zoom={frame / Math.max(1, duration) * 0.08} />
+      <Stage>
+        <Swag x0={52} x1={308} y={120} sag={26} size={14} drop={usePop(stagger, 11)} seed="sm" />
+        <Glints cx={180} cy={290} rx={160} ry={250} />
+      </Stage>
+      <Toran />
+      <Fade at={stagger * 2} style={centred(1560, {padding: '0 90px'})}>
+        <div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: names.length > 26 ? 56 : 72, color: PC.maroon, lineHeight: 1.15}}>{names}</div>
+        {props.eventDate ? <div style={{...caps(26, PC.sindoor), marginTop: 22}}>{props.eventDate}</div> : null}
+      </Fade>
     </AbsoluteFill>
   );
 };
 
-const Names: React.FC<WeddingProps & {stagger: number; caption: string; delay?: number}> = (props) => {
+/** Two or three photos opening in the big windows of a Hawa Mahal façade, one per beat. */
+const HawaMahal: React.FC<{photos: string[]; beat: Beat; stagger: number; duration: number}> = ({photos, beat, stagger, duration}) => {
   const frame = useCurrentFrame();
-  const {stagger, delay = 0} = props;
-  const shimmer = (i: number) => foil(frame * 1.2 + i * 6);
+  const step = Math.max(stagger, Math.round(beat.beat));
+  const layouts: Record<number, [number, number, number, number][]> = {
+    2: [[96, 70, 168, 236], [96, 372, 168, 236]],
+    3: [[96, 88, 168, 236], [30, 380, 140, 200], [190, 380, 140, 200]],
+  };
+  const boxes = layouts[photos.length];
   return (
-    <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center'}}>
-      <div style={{position: 'absolute', left: 115, top: 330}}><Mandala size={850} color="#FFF1C4" opacity={0.22} /></div>
-      <div style={{position: 'absolute', left: 120, top: 250}}><ArchOutline w={840} h={1280} color={C.gold} width={6} draw={interpolate(frame - delay, [0, 30], [0, 1], clamp)} fill="rgba(20,12,28,.28)" /></div>
-      <div style={{position: 'relative', marginTop: 120}}>
-        <MotionCaption text={props.caption} start={delay} color="#FFF1C4" fontFamily={cinzel} size={26} />
-        <KineticText text={props.couple.partnerOne} motion="letters" start={delay + stagger} stagger={2} style={{fontFamily: script, fontSize: 210, lineHeight: 1, marginTop: 40}} unitStyle={shimmer} />
-        <KineticText text="and" motion="blur" start={delay + stagger * 2} style={{fontFamily: serif, fontStyle: 'italic', fontSize: 64, color: C.glow}} />
-        <KineticText text={props.couple.partnerTwo} motion="letters" start={delay + stagger * 3} stagger={2} style={{fontFamily: script, fontSize: 210, lineHeight: 1}} unitStyle={shimmer} />
-        <KineticText text={props.eventDate || 'Save the date'} motion="rise" start={delay + stagger * 4} style={{...caps(34), color: '#FFFFFF', marginTop: 50}} />
-        {venueLine(props.venue) ? <KineticText text={venueLine(props.venue)} motion="rise" start={delay + stagger * 5} style={{fontFamily: serif, fontSize: 44, color: C.glow, marginTop: 14, fontStyle: 'italic'}} /> : null}
+    <AbsoluteFill style={{background: PC.pink}}>
+      <Stage>
+        <HawaFacade />
+        {boxes.map(([x, y, w, h], i) => (
+          <g key={i}>
+            <path d={cuspedArch(x - 14, y - 14, w + 28, h + 28, 7, 0.42)} fill={PC.pink} />
+            <JharokhaTop x={x - 14} w={w + 28} y={y - 14} fill={PC.sand} />
+          </g>
+        ))}
+      </Stage>
+      {boxes.map(([x, y, w, h], i) => (
+        <ArchPhoto key={i} src={photos[i]} x={x} y={y} w={w} h={h} keepWhole={false} enter={usePopAt(frame, stagger + i * step)} zoom={frame / Math.max(1, duration) * 0.08} />
+      ))}
+      <div style={centred(30)}>
+        <span style={{...caps(28, '#FFFFFF'), background: PC.sindoor, padding: '14px 36px', borderRadius: 999}}>Our story</span>
       </div>
     </AbsoluteFill>
   );
 };
 
-/** Up to three photos in arched palace windows, each rising in on a beat. */
-const Windows: React.FC<WeddingProps & {beat: Beat; stagger: number; duration: number}> = (props) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const photos = (props.photos ?? []).slice(0, 3);
-  const layouts: Record<number, {x: number; y: number; w: number; h: number}[]> = {
-    1: [{x: 160, y: 330, w: 760, h: 1200}],
-    2: [{x: 70, y: 470, w: 450, h: 860}, {x: 560, y: 470, w: 450, h: 860}],
-    3: [{x: 300, y: 210, w: 480, h: 730}, {x: 70, y: 990, w: 450, h: 700}, {x: 560, y: 990, w: 450, h: 700}],
-  };
-  const step = Math.max(props.stagger, Math.round(props.beat.beat));
+// Hooks can't run in a loop with a varying count, so the photo pop is computed directly.
+const usePopAt = (frame: number, at: number) => {
+  const t = Math.max(0, frame - at);
+  return at > frame ? 0 : 1 - Math.exp(-t / 5) * Math.cos(t / 4);
+};
+
+/** No photos: a kalash and the couple's initials in a sheesh-mahal arch. */
+const Monogram: React.FC<{props: WeddingProps; stagger: number}> = ({props, stagger}) => {
+  const initial = (name: string) => Array.from(name.trim())[0]?.toUpperCase() || '';
   return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{background: `linear-gradient(180deg, ${C.emerald}, ${C.deep})`}} />
-      <AbsoluteFill style={{opacity: 0.12, backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 34px, #EBCF8B 35px 36px), repeating-linear-gradient(-45deg, transparent 0 34px, #EBCF8B 35px 36px)'}} />
-      <div style={{position: 'absolute', left: 0, right: 0, top: 120}}><MotionCaption text="Our story" color={C.gold} rule={C.gold} fontFamily={cinzel} size={28} /></div>
-      {layouts[photos.length].map((box, i) => {
-        const s = spring({frame: frame - props.stagger - i * step, fps, config: {damping: 15, stiffness: 90}});
-        return (
-          <div key={i} style={{position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, opacity: s, transform: `translateY(${(1 - s) * 90}px)`}}>
-            <div style={{position: 'absolute', inset: 0, clipPath: archClip(box.w, box.h), overflow: 'hidden', background: C.deep}}>
-              <KenBurns src={photos[i]} duration={props.duration} seed={`rp-w${i}`} />
-            </div>
-            <div style={{position: 'absolute', left: -6, top: -6}}><ArchOutline w={box.w} h={box.h} color={C.gold} width={6} /></div>
-          </div>
-        );
-      })}
+    <AbsoluteFill style={{background: '#F7EDE0'}}>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcMirror)" opacity={0.55} />
+        <path d={cuspedArch(54, 110, 252, 420, 9, 0.34)} fill={PC.ivory} stroke={PC.sindoor} strokeWidth={5} />
+        <path d={cuspedArch(44, 100, 272, 430, 9, 0.34)} fill="none" stroke={PC.gold} strokeWidth={2} />
+        <g opacity={usePop(0, 200)}><Kalash cx={180} cy={200} s={70} /></g>
+        <Glints cx={180} cy={320} rx={150} ry={230} />
+      </Stage>
+      <Toran />
+      <Fade at={stagger} style={centred(800)}>
+        <div style={{fontFamily: script, fontSize: 240, lineHeight: 1, color: PC.sindoor}}>{initial(props.couple.partnerOne)}<span style={{fontFamily: playfair, fontSize: 110, color: PC.gold, margin: '0 24px'}}>&amp;</span>{initial(props.couple.partnerTwo)}</div>
+      </Fade>
+      <Fade at={stagger * 2} style={centred(1140, {padding: '0 200px'})}>
+        <div style={caps(30, PC.maroon, 0.2)}>{props.eventDate || 'Save the date'}</div>
+        {place(props.venue) ? <div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: 40, color: '#8C4A2A', marginTop: 18}}>{place(props.venue)}</div> : null}
+      </Fade>
     </AbsoluteFill>
   );
 };
 
-/** No photos: palace lamps light one by one around a big gold date. */
-const Lamps: React.FC<WeddingProps & {beat: Beat; stagger: number}> = (props) => {
+/** Palace-arch cards with a kalash per event, landing one per beat. */
+const Celebrations: React.FC<{props: WeddingProps; beat: Beat; stagger: number}> = ({props, beat, stagger}) => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const step = Math.max(props.stagger, Math.round(props.beat.beat));
-  const lamps = [{x: 120, y: 360}, {x: 850, y: 360}, {x: 200, y: 1320}, {x: 770, y: 1320}];
-  return (
-    <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center'}}>
-      {lamps.map((l, i) => <div key={i} style={{position: 'absolute', left: l.x, top: l.y}}><Lantern lit={interpolate(frame - i * step, [0, fps * 0.5], [0, 1], clamp)} /></div>)}
-      <MotionCaption text="Save the date" color="#FFF1C4" rule={C.gold} fontFamily={cinzel} size={30} />
-      <KineticText text={props.eventDate || 'Coming soon'} motion="blur" start={props.stagger} stagger={props.stagger} style={{fontFamily: serif, fontSize: 110, fontWeight: 600, marginTop: 40, lineHeight: 1.1, padding: '0 80px'}} unitStyle={(i) => foil(frame + i * 10)} />
-    </AbsoluteFill>
-  );
-};
-
-const Festivities: React.FC<WeddingProps & {beat: Beat; stagger: number}> = (props) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
   const events = props.schedule?.length
-    ? props.schedule.slice(0, 4)
-    : [{name: 'The Wedding', time: props.eventDate || 'Save the date'}, ...(venueLine(props.venue) ? [{name: 'The Venue', time: venueLine(props.venue)}] : [])];
-  const two = events.length <= 2;
-  const w = two ? 620 : 430;
-  const h = two ? 560 : 600;
-  const step = Math.max(props.stagger, Math.round(props.beat.beat));
-  const pos = (i: number) => (two ? {x: 230, y: 360 + i * 650} : {x: i % 2 ? 580 : 70, y: 390 + Math.floor(i / 2) * 700});
+    ? props.schedule.slice(0, 5)
+    : [{name: 'The Wedding', time: props.eventDate || 'Save the date', venue: place(props.venue)}];
+  const step = Math.max(stagger, Math.round(beat.beat * 0.75));
+  const big = events.length <= 3;
   return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{background: `linear-gradient(180deg, ${C.emerald}, ${C.deep})`}} />
-      <AbsoluteFill style={{opacity: 0.12, backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 34px, #EBCF8B 35px 36px), repeating-linear-gradient(-45deg, transparent 0 34px, #EBCF8B 35px 36px)'}} />
-      <div style={{position: 'absolute', left: 0, right: 0, top: 150}}><MotionCaption text="The festivities" color={C.gold} rule={C.gold} fontFamily={cinzel} size={28} /></div>
-      {events.map((item, i) => {
-        const at = props.stagger + i * step;
-        const draw = interpolate(frame - at, [0, fps * 0.6], [0, 1], clamp);
-        const lit = interpolate(frame - at, [fps * 0.3, fps * 0.8], [0, 1], clamp);
-        const p = pos(i);
-        return (
-          <div key={`${item.name}-${i}`} style={{position: 'absolute', left: p.x, top: p.y, width: w, height: h}}>
-            <div style={{position: 'absolute', left: -5, top: -5}}><ArchOutline w={w} h={h} color={C.gold} width={5} draw={draw} fill={`rgba(255,214,140,${0.08 * lit})`} /></div>
-            <div style={{position: 'absolute', left: 0, right: 0, top: h * 0.3, textAlign: 'center', opacity: lit, transform: `translateY(${(1 - lit) * 20}px)`}}>
-              <div style={{display: 'flex', justifyContent: 'center'}}><EventIcon name={item.name} color={C.glow} size={two ? 110 : 90} /></div>
-              <div style={{fontFamily: serif, fontSize: two ? 76 : 60, color: C.cream, marginTop: 18, lineHeight: 1.1, padding: '0 30px'}}>{item.name}</div>
-              <div style={{...caps(two ? 26 : 22), color: C.gold, marginTop: 16, padding: '0 30px'}}>{item.time}</div>
+    <Pink>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcJaali)" opacity={0.25} />
+        <Elephant x={10} y={30} s={70} />
+        <Elephant x={280} y={30} s={70} flip />
+      </Stage>
+      <Fade at={0} style={centred(126)}>
+        <div style={{fontFamily: devanagari, fontSize: 50, color: PC.maroon}}>मंगल उत्सव</div>
+        <div style={{...caps(30, '#FFFFFF'), marginTop: 12}}>The celebrations</div>
+      </Fade>
+      <div style={{position: 'absolute', left: 72, right: 72, top: big ? 470 : 366}}>
+        {events.map((item, i) => {
+          const p = usePopAt(frame, stagger + i * step);
+          const venue = 'venue' in item ? item.venue : undefined;
+          return (
+            <div key={`${item.name}-${i}`} style={{display: 'flex', alignItems: 'center', gap: 36, padding: big ? '44px 48px' : '30px 42px', marginBottom: big ? 40 : 27,
+              background: PC.ivory, border: `4px solid ${PC.gold}`, borderRadius: '180px 180px 30px 30px', opacity: Math.min(1, p), transform: `translateY(${(1 - Math.min(1, p)) * 60}px) scale(${0.92 + 0.08 * p})`}}>
+              <svg width={big ? 110 : 90} height={big ? 110 : 90} viewBox="-15 -15 30 30"><g transform="scale(.42)"><Kalash cx={0} cy={-6} s={60} color={i % 2 ? PC.sindoor : PC.gold} /></g></svg>
+              <div style={{flex: 1, minWidth: 0}}>
+                <div style={{fontFamily: playfair, fontWeight: 700, fontSize: big ? 68 : 56, color: PC.maroon, lineHeight: 1.1}}>{item.name}</div>
+                {venue ? <div style={{fontFamily: montserrat, fontSize: big ? 32 : 28, color: '#8C5A4A', marginTop: 6}}>{venue}</div> : null}
+              </div>
+              <div style={{...caps(big ? 28 : 24, PC.sindoor, 0.12), textAlign: 'right', maxWidth: 330}}>{item.time}</div>
             </div>
-          </div>
-        );
-      })}
-    </AbsoluteFill>
+          );
+        })}
+      </div>
+    </Pink>
   );
 };
 
-const Finale: React.FC<WeddingProps & {beat: Beat; stagger: number; from: number; duration: number}> = (props) => {
-  const colors = ['#FFD98A', '#F4A6C0', '#BDE7FF', '#FFE7A8'];
-  // A firework on each beat of the finale (positions vary), never near the very end.
-  const bursts = props.beat.beats.map((b) => b - props.from).filter((b) => b > props.stagger && b < props.duration - 30).slice(0, 8);
+/** Finale: foil date over a blooming rangoli, petals and five diyas lighting on the beat. */
+const Finale: React.FC<{props: WeddingProps; beat: Beat; stagger: number; from: number}> = ({props, beat, stagger, from}) => {
+  const frame = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const parsed = parseDate(props.eventDate || '');
+  const grow = interpolate(frame, [0, fps * 1.4], [0, 1], clamp);
+  const lights = beat.beats.map((b) => b - from).filter((b) => b > stagger * 2).slice(0, 5);
+  const delays = Array.from({length: 5}, (_, i) => lights[i] ?? stagger * 2 + i * stagger);
+  const foil: React.CSSProperties = {backgroundImage: 'linear-gradient(110deg,#9A6136 0%,#E9C27A 40%,#FFF1B5 50%,#D2A15E 62%,#A2683F 100%)', backgroundSize: '220% 100%', backgroundPosition: `${(frame * 1.5) % 220 - 60}% 50%`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent'};
+  const names = `${props.couple.partnerOne} & ${props.couple.partnerTwo}`;
+  const details = place(props.venue);
   return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{background: 'linear-gradient(180deg, #0B1530 0%, #24183F 55%, #45264A 100%)'}} />
-      <Stars seed="rp-night" count={70} height={1300} />
-      {bursts.map((at, i) => <Firework key={at} at={at} x={180 + ((i * 337) % 720)} y={260 + ((i * 211) % 420)} r={210 + (i % 3) * 50} color={colors[i % colors.length]} seed={`rp-fw-${i}`} />)}
-      <Skyline color="#0A0F1F" base={1560} />
-      <Names {...props} caption="We can't wait to celebrate with you" />
+    <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 35%,#FFF8EC 0%,#F7E3C8 60%,#EBC9A6 100%)'}}>
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcMirror)" opacity={0.22} />
+        <Rangoli cx={180} cy={520} r={120} grow={grow} />
+      </Stage>
+      <Toran />
+      <RosePetals count={18} seed="fin" fromY={120} toY={1640} />
+      <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{position: 'absolute', inset: 0}}>
+        {[150, 345, 540, 735, 930].map((x, i) => <Diya key={x} x={x} y={1760} size={130} delay={delays[i]} />)}
+      </svg>
+      <Fade at={0} style={centred(288)}><div style={caps(27, '#8C4A2A')}>Save the date</div></Fade>
+      {parsed ? (
+        <>
+          <Fade at={stagger} style={centred(330)}><div style={{fontFamily: playfair, fontWeight: 700, fontSize: 360, lineHeight: 1, ...foil}}>{parsed.getUTCDate()}</div></Fade>
+          <Fade at={stagger * 2} style={centred(730)}><div style={caps(48, PC.maroon, 0.2)}>{parsed.toLocaleDateString('en-US', {month: 'long', year: 'numeric', timeZone: 'UTC'})}</div></Fade>
+        </>
+      ) : (
+        <Fade at={stagger} style={centred(420, {padding: '0 90px'})}><div style={{fontFamily: playfair, fontWeight: 700, fontSize: 110, lineHeight: 1.1, ...foil}}>{props.eventDate || 'Coming soon'}</div></Fade>
+      )}
+      <Fade at={stagger * 3} style={centred(850, {padding: '0 70px'})}>
+        <div style={{fontFamily: script, fontSize: names.length > 22 ? 96 : 120, lineHeight: 1.1, color: PC.sindoor}}>{names}</div>
+        {details ? <div style={{fontFamily: montserrat, fontWeight: 600, fontSize: 36, color: PC.ink, marginTop: 24}}>{details}</div> : null}
+        <div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: 40, color: '#8C4A2A', marginTop: 40}}>We can't wait to celebrate with you</div>
+      </Fade>
     </AbsoluteFill>
   );
 };
 
 export const RoyalPalace: React.FC<WeddingProps> = (props) => {
   const {durationInFrames, fps} = useVideoConfig();
-  const frame = useCurrentFrame();
   const beat = useBeat(props.rhythm, 92);
   const stagger = staggerFor(beat, fps);
-  const hasPhotos = Boolean(props.photos?.length);
-  const [court, middle, events, finale] = beat.scenes(hasPhotos ? [0.3, 0.27, 0.2, 0.23] : [0.34, 0.18, 0.22, 0.26]);
-  // The doors open on the first bar at least ~1 s in, so the closed doors register.
+  const photos = (props.photos ?? []).slice(0, 3);
+  const hasPhotos = photos.length > 0;
+  const [gate, middle, events, finale] = beat.scenes(hasPhotos ? [0.3, 0.25, 0.22, 0.23] : [0.32, 0.18, 0.24, 0.26]);
+  // The elephants arrive and salute on the first bar at least ~1 s in.
   const openAt = beat.bars.find((b) => b >= fps * 0.9 && b <= fps * 2.2) ?? Math.round(fps * 1.1);
-  const namesAt = openAt + Math.round(fps * 0.5);
+  const blessing = typeof props.fields?.blessing === 'string' ? props.fields.blessing.trim() : DEFAULT_BLESSING;
   return (
-    <AbsoluteFill style={{background: C.deep}}>
+    <AbsoluteFill style={{background: PINK_SKY, fontFamily: montserrat}}>
+      <MarigoldDefs />
+      <PinkCityDefs />
       {props.musicUrl ? <Audio src={props.musicUrl} startFrom={beat.musicStartFrame} volume={(f) => musicVolume(f, durationInFrames, fps)} /> : null}
-      <Courtyard pulse={beat.pulse(frame)} />
-      <Sequence from={court.from} durationInFrames={court.duration}><Scene duration={court.duration} enter="fade"><Names {...props} caption="Together with their families" stagger={stagger} delay={namesAt} /></Scene></Sequence>
-      <Sequence from={middle.from} durationInFrames={middle.duration}><Scene duration={middle.duration} enter="zoom">{hasPhotos ? <Windows {...props} beat={beat} stagger={stagger} duration={middle.duration} /> : <Lamps {...props} beat={beat} stagger={stagger} />}</Scene></Sequence>
-      <Sequence from={events.from} durationInFrames={events.duration}><Scene duration={events.duration} enter="wipe"><Festivities {...props} beat={beat} stagger={stagger} /></Scene></Sequence>
-      <Sequence from={finale.from} durationInFrames={finale.duration}><Scene duration={finale.duration} enter="fade" last><Finale {...props} beat={beat} stagger={stagger} from={finale.from} duration={finale.duration} /></Scene></Sequence>
-      <Sequence durationInFrames={Math.min(court.duration, openAt + fps * 2)}><Doors openAt={openAt} /></Sequence>
-      {[middle.from, events.from, finale.from].map((at) => <LightLeak key={at} at={at} color={C.glow} strength={0.25} />)}
+      <Sequence from={gate.from} durationInFrames={gate.duration}><Scene duration={gate.duration} enter="fade"><Gate props={props} openAt={openAt} stagger={stagger} blessing={blessing} /></Scene></Sequence>
+      <Sequence from={middle.from} durationInFrames={middle.duration}>
+        <Scene duration={middle.duration} enter="zoom">
+          {photos.length >= 2 ? <HawaMahal photos={photos} beat={beat} stagger={stagger} duration={middle.duration} />
+            : hasPhotos ? <SheeshMahal props={props} src={photos[0]} duration={middle.duration} stagger={stagger} />
+              : <Monogram props={props} stagger={stagger} />}
+        </Scene>
+      </Sequence>
+      <Sequence from={events.from} durationInFrames={events.duration}><Scene duration={events.duration} enter="wipe"><Celebrations props={props} beat={beat} stagger={stagger} /></Scene></Sequence>
+      <Sequence from={finale.from} durationInFrames={finale.duration}><Scene duration={finale.duration} enter="fade" last><Finale props={props} beat={beat} stagger={stagger} from={finale.from} /></Scene></Sequence>
+      {[middle.from, events.from, finale.from].map((at) => <LightLeak key={at} at={at} color="#FFE2B0" strength={0.22} />)}
     </AbsoluteFill>
   );
 };
+
+/** Whole-screen photo card for the opening/closing couple photo and bride/groom portraits. */
+export const PinkCityPhotoScreen: React.FC<{src: string; name: string; role?: string}> = ({src, name, role}) => {
+  const frame = useCurrentFrame();
+  const enter = usePop(0, 200);
+  return (
+    <AbsoluteFill style={{background: PINK_SKY, fontFamily: montserrat}}>
+      <MarigoldDefs />
+      <PinkCityDefs />
+      <Stage>
+        <rect width={360} height={640} fill="url(#pcJaali)" opacity={0.2} />
+        <path d={cuspedArch(36, 64, 288, 410, 9, 0.34)} fill={PC.ivory} />
+        <JharokhaTop x={36} w={288} y={64} fill={PC.sand} />
+      </Stage>
+      <ArchPhoto src={src} x={50} y={78} w={260} h={390} lobes={9} frame={PC.sindoor} enter={enter} zoom={frame * 0.0006} />
+      <Stage><Swag x0={50} x1={310} y={112} sag={24} size={14} seed="ps" /></Stage>
+      <div style={{...centred(1460), padding: '0 110px', opacity: enter}}>
+        <div style={{fontFamily: script, fontSize: name.length > 24 ? 100 : 128, lineHeight: 1.1, color: PC.sindoor, overflowWrap: 'anywhere'}}>{name}</div>
+        {role ? <div style={{...caps(30, PC.maroon, 0.3), marginTop: 18}}>{role}</div> : null}
+      </div>
+      <RosePetals count={8} seed="ps" fromY={900} />
+    </AbsoluteFill>
+  );
+};
+

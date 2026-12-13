@@ -23,7 +23,7 @@ const Mark: React.FC = () => (
   </AbsoluteFill>
 );
 
-export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds', weddingPhotos: boolean | 'showcase' | 'marigold' = false): React.FC<P> {
+export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds', weddingPhotos: boolean | 'showcase' | 'marigold' | 'pink-city' = false): React.FC<P> {
   const Wrapped: React.FC<P> = (props) => {
     const {fps, durationInFrames} = useVideoConfig();
     const brand = props.closingBrand ?? 'invitavideos';
@@ -32,7 +32,7 @@ export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, na
     const finishWithFooter = weddingPhotos === 'showcase' && durationInFrames <= 20 * fps;
     const showBrandCard = !finishWithFooter && (usePhotoSequence || (nativeClosing !== 'both' && nativeClosing !== brand));
     return <AbsoluteFill>
-      {usePhotoSequence ? <WeddingPhotoSequence component={Component} props={props} endingFrames={showBrandCard ? outroFrames : 0} footer={finishWithFooter ? brand : undefined} mattePhotos={weddingPhotos === 'marigold'} /> : <Component {...props} />}
+      {usePhotoSequence ? <WeddingPhotoSequence component={Component} props={props} endingFrames={showBrandCard ? outroFrames : 0} footer={finishWithFooter ? brand : undefined} mattePhotos={weddingPhotos === 'marigold' || weddingPhotos === 'pink-city' ? weddingPhotos : undefined} /> : <Component {...props} />}
       {showBrandCard && <Sequence from={durationInFrames - outroFrames} durationInFrames={outroFrames}>
         <ClosingCard brand={brand} />
       </Sequence>}

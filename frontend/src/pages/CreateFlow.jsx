@@ -106,7 +106,7 @@ const EVENT_BY_ID = Object.fromEntries(EVENTS.map((event) => [event.id, event]))
 // defaults (served by /create-flow/config); this table is only the fallback
 // if that request fails.
 const FALLBACK_DEFAULT_LOOKS = {
-  wedding: { us: "circle-the-date" },
+  wedding: { us: "circle-the-date", muslim: "dreamwedds-emerald-nikah" },
 };
 const defaultLookFor = (event, audience, configured) =>
   configured?.[event.id]?.[audience] || configured?.[event.id]?.default || FALLBACK_DEFAULT_LOOKS[event.id]?.[audience] || event.defaultLook;

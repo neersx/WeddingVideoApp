@@ -451,12 +451,12 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "royal-palace",
         "id": "royal-palace",
         "name": "Royal Palace",
-        "desc": "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
+        "desc": "A Hindu wedding in Jaipur's Pink City: elephants salute at a palace gate under ॥ श्री गणेशाय नमः ॥, photos open in Hawa Mahal windows, a kalash for every event and diyas over a rangoli.",
         "category": "Wedding",
-        "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"],
-        "bg": "#0D3028",
-        "text": "#FFF4D6",
-        "font": "'Cormorant Garamond', serif",
+        "swatch": ["#E39880", "#B3202E", "#D9A94E", "#FFF8EC"],
+        "bg": "#E39880",
+        "text": "#5A0F1E",
+        "font": "'Playfair Display', serif",
         "isActive": True,
         "sortOrder": 70,
     },
@@ -2346,7 +2346,7 @@ DEFAULT_TEMPLATE_CULTURES = {
     "text-message": ["us"],
     "boarding-pass": ["us"],
     "marigold": ["indian"],
-    "royal-palace": ["indian", "muslim"],
+    "royal-palace": ["indian"],
     "royal-scroll": ["indian", "muslim"],
     "moonlit-garden": ["indian", "muslim"],
     "dreamwedds-royal-blush": ["indian"],
@@ -2373,7 +2373,10 @@ DEFAULT_TEMPLATE_CULTURES = {
 REPLACED_TEMPLATE_DESCRIPTIONS = {
     "engagement-glow": ("Moody purple-rose engagement invite with soft bokeh background, champagne typography and cinematic reveal.",),
     "ring-reveal": ("Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",),
-    "royal-palace": ("Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",),
+    "royal-palace": (
+        "Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",
+        "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
+    ),
 }
 
 
@@ -2404,6 +2407,15 @@ async def seed_default_templates():
                         updates[key] = template[key]
                 if (existing.get("settings") or {}).get("minImages") == 1:
                     updates["settings"] = {**existing["settings"], "minImages": 0}
+            if template["_id"] == "royal-palace":
+                # Redesigned from an emerald (Mughal) look to a Hindu Pink City one.
+                old_palette = {"bg": "#0D3028", "text": "#FFF4D6", "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"], "font": "'Cormorant Garamond', serif"}
+                for key, old_value in old_palette.items():
+                    if existing.get(key) == old_value:
+                        updates[key] = template[key]
+                facets = existing.get("facets") or {}
+                if sorted(facets.get("cultures") or []) == ["indian", "muslim"]:
+                    updates["facets"] = {**facets, "cultures": ["indian"]}
             existing_facets = updates.get("facets") or existing.get("facets") or {}
             if cultures and not existing_facets.get("cultures"):
                 updates["facets"] = {**existing_facets, "cultures": cultures}
@@ -3294,7 +3306,7 @@ CREATE_FLOW_EVENTS = [
 ]
 # Built-in defaults; admin choices are layered on top.
 DEFAULT_CREATE_FLOW_LOOKS = {
-    "wedding": {"default": "royal-palace", "us": "circle-the-date"},
+    "wedding": {"default": "royal-palace", "us": "circle-the-date", "muslim": "dreamwedds-emerald-nikah"},
     "engagement": {"default": "ring-reveal"},
     "birthday": {"default": "confetti-pop"},
 }

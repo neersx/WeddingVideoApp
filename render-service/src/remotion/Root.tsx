@@ -74,7 +74,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={withWatermark(component, ['Showcase', 'RingReveal', 'VelvetRing', 'EngagementGlow'].includes(id) ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : weddingPhotoTemplates.has(id))}
+        component={withWatermark(component, ['Showcase', 'RingReveal', 'VelvetRing', 'EngagementGlow'].includes(id) ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : id === 'RoyalPalace' ? 'pink-city' : weddingPhotoTemplates.has(id))}
         width={1080}
         height={1920}
         fps={FPS}
