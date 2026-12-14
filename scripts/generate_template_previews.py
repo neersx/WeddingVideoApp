@@ -19,8 +19,13 @@ Run against a local backend with auth disabled (nothing touches your data):
     python3 scripts/generate_template_previews.py            # all templates
     python3 scripts/generate_template_previews.py royal-palace boarding-pass
 
-Sample photos come from render-service/preview-assets/photos/*.jpg; replace
-them to change what photo templates show. Requires ffmpeg and cwebp.
+Demos use US/UK people, venues and wording. Templates tagged for Indian or
+Muslim audiences (facets.cultures) use Indian or Muslim names and ceremonies,
+never English names. Sample photos come from
+render-service/preview-assets/photos-us-uk: couple-*.jpg for weddings and
+engagements, person-*.jpg for birthdays. Without them, templates that look
+complete with no photo are rendered without one, and the rest are skipped.
+Requires ffmpeg and cwebp.
 """
 import hashlib
 import json
@@ -36,7 +41,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKEND = os.environ.get("PREVIEW_BACKEND", "http://localhost:8011")
-PHOTOS_DIR = ROOT / "render-service" / "preview-assets" / "photos"
+PHOTOS_DIR = ROOT / "render-service" / "preview-assets" / "photos-us-uk"
+# Looks that render mostly empty without photos (see NEEDS_PHOTO in CreateFlow.jsx).
+NEEDS_PHOTO = {"poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"}
 OUT_DIR = ROOT / "frontend" / "public" / "previews"
 MANIFEST = ROOT / "frontend" / "src" / "templatePreviews.json"
 CATEGORIES = {"Wedding", "DreamWedds", "Engagement", "Birthday"}
@@ -46,7 +53,7 @@ EVENT_COPY = {
     "Wedding": ("Together with their families, they invite you to celebrate the beginning of their forever.",
                 "The moment we've all been waiting for — {{brideFirstName}} & {{groomFirstName}} invite you to witness their wedding vows{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} in {{location}}{{/location}}."),
     "Engagement": ("Your presence would mean the world to us.",
-                   "{{brideFirstName}} & {{groomFirstName}} invite you to their engagement ceremony{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
+                   "{{brideFirstName}} & {{groomFirstName}} invite you to their engagement party{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
     "Birthday": ("Come celebrate a wonderful birthday filled with cake, music and memories!",
                  "You're invited to celebrate {{brideFirstName}}'s birthday{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} at {{location}}{{/location}}."),
 }
@@ -70,27 +77,31 @@ def upload(path: Path) -> str:
     return request("POST", "/api/upload", raw=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})["url"]
 
 
-def sample_for(template, form, photo_urls):
+def sample_for(template, form, couple_urls, person_urls):
     """Sample details that suit the template's event, audience and photo use."""
     category = template["category"] if template["category"] in EVENT_COPY else "Wedding"
-    cultures = (template.get("facets") or {}).get("cultures") or []
+    cultures = set((template.get("facets") or {}).get("cultures") or [])
     uses_photos = form["steps"]["photos"]["enabled"]
     durations = form["steps"]["details"]["durations"] or [20]
     duration = min((d for d in durations if d >= 15), default=min(durations))
     max_photos = int(form["steps"]["photos"]["imagesPerDuration"].get(str(duration)) or form["steps"]["photos"]["maxImages"] or 3)
     message, display = EVENT_COPY[category]
+    photo_urls = person_urls if category == "Birthday" else couple_urls
     sample = {"eventDate": "June 12, 2027", "message": message, "displayMessage": display, "durationInSeconds": duration,
               "photos": photo_urls[:max(0, min(3, max_photos))] if uses_photos else []}
     if template["id"] in {"ring-reveal", "velvet-ring", "engagement-glow"}:
-        sample.update(photos=[], couple={"partnerOne": "Aanya", "partnerTwo": "Kabir"}, eventDate="18 July 2027",
-                      venue={"name": "Gulab Bagh", "city": "Jaipur"}, schedule=[{"name": "Ring ceremony", "time": "6 PM"}])
+        sample.update(photos=[], couple={"partnerOne": "Olivia", "partnerTwo": "Ethan"}, eventDate="July 18, 2027",
+                      venue={"name": "The Rose Garden", "city": "Bath"}, schedule=[{"name": "Engagement party", "time": "6:00 PM"}])
     elif category == "Birthday":
-        sample.update(couple={"partnerOne": "Priya", "partnerTwo": ""}, venue={"name": "The Garden House", "city": "Austin"}, schedule=[])
-    elif sample["photos"]:  # the sample photos are of Richa & Neeraj
-        events = NIKAH_EVENTS if cultures == ["muslim"] else SOUTH_ASIAN_EVENTS if {"indian", "muslim"} & set(cultures) else US_EVENTS
-        sample.update(couple={"partnerOne": "Richa", "partnerTwo": "Neeraj"}, venue={"name": "The Leela Palace", "city": "Udaipur"}, schedule=events if category == "Wedding" else [])
+        sample.update(couple={"partnerOne": "James", "partnerTwo": ""}, venue={"name": "The Garden House", "city": "Austin"}, schedule=[])
+        if template["id"] == "confetti-pop":
+            sample["fields"] = {"firstName": "James", "age": 30}
+    elif {"indian", "muslim"} & cultures:
+        nikah = cultures == {"muslim"}
+        couple = {"partnerOne": "Ayesha", "partnerTwo": "Omar"} if nikah else {"partnerOne": "Richa", "partnerTwo": "Neeraj"}
+        sample.update(couple=couple, venue={"name": "The Stone Barn", "city": "Dorset"}, schedule=NIKAH_EVENTS if nikah else SOUTH_ASIAN_EVENTS)
     else:
-        sample.update(couple={"partnerOne": "Emma", "partnerTwo": "James"}, venue={"name": "", "city": "Charleston"}, schedule=US_EVENTS if category == "Wedding" else [])
+        sample.update(couple={"partnerOne": "Emily", "partnerTwo": "Jack"}, venue={"name": "The Stone Barn", "city": "Dorset"}, schedule=US_EVENTS if category == "Wedding" else [])
     return sample
 
 
@@ -136,7 +147,8 @@ def encode(mp4: bytes, template_id: str, duration: int):
 def main(only):
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
-    photo_urls = [upload(p) for p in sorted(PHOTOS_DIR.glob("*.jp*g"))]
+    couple_urls = [upload(p) for p in sorted(PHOTOS_DIR.glob("couple-*.jp*g"))]
+    person_urls = [upload(p) for p in sorted(PHOTOS_DIR.glob("person-*.jp*g"))]
     templates = [t for t in request("GET", "/api/templates") if t["category"] in CATEGORIES and t.get("isActive", True)]
     for template in templates:
         if only and template["id"] not in only:
@@ -144,7 +156,10 @@ def main(only):
         started = time.time()
         try:
             form = request("GET", f"/api/templates/{template['id']}/form")
-            sample = sample_for(template, form, photo_urls)
+            sample = sample_for(template, form, couple_urls, person_urls)
+            if template["id"] in NEEDS_PHOTO and not sample["photos"]:
+                print(f"- {template['id']:<28} skipped: needs sample photos in {PHOTOS_DIR.name}")
+                continue
             files = encode(render(template, sample), template["id"], sample["durationInSeconds"])
             manifest[template["id"]] = {**files, "duration": sample["durationInSeconds"]}
             size = sum((OUT_DIR / Path(f).name).stat().st_size for f in files.values()) // 1024
