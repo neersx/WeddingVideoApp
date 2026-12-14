@@ -598,7 +598,8 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "category": "Birthday",
         "style": "Cinematic Editorial",
         "duration": 30,
-        "maxImages": 4,
+        "maxImages": 3,
+        "settings": {"minImages": 1, "maxImages": 3, "durations": [10, 20, 30], "pricing": {"default": 0, "byDuration": {}}},
         "swatch": ["#0D0A09", "#2C1A15", "#D9AE65", "#FFF7EA"],
         "bg": "#2C1A15",
         "text": "#FFF7EA",
@@ -2079,6 +2080,14 @@ def _normalized_template_settings(document):
     settings["imagesPerDuration"] = {str(k): int(v) for k, v in raw_map.items() if str(v).strip()}
     if (document.get("_id") or document.get("id")) in {"marigold", "showcase", "dreamwedds-royal-blush"}:
         settings["maxImages"] = min(int(settings["maxImages"]), 4)
+        settings["imagesPerDuration"] = {
+            duration: min(limit, settings["maxImages"])
+            for duration, limit in settings["imagesPerDuration"].items()
+        }
+    # Golden Hour is laid out for one to three photos (GoldenHour.tsx).
+    if (document.get("_id") or document.get("id")) == "golden-hour":
+        settings["minImages"] = 1
+        settings["maxImages"] = settings["maxSlides"] = min(int(settings["maxImages"]), 3)
         settings["imagesPerDuration"] = {
             duration: min(limit, settings["maxImages"])
             for duration, limit in settings["imagesPerDuration"].items()
@@ -4581,6 +4590,10 @@ async def _create_render(
     # server-started renders (AI, unlock) set their own price.
     is_website_user = credit_override is None and not _is_native_client(user) and not _is_api_client(user)
     max_images = _max_images_for_duration(template_settings, req.durationInSeconds)
+    # Golden Hour is built around photos. Other looks have their own fallbacks,
+    # so the minimum is not enforced for them here.
+    if req.template == "golden-hour" and not req.photos:
+        raise HTTPException(status_code=400, detail="Add at least 1 photo for Golden Hour")
     if len(req.photos) > max_images:
         raise HTTPException(status_code=400, detail=f"At {req.durationInSeconds} seconds this template accepts at most {max_images} images")
 
