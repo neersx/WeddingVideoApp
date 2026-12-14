@@ -564,12 +564,13 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "confetti-pop",
         "id": "confetti-pop",
         "name": "Confetti Pop",
-        "desc": "Bright birthday invitation with balloons, falling confetti, bold party typography and a playful photo stack.",
+        "desc": "Balloon Pop birthday invite that adapts to the age: bouncy balloons, bunting and a candle blow-out for kids; gold disco and a champagne toast for grown-ups. One photo, or an illustrated backdrop.",
         "category": "Birthday",
         "swatch": ["#FF5A7A", "#FFD447", "#42C6D7", "#7454D8"],
         "bg": "#FFF6D8",
         "text": "#24213A",
-        "font": "'Outfit', sans-serif",
+        "font": "'Fredoka', sans-serif",
+        "settings": {"minImages": 0, "maxImages": 1, "age": True, "durations": [10, 20, 30], "pricing": {"default": 0, "byDuration": {}}},
         "isActive": True,
         "sortOrder": 10,
     },
@@ -824,6 +825,12 @@ def _format_month_year(value) -> str:
 CATEGORY_TYPES = ["invitation", "personal"]
 DEFAULT_CATEGORY_TYPE = "personal"
 
+# Only offered for templates whose settings enable "age" (see resolve_template_form).
+BIRTHDAY_AGE_FIELD = {
+    "key": "age", "type": "number", "label": "Turning (age)", "placeholder": "5", "maxLength": 3,
+    "help": "Shown as the big number. Ages 1–12 get the kids' party style.", "capability": "age",
+}
+
 DEFAULT_CATEGORY_DOCUMENTS = [
     {
         "_id": "wedding",
@@ -891,6 +898,7 @@ DEFAULT_CATEGORY_DOCUMENTS = [
             "fields": [
                 {"key": "firstName", "type": "text", "label": "First name", "placeholder": "Ava", "required": True},
                 {"key": "lastName", "type": "text", "label": "Last name", "placeholder": "Sharma"},
+                BIRTHDAY_AGE_FIELD,
                 {"key": "eventDate", "type": "date", "label": "Event date"},
                 {"key": "venueName", "type": "text", "label": "Venue", "placeholder": "The Grand Palace"},
                 {"key": "city", "type": "text", "label": "City", "placeholder": "Jaipur"},
@@ -2374,6 +2382,7 @@ REPLACED_TEMPLATE_DESCRIPTIONS = {
     "engagement-glow": ("Moody purple-rose engagement invite with soft bokeh background, champagne typography and cinematic reveal.",),
     "ring-reveal": ("Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",),
     "circle-the-date": ("Save-the-date: the wedding month builds in, the date is circled by hand, then bold editorial type lands on the beat.",),
+    "confetti-pop": ("Bright birthday invitation with balloons, falling confetti, bold party typography and a playful photo stack.",),
     "royal-palace": (
         "Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",
         "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
@@ -2419,6 +2428,22 @@ async def seed_default_templates():
                     existing_settings.pop("usesPhotos")
                     existing_settings["maxImages"] = max(2, int(existing_settings.get("maxImages") or 0))
                     updates["settings"] = existing_settings
+            if template["_id"] == "confetti-pop":
+                # Redesigned as "Balloon Pop": one optional photo; without it the
+                # template draws an illustrated backdrop.
+                existing_settings = dict(updates.get("settings") or existing.get("settings") or {})
+                if int(existing_settings.get("maxImages") or 0) != 1 or existing_settings.get("minImages") != 0:
+                    existing_settings["minImages"] = 0
+                    existing_settings["maxImages"] = 1
+                    existing_settings["maxSlides"] = 1
+                    existing_settings["imagesPerDuration"] = {str(k): 1 for k in (existing_settings.get("imagesPerDuration") or {})}
+                    existing_settings.pop("usesPhotos", None)
+                    updates["settings"] = _normalized_template_settings({"settings": existing_settings})
+                current_settings = updates.get("settings") or existing.get("settings") or {}
+                if "age" not in current_settings:
+                    updates["settings"] = {**current_settings, "age": True}
+                if existing.get("font") == "'Outfit', sans-serif":
+                    updates["font"] = template["font"]
             if template["_id"] == "royal-palace":
                 # Redesigned from an emerald (Mughal) look to a Hindu Pink City one.
                 old_palette = {"bg": "#0D3028", "text": "#FFF4D6", "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"], "font": "'Cormorant Garamond', serif"}
@@ -2521,6 +2546,12 @@ async def seed_default_categories():
     for category in DEFAULT_CATEGORY_DOCUMENTS:
         existing = await db.categories.find_one({"_id": category["_id"]})
         if existing:
+            # Add the age field to a Birthday form seeded before it existed.
+            fields = list((existing.get("form") or {}).get("fields") or [])
+            if category["_id"] == "birthday" and fields and not any(f.get("key") == "age" for f in fields):
+                after = next((i for i, f in enumerate(fields) if f.get("key") == "lastName"), len(fields) - 1)
+                fields.insert(after + 1, BIRTHDAY_AGE_FIELD)
+                await db.categories.update_one({"_id": "birthday"}, {"$set": {"form": {**existing["form"], "fields": fields}, "updated_at": now}})
             continue
         doc = dict(category)
         doc["created_at"] = now

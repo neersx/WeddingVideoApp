@@ -213,6 +213,9 @@ function useCreateFlow() {
 
   const [partnerOne, setPartnerOne] = useState("");
   const [partnerTwo, setPartnerTwo] = useState("");
+  // Birthday only: the age they're turning. Optional; templates use it for the
+  // big number and to pick a kids' or grown-up style (see ConfettiPop.tsx).
+  const [age, setAge] = useState("");
   const [date, setDate] = useState("");
   const [city, setCity] = useState("");
   const [venueName, setVenueName] = useState("");
@@ -269,6 +272,8 @@ function useCreateFlow() {
     [details],
   );
   const cost = costOf(duration);
+  // Only some birthday looks use the age; the server's form manifest says which.
+  const asksAge = Boolean(details?.fields?.some((field) => field.key === "age"));
   const insufficientCredits = cost > 0 && (walletBalance == null || walletBalance < cost);
   const maxPhotos = Number(photoCfg?.imagesPerDuration?.[String(duration)]) || photoCfg?.maxImages || 6;
   // Some looks (e.g. the text-message save-the-date) don't use photos at all.
@@ -441,6 +446,10 @@ function useCreateFlow() {
     setJobStatus("queued");
     try {
       const humanToken = await ensureHumanPass();
+      const ageNumber = asksAge ? parseInt(age, 10) : NaN;
+      const birthdayFields = ageNumber >= 1 && ageNumber <= 120
+        ? { firstName: partnerOne.trim(), lastName: partnerTwo.trim(), age: ageNumber }
+        : null;
       const namedPhotos = event.id === "wedding" && usesPhotos && maxPhotos > 1
         ? photos.filter(url => photoRoles[url]).map(url => ({ imageUrl: url, role: photoRoles[url] }))
         : [];
@@ -453,6 +462,7 @@ function useCreateFlow() {
         displayMessage: event.displayMessage,
         photos: usesPhotos ? photos : [],
         ...(namedPhotos.length ? { fields: { namedPhotos } } : {}),
+        ...(birthdayFields ? { fields: birthdayFields } : {}),
         musicId: musicId || null,
         schedule: ["wedding", "engagement"].includes(event.id) ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
         durationInSeconds: Number(duration) || 20,
@@ -483,7 +493,7 @@ function useCreateFlow() {
         refreshWallet();
       }
     }
-  }, [refreshWallet, template, partnerOne, partnerTwo, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [refreshWallet, template, partnerOne, partnerTwo, age, asksAge, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video" (or "Try it free" with a watermark): checks everything in
   // the order the person would fix it.
@@ -594,6 +604,7 @@ function useCreateFlow() {
     setMessageTouched(false);
     setPartnerOne("");
     setPartnerTwo("");
+    setAge("");
     setDate("");
     setCity("");
     setVenueName("");
@@ -605,9 +616,9 @@ function useCreateFlow() {
   return {
     renderMeta, setRenderMeta,
     user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
-    partnerOne, partnerTwo, date, city, venueName, message, schedule, duration, durations, photos, photoRoles, setPhotoRoles, uploading, musicId,
+    partnerOne, partnerTwo, age, asksAge, date, city, venueName, message, schedule, duration, durations, photos, photoRoles, setPhotoRoles, uploading, musicId,
     cost, costOf, insufficientCredits, freePreviewLeft, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
-    setPartnerOne, setPartnerTwo, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
+    setPartnerOne, setPartnerTwo, setAge, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
     setMusicId: (value) => { setMusicId(value); setMusicTouched(true); },
     chooseEvent, goToStep, uploadPhotos, basicsError, create, createPreview, unlockPreview, reset, ensureHumanPass, handleTopUpSuccess, setResumeAfterTopUp,
@@ -784,6 +795,13 @@ function BasicsSection({ f }) {
           <input className={inputClass} value={f.city} onChange={(e) => f.setCity(e.target.value)} placeholder="Austin" autoComplete="off" maxLength={60} data-testid="city-input" />
         </Field>
       </div>
+      {f.asksAge && (
+        <Field label="Turning" optional>
+          <input type="number" inputMode="numeric" min={1} max={120} className={inputClass} value={f.age}
+            onChange={(e) => f.setAge(e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="5" data-testid="age-input" />
+          <span className="mt-0.5 block text-xs text-[#9B8598]">Shown as the big number. Ages 1–12 get the kids' party style.</span>
+        </Field>
+      )}
     </div>
   );
 }

@@ -156,17 +156,21 @@ export function DynamicForm({ schema, template, relationships, values, onChange,
             </View>
           );
         }
-        // text / textarea
+        // text / textarea / number
+        const numeric = f.type === 'number';
         return (
-          <Field
-            key={f.key}
-            label={`${f.label}${f.required ? ' *' : ''}`}
-            value={value}
-            onChangeText={(v) => onChange(f.key, v)}
-            placeholder={f.placeholder || ''}
-            multiline={f.type === 'textarea'}
-            maxLength={f.maxLength}
-          />
+          <View key={f.key}>
+            <Field
+              label={`${f.label}${f.required ? ' *' : ''}`}
+              value={value}
+              onChangeText={(v) => onChange(f.key, numeric ? v.replace(/\D/g, '') : v)}
+              placeholder={f.placeholder || ''}
+              multiline={f.type === 'textarea'}
+              keyboardType={numeric ? 'number-pad' : 'default'}
+              maxLength={f.maxLength}
+            />
+            {f.help ? <Text style={styles.helper}>{f.help}</Text> : null}
+          </View>
         );
       })}
     </>
