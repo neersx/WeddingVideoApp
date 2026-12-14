@@ -106,6 +106,13 @@ const Montage: React.FC<{photos: string[]; duration: number; stagger: number}> =
   );
 };
 
+/** Holds a card under the next one, optionally fading it away from frame `from`. */
+const Leaving: React.FC<{from: number; over: number; fade: boolean; children: React.ReactNode}> = ({from, over, fade, children}) => {
+  const frame = useCurrentFrame();
+  const opacity = fade ? interpolate(frame, [from, from + over], [1, 0], clamp) : 1;
+  return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
+};
+
 /** One full card per photo; four photos end on a two-up montage. */
 const Photos: React.FC<{photos: string[]; duration: number; beats: number[]; stagger: number; title?: string}> = ({photos, duration, beats, stagger, title}) => {
   const {fps} = useVideoConfig();
@@ -126,11 +133,16 @@ const Photos: React.FC<{photos: string[]; duration: number; beats: number[]; sta
       {parts.map((part, i) => {
         const length = Math.max(1, cuts[i + 1] - cuts[i]);
         const pace = Math.min(stagger, Math.max(2, Math.round(length / 12)));
+        // Stay on screen while the next card slides in, so the cut is never blank.
+        const overlap = i < parts.length - 1 ? Math.round(fps * 0.6) : 0;
+        const montageNext = parts[i + 1]?.photos.length > 1;
         return (
-          <Sequence key={i} from={cuts[i]} durationInFrames={length}>
-            {part.photos.length > 1
-              ? <Montage photos={part.photos} duration={length} stagger={pace} />
-              : <PhotoCard src={part.photos[0]} duration={length} index={i} caption={CAPTIONS[i]} title={i === 0 ? title : undefined} stagger={pace} />}
+          <Sequence key={i} from={cuts[i]} durationInFrames={length + overlap}>
+            <Leaving from={length} over={Math.max(1, overlap)} fade={montageNext}>
+              {part.photos.length > 1
+                ? <Montage photos={part.photos} duration={length} stagger={pace} />
+                : <PhotoCard src={part.photos[0]} duration={length} index={i} caption={CAPTIONS[i]} title={i === 0 ? title : undefined} stagger={pace} />}
+            </Leaving>
           </Sequence>
         );
       })}
