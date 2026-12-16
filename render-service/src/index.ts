@@ -7,6 +7,7 @@ import {bundle} from '@remotion/bundler';
 import {renderMedia, selectComposition} from '@remotion/renderer';
 import {rhythmForVideo} from './rhythm/analyze';
 import {DREAMWEDDS_COMPOSITION_BY_TEMPLATE} from './templates/dreamwedds/catalog';
+import {checkStory, planFor, storyExamples, storySpec} from './templates/dreamwedds/ai/spec';
 
 const PORT = Number(process.env.PORT || 4001);
 const BROWSER = process.env.BROWSER_EXECUTABLE || null;
@@ -266,6 +267,24 @@ app.get('/jobs/:id/video', (req, res) => {
   res.setHeader('Content-Type', 'video/mp4');
   res.setHeader('Content-Length', stat.size);
   fs.createReadStream(job.outputPath).pipe(res);
+});
+
+// AI Story: the vocabulary, sample scripts and checks the backend's AI
+// director uses, so what it asks Claude for is exactly what renders here.
+app.get('/ai-story/spec', (_req, res) => {
+  res.json({spec: storySpec(), examples: storyExamples()});
+});
+
+app.post('/ai-story/plan', (req, res) => {
+  const plan = planFor(req.body?.facts);
+  if (!plan) return res.status(400).json({error: 'facts need bride, groom and events'});
+  res.json({plan});
+});
+
+app.post('/ai-story/check', (req, res) => {
+  const result = checkStory(req.body?.facts, req.body?.script);
+  if (!result) return res.status(400).json({error: 'facts need bride, groom and events'});
+  res.json(result);
 });
 
 app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {

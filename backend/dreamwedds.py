@@ -248,3 +248,130 @@ def dreamwedds_ai_inputs(payload: Mapping[str, Any]) -> Dict[str, Any]:
         "weddingId": (fields.get("dreamwedds") or {}).get("weddingId"),
         "customMusicUrl": base.get("customMusicUrl"),
     }
+
+
+# ───────────────────────── AI Story (AI-designed video) ─────────────────────────
+
+_US_COUNTRIES = {"united states", "united states of america", "usa", "us", "america"}
+
+
+def _parse_when(value: Any) -> Optional[datetime]:
+    raw = _clean(value)
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _story_date(moment: Optional[datetime], us: bool) -> str:
+    """"Friday, 12 February 2027" (US: "Friday, February 12, 2027")."""
+    if not moment:
+        return ""
+    return f"{moment:%A}, {moment:%B} {moment.day}, {moment.year}" if us else f"{moment:%A}, {moment.day} {moment:%B} {moment.year}"
+
+
+def _story_time(start: Optional[datetime], event_date: Optional[datetime], raw_time: str) -> str:
+    """"10:30 AM" from the start time, else the event date's time when it isn't midnight."""
+    moment = start or (event_date if event_date and (event_date.hour or event_date.minute) else None)
+    if moment:
+        return f"{moment.hour % 12 or 12}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}"
+    parsed = _parse_when(raw_time)
+    if parsed:
+        return _story_time(parsed, None, "")
+    return raw_time[:20]
+
+
+def _story_photo(value: Any) -> Optional[Dict[str, Any]]:
+    """A photo for AI Story: https only, with an optional focus point and zoom."""
+    if isinstance(value, Mapping):
+        url = _clean(value.get("url") or value.get("imageUrl"))
+        extra = {key: value[key] for key in ("focusX", "focusY", "zoom") if isinstance(value.get(key), (int, float))}
+    else:
+        url, extra = _clean(value), {}
+    if not url.lower().startswith("https://") or len(url) > 1000:
+        return None
+    return {"url": url, **extra}
+
+
+def dreamwedds_story_facts(payload: Mapping[str, Any]) -> Dict[str, Any]:
+    """Facts and design context for an AI Story video from a DreamWedds payload.
+
+    Facts (names, events, photos, website) go to the renderer as they are; the
+    AI never writes them. Context (tradition, country, season) only guides the
+    design. Photos: one couple, one bride and one groom photo, from
+    ``storyPhotos`` when given, otherwise from the wedding itself.
+    """
+    base = normalize_dreamwedds_request(payload)
+    wrapped_wedding = payload.get("wedding")
+    wedding = wrapped_wedding if isinstance(wrapped_wedding, Mapping) else payload
+    country = _clean(payload.get("country") or wedding.get("country"))
+    us = country.lower() in _US_COUNTRIES
+    details = base["fields"]["dreamwedds"]
+
+    rows = [row for row in (wedding.get("weddingEvents") or []) if isinstance(row, Mapping) and row.get("isActive", True)]
+    rows.sort(key=lambda row: _clean(row.get("startTime")) or _clean(row.get("eventDate")))
+    primary_index = next((i for i, row in enumerate(rows) if row.get("isPrimary")), None)
+    events = []
+    for i, row in enumerate(rows):
+        venue = row.get("venue") if isinstance(row.get("venue"), Mapping) else {}
+        event_date, start = _parse_when(row.get("eventDate")), _parse_when(row.get("startTime"))
+        event = {
+            "name": _clean(row.get("title"))[:60] or "Wedding Celebration",
+            "date": _story_date(start or event_date, us),
+            "time": _story_time(start, event_date, _clean(row.get("eventTime"))),
+            "venue": _clean(venue.get("name"))[:80],
+            "city": _clean(venue.get("city"))[:60],
+        }
+        if i == primary_index:
+            event["isMain"] = True
+        events.append({key: value for key, value in event.items() if value != ""})
+    if not events:
+        wedding_date = _parse_when(base.get("eventDate"))
+        events.append({key: value for key, value in {
+            "name": "Wedding Celebration", "date": _story_date(wedding_date, us),
+            "venue": (base.get("venue") or {}).get("name", ""), "city": (base.get("venue") or {}).get("city", ""), "isMain": True,
+        }.items() if value != ""})
+
+    chosen = payload.get("storyPhotos") if isinstance(payload.get("storyPhotos"), Mapping) else {}
+    selected = [item.get("imageUrl") if isinstance(item, Mapping) else item for item in payload.get("images") or []] if isinstance(payload.get("images"), list) else []
+    candidates = {
+        "couple": chosen.get("couple") or (selected[0] if selected else None) or (base.get("photos") or [None])[0],
+        "bride": chosen.get("bride") or details["bride"]["imageUrl"],
+        "groom": chosen.get("groom") or details["groom"]["imageUrl"],
+    }
+    photos = {role: photo for role, photo in ((role, _story_photo(value)) for role, value in candidates.items()) if photo}
+    # The same picture twice (a banner reused as a portrait) shows once, as the couple.
+    seen = set()
+    for role in ("couple", "bride", "groom"):
+        if role in photos:
+            if photos[role]["url"] in seen:
+                photos.pop(role)
+            else:
+                seen.add(photos[role]["url"])
+
+    website = _clean(payload.get("websiteUrl") or wedding.get("websiteUrl"))
+    website = website.removeprefix("https://").removeprefix("http://").rstrip("/")[:80]
+    facts: Dict[str, Any] = {
+        "bride": base["couple"]["partnerOne"][:60],
+        "groom": base["couple"]["partnerTwo"][:60],
+        "events": events[:12],
+        "photos": photos,
+    }
+    if website:
+        facts["websiteUrl"] = website
+    main = next((row for row in rows if row.get("isPrimary")), rows[0] if rows else {})
+    main_date = _parse_when(main.get("startTime")) or _parse_when(main.get("eventDate")) or _parse_when(base.get("eventDate"))
+    context = {
+        "country": country,
+        "culture": _clean(payload.get("weddingCulture") or wedding.get("weddingCulture")),
+        "tradition": _clean(payload.get("weddingTradition") or wedding.get("weddingTradition") or wedding.get("weddingStyle")),
+        "month": f"{main_date:%B}" if main_date else "",
+        "styleWish": _clean(payload.get("styleWish") or payload.get("note"))[:200],
+        "spelling": "US" if us else "UK",
+    }
+    return {
+        "facts": facts, "context": context, "weddingId": details.get("weddingId"),
+        "customMusicUrl": base.get("customMusicUrl"),
+    }

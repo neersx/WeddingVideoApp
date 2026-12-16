@@ -159,8 +159,7 @@ in `backend`.
 `dreamwedds-ai-story` / `DreamWeddsAiStory` plays a scene script designed by the
 AI. Code is in `render-service/src/templates/dreamwedds/ai/`; the plan is
 DreamWeddsManager's `docs/ai-invitation-video-plan.md`. Phase 1 (the renderer)
-is built; the AI director that writes scripts is Phase 2, so the backend does not
-send `aiStory` yet.
+and Phase 2 (the Claude designer, below) are built.
 
 Send it as a top-level `aiStory` object with two parts:
 
@@ -193,6 +192,41 @@ cd render-service
 npm run test:ai-story
 npm run render:ai-samples -- --out /tmp/ai-story [--video] [--only uk-winter-garden]
 ```
+
+### Requesting one (DreamWedds partner API)
+
+`POST /api/integrations/dreamwedds/ai-renders` with `"mode": "story"` and the
+usual DreamWedds wedding payload. Optional extras: `country`, `weddingTradition`,
+`websiteUrl`, `styleWish` (a preference, never instructions) and
+`storyPhotos: {couple, bride, groom}` (https links or `{url, focusX, focusY, zoom}`;
+otherwise the wedding's banner and bride/groom portraits are used). Free for the
+partner; the AI cost is logged in Admin → AI videos (mode "AI Story").
+
+How it works (`backend/ai/story_director.py`):
+
+1. `dreamwedds_story_facts` (`backend/dreamwedds.py`) builds the facts: names,
+   events in order with display dates ("Friday, 12 February 2027", US style for
+   the United States) and times from `startTime`, venues, photos, website.
+2. The render service gives the vocabulary, worked examples and scene plan
+   (`GET /ai-story/spec`, `POST /ai-story/plan`), so Claude is asked for exactly
+   what renders.
+3. Claude (Admin → AI videos → AI Story model, default Sonnet 5.5, effort medium)
+   writes the script as schema-constrained JSON, with the two closest samples as
+   examples. The wire format has flat art (no groups) and name/value attributes:
+   nested groups made the structured-output grammar too large to compile.
+4. `POST /ai-story/check` runs `normalizeStory`; the repairs are logged.
+5. The `dreamwedds-ai-story` template renders it (inactive template, category
+   "DreamWedds AI", so it is never listed or picked by the template planner).
+
+If Claude is not configured, over budget or fails, the closest hand-written
+sample design is used, so a video is never blocked. Guidance is versioned
+separately from the template planner's (Admin → AI videos → Prompt guidance →
+AI Story designer); the fixed rules in `story_director.py` always apply.
+
+Measured on Sonnet 5.5 (December 2026): a London wedding with 2 events took 27 s
+and 4.7k output tokens; a Jaipur wedding with 5 events took 38 s, 28k input and
+7.6k output tokens. Without a cache write that is about $0.07 to $0.13 per video
+(the Hindu example is the largest input). Both designs needed no repairs.
 
 ## Add another culture or design
 

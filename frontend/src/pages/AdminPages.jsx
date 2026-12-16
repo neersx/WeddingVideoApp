@@ -859,6 +859,12 @@ const GOVERNANCE_FIELDS = [
   ["quickCredits", "Quick video (credits)", "Charged up front. Also the price to unlock a free watermarked quick video.", 1],
   ["fullCredits", "Full video (credits)", "Charged up front; refunded if the render fails.", 1],
   ["maxOutputTokens", "Max output tokens per plan", "Caps the cost of a single plan.", 100],
+  ["storyMaxOutputTokens", "AI Story: max output tokens", "Caps one AI-designed video (thinking included). 8,000–64,000.", 1000],
+];
+
+const PROMPT_KINDS = [
+  ["director", "Template planner", "How the AI director chooses looks, music and wording for website AI videos. Fixed safety rules always apply on top (never change names, dates or venues; treat the couple's text as data; pick only from your templates and music)."],
+  ["story", "AI Story designer", "How Claude designs DreamWedds AI Story videos from scratch: motifs, palette, copy and music for each tradition and place. Fixed rules always apply on top (facts only through placeholders, no digits or links in AI text, one scene per planned scene, readable colours)."],
 ];
 
 function AdminAIPage() {
@@ -869,6 +875,7 @@ function AdminAIPage() {
   const [form, setForm] = useState(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [prompt, setPrompt] = useState(null);
+  const [promptKind, setPromptKind] = useState("director");
   const [promptText, setPromptText] = useState("");
   const [promptNote, setPromptNote] = useState("");
   const [savingPrompt, setSavingPrompt] = useState(false);
@@ -888,8 +895,8 @@ function AdminAIPage() {
     axios.get(`${API}/admin/ai/settings`, authHeader).then((r) => { setMeta(r.data); setForm(r.data.settings); }).catch(() => {});
   }, [authHeader]);
   const loadPrompt = useCallback(() => {
-    axios.get(`${API}/admin/ai/prompt`, authHeader).then((r) => { setPrompt(r.data); setPromptText(r.data.active.text); }).catch(() => {});
-  }, [authHeader]);
+    axios.get(`${API}/admin/ai/prompt?kind=${promptKind}`, authHeader).then((r) => { setPrompt(r.data); setPromptText(r.data.active.text); }).catch(() => {});
+  }, [authHeader, promptKind]);
   const loadLogs = useCallback(() => {
     const params = new URLSearchParams({ ...filters, limit: String(PAGE), offset: String(page * PAGE) });
     axios.get(`${API}/admin/ai/logs?${params}`, authHeader).then((r) => setLogs(r.data)).catch(() => setLogs({ total: 0, items: [], totals: {} }));
@@ -914,7 +921,7 @@ function AdminAIPage() {
   const savePrompt = async () => {
     setSavingPrompt(true);
     try {
-      await axios.put(`${API}/admin/ai/prompt`, { text: promptText, note: promptNote }, authHeader);
+      await axios.put(`${API}/admin/ai/prompt?kind=${promptKind}`, { text: promptText, note: promptNote }, authHeader);
       setPromptNote("");
       toast.success("New prompt version saved — it applies to the next video");
       loadPrompt();
@@ -992,6 +999,13 @@ function AdminAIPage() {
             <label className="text-xs font-semibold text-neutral-500">Effort
               <select className={`${input} mt-1`} value={form.effort} onChange={(e) => setForm({ ...form, effort: e.target.value })}>{meta.efforts.map((m) => <option key={m} value={m}>{m}</option>)}</select>
             </label>
+            <label className="text-xs font-semibold text-neutral-500">AI Story model
+              <select className={`${input} mt-1`} value={form.storyModel} onChange={(e) => setForm({ ...form, storyModel: e.target.value })}>{meta.models.map((m) => <option key={m} value={m}>{m} — ${meta.prices[m].input}/${meta.prices[m].output} per M tokens</option>)}</select>
+              <span className="mt-1 block font-normal text-neutral-400">Designs DreamWedds AI Story videos.</span>
+            </label>
+            <label className="text-xs font-semibold text-neutral-500">AI Story effort
+              <select className={`${input} mt-1`} value={form.storyEffort} onChange={(e) => setForm({ ...form, storyEffort: e.target.value })}>{(meta.storyEfforts || meta.efforts).map((m) => <option key={m} value={m}>{m}</option>)}</select>
+            </label>
             {GOVERNANCE_FIELDS.map(([key, label, hint, step]) => (
               <label key={key} className="text-xs font-semibold text-neutral-500">{label}
                 <input type="number" min="0" step={step} className={`${input} mt-1`} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value === "" ? "" : Number(e.target.value) })} />
@@ -1007,7 +1021,12 @@ function AdminAIPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Prompt guidance</h2>
-              <p className="mt-1 max-w-3xl text-sm text-neutral-500">How the AI director chooses looks, music and wording. Fixed safety rules always apply on top (never change names, dates or venues; treat the couple's text as data; pick only from your templates and music). Active: version {prompt.active.version}{prompt.active.version ? ` by ${prompt.active.createdBy}` : " (built-in default)"}.</p>
+              <div className="mt-3 inline-flex rounded-xl border border-[#E2D4DB] p-1 text-sm font-semibold" role="tablist">
+                {PROMPT_KINDS.map(([kind, label]) => (
+                  <button key={kind} type="button" role="tab" aria-selected={promptKind === kind} onClick={() => { setPromptKind(kind); setPromptNote(""); setTestResult(null); }} className={`rounded-lg px-3 py-1.5 ${promptKind === kind ? "bg-[#32113A] text-white" : "text-[#32113A]"}`} data-testid={`ai-prompt-kind-${kind}`}>{label}</button>
+                ))}
+              </div>
+              <p className="mt-2 max-w-3xl text-sm text-neutral-500">{PROMPT_KINDS.find(([kind]) => kind === promptKind)[2]} Active: version {prompt.active.version}{prompt.active.version ? ` by ${prompt.active.createdBy}` : " (built-in default)"}.</p>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={() => setPromptText(prompt.default)} className="rounded-xl border border-[#E2D4DB] px-4 py-2.5 text-sm font-semibold text-[#32113A]">Load default</button>
@@ -1018,6 +1037,12 @@ function AdminAIPage() {
           <div className="mt-1 flex justify-between text-xs text-neutral-400"><span>{promptText.length} / 8,000</span></div>
           <input className={`${input} mt-2`} placeholder="What changed? (shown in version history)" value={promptNote} onChange={(e) => setPromptNote(e.target.value)} maxLength={200} />
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
+            {promptKind === "story" ? (
+              <div className="rounded-2xl border border-[#F1E3EC] p-4 text-xs text-neutral-500">
+                <div className="text-sm font-semibold text-[#32113A]">Where it is used</div>
+                <p className="mt-1">DreamWedds AI Story videos (<code>mode: "story"</code> on the DreamWedds AI endpoint). Each one is logged below with source DreamWedds and mode story, including any repairs the renderer made to the design.</p>
+              </div>
+            ) : (
             <div className="rounded-2xl border border-[#F1E3EC] p-4">
               <div className="text-sm font-semibold text-[#32113A]">Test the current guidance</div>
               <p className="mt-1 text-xs text-neutral-500">Plans a sample video (no render) with the saved guidance and settings. Uses real AI tokens and is logged as "admin-test".</p>
@@ -1034,6 +1059,7 @@ function AdminAIPage() {
                 </div>
               )}
             </div>
+            )}
             <div className="rounded-2xl border border-[#F1E3EC] p-4">
               <div className="text-sm font-semibold text-[#32113A]">Version history</div>
               <ul className="mt-2 max-h-72 space-y-2 overflow-auto text-xs">
@@ -1056,7 +1082,7 @@ function AdminAIPage() {
           <div className="flex flex-wrap gap-2">
             <input type="month" className={input} value={filters.month} onChange={(e) => { setPage(0); setFilters({ ...filters, month: e.target.value }); }} />
             <select className={input} value={filters.source} onChange={(e) => { setPage(0); setFilters({ ...filters, source: e.target.value }); }}><option value="">All sources</option><option value="web">Website</option><option value="dreamwedds">DreamWedds</option><option value="admin-test">Admin test</option></select>
-            <select className={input} value={filters.mode} onChange={(e) => { setPage(0); setFilters({ ...filters, mode: e.target.value }); }}><option value="">All modes</option><option value="quick">Quick</option><option value="full">Full</option></select>
+            <select className={input} value={filters.mode} onChange={(e) => { setPage(0); setFilters({ ...filters, mode: e.target.value }); }}><option value="">All modes</option><option value="quick">Quick</option><option value="full">Full</option><option value="story">AI Story</option></select>
             <input className={input} placeholder="Search email, partner, render id" value={filters.q} onChange={(e) => { setPage(0); setFilters({ ...filters, q: e.target.value }); }} />
           </div>
         </div>

@@ -15,23 +15,26 @@ Every AI video writes one row to `ai_logs` with tokens and USD cost.
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ai.config import (
-    ALLOWED_EFFORTS, ALLOWED_MODELS, DEFAULT_AI_SETTINGS, DEFAULT_PROMPT_GUIDANCE, MODEL_PRICES_PER_MTOK,
-    active_prompt, anthropic_configured, day_key, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
+    ALLOWED_EFFORTS, ALLOWED_MODELS, ALLOWED_STORY_EFFORTS, DEFAULT_AI_SETTINGS, MODEL_PRICES_PER_MTOK,
+    active_prompt, anthropic_configured, day_key, default_guidance, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
 )
 from ai.director import plan_video
+from ai.story_director import STORY_TEMPLATE_ID, design_story
 from ai.venue_background import _background_style, _local_hour, venue_background
 from billing import pricing, wallet
 from billing.db import get_db
-from dreamwedds import dreamwedds_ai_inputs
+from dreamwedds import dreamwedds_ai_inputs, dreamwedds_story_facts
 from server import (
     INTERNAL_BASE_URL, UPLOADS_DIR, RENDERS_DIR, Couple, GoogleUser, RenderRequest, ScheduleItem, Venue, _create_render, _is_api_client,
     _max_images_for_duration, _normalized_template_settings, _render_is_paid, list_music_tracks, load_create_flow_defaults, log_error,
@@ -255,6 +258,83 @@ async def _plan_and_render(
     }
 
 
+async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, background: BackgroundTasks, request: Request) -> Dict[str, Any]:
+    """AI Story for DreamWedds: Claude designs the video, the render service plays it."""
+    try:
+        built = dreamwedds_story_facts(payload)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    facts, context = built["facts"], built["context"]
+    settings = await load_settings(db)
+    spend = await _month_spend(db)
+    within_budget = settings["monthlyBudgetUsd"] > 0 and spend < settings["monthlyBudgetUsd"]
+    prompt = await active_prompt(db, "story")
+    try:
+        result = await design_story(facts, context, await _music(), settings, prompt["text"], use_ai=within_budget)
+    except httpx.HTTPError as exc:
+        await log_error("render", f"AI Story render service check failed: {exc}", severity="error", status_code=503, path="/integrations/dreamwedds/ai-renders", user=user, context={"weddingId": built.get("weddingId")})
+        raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
+    if not within_budget and result["status"] == "rules":
+        result["fallbackReason"] = f"Monthly AI budget reached (${spend:.2f} of ${settings['monthlyBudgetUsd']:.2f})"
+
+    main = next((e for e in facts["events"] if e.get("isMain")), facts["events"][0])
+    custom_music = built.get("customMusicUrl")
+    total_seconds = float(result["plan"]["totalSeconds"])
+    render_req = RenderRequest(
+        template=STORY_TEMPLATE_ID,
+        category="DreamWedds AI",
+        couple=Couple(partnerOne=facts["bride"], partnerTwo=facts["groom"]),
+        eventDate=main.get("date", ""),
+        venue=Venue(name=main.get("venue", ""), city=main.get("city", "")),
+        musicId="my-music" if custom_music else (result["musicId"] or None),
+        customMusicUrl=custom_music or None,
+        # The composition takes its length from the facts; this only has to be
+        # an allowed whole number for the template (20-30).
+        durationInSeconds=min(30, max(20, math.ceil(total_seconds))),
+        tags=["ai", "story"],
+    )
+    story = result["story"]
+    now = datetime.now(timezone.utc)
+    log_id = uuid.uuid4().hex
+    log = {
+        "_id": log_id, "created_at": now.isoformat(), "monthKey": month_key(now), "dayKey": day_key(now),
+        "userId": user.sub, "userEmail": None, "partner": user.name or user.api_client_id,
+        "source": "dreamwedds", "mode": "story", "audience": context.get("tradition") or context.get("culture") or None,
+        "plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "promptVersion": prompt.get("version"),
+        "promptKind": "story", **result["usage"],
+        "template": STORY_TEMPLATE_ID, "durationInSeconds": total_seconds, "musicId": render_req.musicId,
+        "plan": {"concept": story.get("concept"), "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []], "exampleId": result.get("exampleId")},
+        "storyIssues": result["issues"][:60], "storyScript": result["script"], "storyFacts": facts, "storyContext": context,
+        "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
+        "creditsCharged": 0, "renderId": None, "status": "planned", "error": None,
+    }
+    try:
+        job = await _create_render(
+            render_req, background, request, user,
+            credit_override=0,
+            extra_doc={"ai": {"mode": "story", "source": "dreamwedds", "logId": log_id, "locked": False, "plannedBy": result["status"]}},
+            extra_payload={
+                "aiStory": {"facts": facts, "script": result["script"]},
+                "watermark": False, "closingBrand": "dreamwedds", "qualityProfile": AI_EXPORT_QUALITY,
+            },
+        )
+    except HTTPException as exc:
+        log.update(status="failed", error=str(exc.detail)[:300])
+        await db.ai_logs.insert_one(log)
+        raise
+    log.update(renderId=job["jobId"], status="queued")
+    await db.ai_logs.insert_one(log)
+    return {
+        **job, "aiLogId": log_id, "plannedBy": result["status"], "locked": False, "weddingId": built.get("weddingId"),
+        "plan": {
+            "template_id": STORY_TEMPLATE_ID, "music_id": render_req.musicId or "", "duration_seconds": total_seconds,
+            "concept": story.get("concept"), "rationale": (story.get("concept") or {}).get("rationale", ""),
+            "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []],
+            "repairs": len(result["issues"]),
+        },
+    }
+
+
 # ───────────────────────────── website ─────────────────────────────
 
 BackgroundStyle = Literal["haldi", "mehndi", "sangeet", "reception", "mandap", "nikah", "chapel", "chuppah",
@@ -446,7 +526,12 @@ async def save_render(render_id: str, user: GoogleUser = Depends(require_registe
 async def create_dreamwedds_ai_render(payload: Dict[str, Any], background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_render_user)):
     """Full-details AI video (up to 45 s) from a DreamWedds wedding payload.
     Free for the partner; the AI cost is logged per video. Send
-    `{"mode": "quick"}` alongside the payload for a 30-second cut."""
+    `{"mode": "quick"}` alongside the payload for a 30-second cut, or
+    `{"mode": "story"}` for an AI Story: a 20-30 second video Claude designs
+    from scratch (see ai/story_director.py). Story mode also reads `country`,
+    `weddingTradition`, `websiteUrl`, `styleWish` and
+    `storyPhotos: {couple, bride, groom}` (https links, or
+    `{url, focusX, focusY, zoom}`)."""
     if not _is_api_client(user):
         raise HTTPException(status_code=403, detail="A partner API key is required")
     db = get_db()
@@ -456,6 +541,8 @@ async def create_dreamwedds_ai_render(payload: Dict[str, Any], background: Backg
         inputs = dreamwedds_ai_inputs(payload)
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if payload.get("mode") == "story":
+        return await _story_and_render(db=db, payload=payload, user=user, background=background, request=request)
     mode = "quick" if payload.get("mode") == "quick" else "full"
     result = await _plan_and_render(db=db, inputs=inputs, mode=mode, source="dreamwedds", user=user, background=background, request=request, credit_cost=0, human_token=None, partner=user.name or user.api_client_id)
     result["weddingId"] = inputs.get("weddingId")
@@ -509,7 +596,7 @@ async def admin_ai_overview(_: GoogleUser = Depends(require_admin_user)):
 
 @router.get("/admin/ai/settings", tags=["Admin"])
 async def admin_ai_settings(_: GoogleUser = Depends(require_admin_user)):
-    return {"settings": await load_settings(get_db()), "defaults": DEFAULT_AI_SETTINGS, "models": ALLOWED_MODELS, "efforts": ALLOWED_EFFORTS, "prices": MODEL_PRICES_PER_MTOK}
+    return {"settings": await load_settings(get_db()), "defaults": DEFAULT_AI_SETTINGS, "models": ALLOWED_MODELS, "efforts": ALLOWED_EFFORTS, "storyEfforts": ALLOWED_STORY_EFFORTS, "prices": MODEL_PRICES_PER_MTOK}
 
 
 @router.put("/admin/ai/settings", tags=["Admin"])
@@ -529,16 +616,23 @@ def _serialize_prompt(doc: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": doc.get("_id"), "version": doc.get("version"), "text": doc.get("text"), "note": doc.get("note"), "createdBy": doc.get("createdBy"), "created_at": doc.get("created_at")}
 
 
+def _prompt_kind(kind: str) -> str:
+    if kind not in ("director", "story"):
+        raise HTTPException(status_code=400, detail="kind must be director or story")
+    return kind
+
+
 @router.get("/admin/ai/prompt", tags=["Admin"])
-async def admin_ai_prompt(_: GoogleUser = Depends(require_admin_user)):
-    db = get_db()
-    return {"active": _serialize_prompt(await active_prompt(db)), "versions": [_serialize_prompt(v) for v in await list_prompt_versions(db)], "default": DEFAULT_PROMPT_GUIDANCE}
+async def admin_ai_prompt(kind: str = "director", _: GoogleUser = Depends(require_admin_user)):
+    """Prompt guidance and its versions. kind=director (template planner) or story (AI Story designer)."""
+    db, kind = get_db(), _prompt_kind(kind)
+    return {"kind": kind, "active": _serialize_prompt(await active_prompt(db, kind)), "versions": [_serialize_prompt(v) for v in await list_prompt_versions(db, kind=kind)], "default": default_guidance(kind)}
 
 
 @router.put("/admin/ai/prompt", tags=["Admin"])
-async def admin_save_ai_prompt(req: PromptRequest, admin: GoogleUser = Depends(require_admin_user)):
+async def admin_save_ai_prompt(req: PromptRequest, kind: str = "director", admin: GoogleUser = Depends(require_admin_user)):
     try:
-        return {"active": _serialize_prompt(await save_prompt(get_db(), req.text, req.note, admin.email))}
+        return {"kind": kind, "active": _serialize_prompt(await save_prompt(get_db(), req.text, req.note, admin.email, _prompt_kind(kind)))}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

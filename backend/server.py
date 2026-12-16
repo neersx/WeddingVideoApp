@@ -533,6 +533,30 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "sortOrder": 20,
     },
     {
+        # AI Story: Claude designs the whole video (ai/story_director.py). Only
+        # the DreamWedds AI endpoint renders it, so it is never listed (inactive)
+        # and has its own category, kept out of the template AI planner's catalog.
+        "_id": "dreamwedds-ai-story",
+        "id": "dreamwedds-ai-story",
+        "name": "AI Story",
+        "desc": "A DreamWedds invitation designed by AI for each wedding: palette, art, copy and motion from the tradition, place and events.",
+        "category": "DreamWedds AI",
+        "style": "AI designed",
+        "swatch": ["#1E2B3A", "#B08D57", "#7A1F2B", "#F7F1E6"],
+        "bg": "#F7F1E6",
+        "text": "#1E2B3A",
+        "font": "'Cormorant Garamond', serif",
+        "defaultMusicId": "romantic",
+        "settings": {
+            "minImages": 0,
+            "maxImages": 3,
+            "durations": list(range(20, 31)),
+            "pricing": {"default": 0, "byDuration": {}},
+        },
+        "isActive": False,
+        "sortOrder": 30,
+    },
+    {
         "_id": "ring-reveal",
         "id": "ring-reveal",
         "name": "Ring Reveal",
@@ -1183,6 +1207,7 @@ class _InMemoryDB:
         self.app_config = _InMemoryCollection()
         self.ai_logs = _InMemoryCollection()
         self.ai_prompts = _InMemoryCollection()
+        self.ai_story_prompts = _InMemoryCollection()
 
 
 client = None

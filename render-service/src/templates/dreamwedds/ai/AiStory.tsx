@@ -9,7 +9,7 @@ import type {ArtDef, ArtNode} from './art';
 import {useStoryFont} from './fonts';
 import {
   BRAND_SECONDS, OVERLAP_SECONDS, backgroundTone, normalizeStory, readableColor, resolveColor,
-  type ArtPlacement, type Background, type FactPhoto, type NormalizedScene, type NormalizedStory, type Palette, type StoryFacts, type TextRole,
+  type ArtPlacement, type Background, type FactEvent, type FactPhoto, type NormalizedScene, type NormalizedStory, type Palette, type StoryFacts, type TextRole,
 } from './story';
 import {AI_STORY_SAMPLES} from './samples';
 
@@ -263,16 +263,25 @@ const ScheduleView: React.FC<{scene: NormalizedScene; fonts: Fonts; palette: Pal
   const events = scene.schedule ?? [];
   const nameColor = readableColor(palette.accent, 'label', tone, palette);
   const lineColor = readableColor(palette.ink, 'body', tone, palette);
-  return <div style={{display: 'flex', flexDirection: 'column', gap: events.length > 6 ? 22 : 34, marginTop: 30, width: TEXT_WIDTH}}>
+  const place = (event: FactEvent) => [event.venue, event.city].filter(Boolean).join(', ');
+  // Venues are facts too: each event shows its own when they differ; a shared
+  // one is shown once at the end unless the scene's own text already names it.
+  const shared = events.every(event => place(event) === place(events[0]));
+  const sharedPlace = shared && place(events[0]) && !scene.texts.some(t => events[0].venue && t.text.includes(events[0].venue)) ? place(events[0]) : '';
+  const compact = events.length > 6 || (!shared && events.length > 4);
+  return <div style={{display: 'flex', flexDirection: 'column', gap: compact ? 20 : 32, marginTop: 30, width: TEXT_WIDTH}}>
     {events.map((event, i) => {
       const o = interpolate(frame - delay - i * 6, [0, fps * 0.6], [0, 1], {...clamp, easing: easeOut});
       return <div key={i} style={{opacity: o, transform: `translateY(${(1 - o) * 16}px)`, textAlign: 'center'}}>
-        <div style={{fontFamily: fonts.body, fontWeight: 600, fontSize: 30, letterSpacing: '0.24em', textTransform: 'uppercase', color: nameColor}}>{event.name}</div>
-        <div style={{fontFamily: fonts.display, fontSize: events.length > 6 ? 38 : 44, color: lineColor, marginTop: 6}}>
+        <div style={{fontFamily: fonts.body, fontWeight: 600, fontSize: compact ? 26 : 30, letterSpacing: '0.24em', textTransform: 'uppercase', color: nameColor}}>{event.name}</div>
+        <div style={{fontFamily: fonts.display, fontSize: compact ? 36 : 44, color: lineColor, marginTop: 6}}>
           {[event.date, event.time].filter(Boolean).join(' · ')}
         </div>
+        {!shared && place(event) ? <div style={{fontFamily: fonts.body, fontSize: compact ? 26 : 30, color: lineColor, opacity: 0.85, marginTop: 4}}>{place(event)}</div> : null}
       </div>;
     })}
+    {sharedPlace ? <div style={{fontFamily: fonts.body, fontSize: 32, color: lineColor, textAlign: 'center', marginTop: 8,
+      opacity: interpolate(frame - delay - events.length * 6, [0, fps * 0.6], [0, 1], clamp)}}>{sharedPlace}</div> : null}
   </div>;
 };
 
