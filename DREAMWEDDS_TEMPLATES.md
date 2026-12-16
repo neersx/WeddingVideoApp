@@ -154,6 +154,46 @@ Run preset selection tests with `npm run test:styles` in `render-service`, and
 normalization tests with `python -m unittest discover -s tests -p test_dreamwedds.py`
 in `backend`.
 
+## AI Story (AI-designed videos)
+
+`dreamwedds-ai-story` / `DreamWeddsAiStory` plays a scene script designed by the
+AI. Code is in `render-service/src/templates/dreamwedds/ai/`; the plan is
+DreamWeddsManager's `docs/ai-invitation-video-plan.md`. Phase 1 (the renderer)
+is built; the AI director that writes scripts is Phase 2, so the backend does not
+send `aiStory` yet.
+
+Send it as a top-level `aiStory` object with two parts:
+
+- `facts`: names, display-ready dates and times, venues, photo links (with an
+  optional `focusX`, `focusY` and `zoom` crop), the main event (`isMain`), and
+  any backgrounds the server prepared, by id.
+- `script`: palette (six colours), fonts (from the allow-list in `story.ts`), art
+  (shape trees, never SVG markup), scenes and copy.
+
+Rules the renderer enforces (`normalizeStory`, never throws):
+
+- **Length comes from the facts**, not `durationInSeconds`: opening, couple,
+  bride and groom (only with their photo), one scene per event up to four (more
+  share one schedule scene), closing and the DreamWedds card, fitted to 20–30 s.
+- **Facts only through placeholders** such as `{{bride}}`, `{{couple}}`,
+  `{{venue}}`, `{{event.time}}`. Text the AI writes itself may not contain
+  digits, links or markup, so it cannot invent a date or an address. Facts an
+  event or couple scene leaves out are added back.
+- **Readable text**: colours below 3:1 (large) or 4.5:1 (small) are swapped.
+- **Art** keeps only allow-listed shapes, attributes and values (`art.ts`).
+- Background images can only be ids of images the server prepared.
+- Anything missing or invalid falls back to a default; every repair is listed.
+
+Five sample scripts (`samples.ts`: UK Christian, North Indian Hindu, Nikah, Sikh,
+Nigerian) are the Studio previews and the AI's worked examples. Sample photos are
+AI-generated UK/US couples in `public/ai-story-samples/`.
+
+```bash
+cd render-service
+npm run test:ai-story
+npm run render:ai-samples -- --out /tmp/ai-story [--video] [--only uk-winter-garden]
+```
+
 ## Add another culture or design
 
 1. Add the composition under `templates/dreamwedds/<culture>/`.

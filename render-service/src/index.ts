@@ -117,6 +117,8 @@ const buildInputProps = (body: any) => {
     // replace the user's names (this hit web renders of Emerald Nikah).
     dreamwedds: body.dreamwedds || body.fields?.dreamwedds || null,
     resolved: body.resolved || {},
+    // AI Story: {facts, script}. The composition validates and repairs it.
+    aiStory: body.aiStory && typeof body.aiStory === 'object' ? body.aiStory : null,
     settings: body.settings || {},
     theme: body.theme || {version: 1, screens: {}},
     templateVersion: Number(body.templateVersion) || 1,

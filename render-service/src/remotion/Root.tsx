@@ -24,6 +24,9 @@ import {withWatermark} from '../templates/Watermark';
 import {RoyalBlushWedding} from '../templates/dreamwedds/indian/RoyalBlushWedding';
 import {EmeraldNikah} from '../templates/dreamwedds/muslim/EmeraldNikah';
 import {defaultDreamWeddsProps} from '../templates/dreamwedds/types';
+import {AiStory, type AiStoryProps} from '../templates/dreamwedds/ai/AiStory';
+import {AI_STORY_SAMPLES} from '../templates/dreamwedds/ai/samples';
+import {planStory} from '../templates/dreamwedds/ai/story';
 // Save-the-date templates (template ids circle-the-date, text-message, boarding-pass).
 import {ConceptTextInvite} from '../templates/concepts/TextInvite';
 import {ConceptBoardingPass} from '../templates/concepts/BoardingPass';
@@ -36,6 +39,12 @@ const meta = ({props}: {props: WeddingProps}) => {
   const fps = props.fps && props.fps > 0 ? Math.round(props.fps) : FPS;
   const seconds = Math.min(60, Math.max(5, props.durationInSeconds || 30));
   return {fps, durationInFrames: Math.round(seconds * fps)};
+};
+
+const aiStoryMeta = ({props}: {props: AiStoryProps}) => {
+  const fps = props.fps && props.fps > 0 ? Math.round(props.fps) : FPS;
+  const facts = props.aiStory?.facts ?? AI_STORY_SAMPLES[0].input.facts;
+  return {fps, durationInFrames: Math.round(planStory(facts).totalSeconds * fps)};
 };
 
 const weddingPhotoTemplates = new Set(['Midnight', 'Heartbeat', 'Story', 'Poster', 'Showcase',
@@ -102,6 +111,17 @@ export const Root: React.FC = () => (
       durationInFrames={30 * FPS}
       defaultProps={defaultDreamWeddsProps}
       calculateMetadata={meta}
+    />
+    {/* AI Story: length comes from the facts (events and photos), not durationInSeconds. */}
+    <Composition
+      id="DreamWeddsAiStory"
+      component={withWatermark(AiStory)}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={30 * FPS}
+      defaultProps={{...defaultProps, closingBrand: 'dreamwedds', aiStory: AI_STORY_SAMPLES[0].input} as AiStoryProps}
+      calculateMetadata={aiStoryMeta}
     />
     {/* Standalone preview of the shared closing branding screen — 4.5s reference cut. */}
     <Composition id="BrandOutro" component={BrandOutro} width={1080} height={1920} fps={FPS} durationInFrames={135} />
