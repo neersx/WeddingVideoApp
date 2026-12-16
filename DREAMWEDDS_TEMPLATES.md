@@ -159,8 +159,8 @@ in `backend`.
 `dreamwedds-ai-story` / `DreamWeddsAiStory` plays a scene script designed by the
 AI. Code is in `render-service/src/templates/dreamwedds/ai/`; the plan is
 DreamWeddsManager's `docs/ai-invitation-video-plan.md`. Phase 1 (the renderer),
-Phase 2 (the Claude designer) and Phase 3 (visual review and one fix round) are
-built.
+Phase 2 (the Claude designer), Phase 3 (visual review and one fix round) and
+Phase 4 (the 20-wedding test set and the admin gallery) are built.
 
 Send it as a top-level `aiStory` object with two parts:
 
@@ -180,6 +180,8 @@ Rules the renderer enforces (`normalizeStory`, never throws):
   digits, links or markup, so it cannot invent a date or an address. Facts an
   event or couple scene leaves out are added back.
 - **Readable text**: colours below 3:1 (large) or 4.5:1 (small) are swapped.
+  Dates, times, venues, cities and the website are never left in the script
+  (calligraphy) role; they move to heading. Names may stay in script.
 - **Art** keeps only allow-listed shapes, attributes and values (`art.ts`).
 - Background images can only be ids of images the server prepared.
 - Anything missing or invalid falls back to a default; every repair is listed.
@@ -218,9 +220,11 @@ How it works (`backend/ai/story_director.py`):
 4. `POST /ai-story/check` runs `normalizeStory`; the repairs are logged.
 5. Review (Admin → AI videos → "AI Story review", on by default):
    `POST /ai-story/stills` renders one small JPEG per scene from the real render
-   props; a fresh Claude call checks them against the facts (unreadable or
-   clipped text, art over faces, bad crops, cultural fit, wrong or missing
-   details, facts in script fonts). If any problem is high severity, the design
+   props, with each scene's text and role; a fresh Claude call checks them
+   against the facts (unreadable or clipped text, art over faces, bad crops,
+   cultural fit, wrong or missing details). It is told each line's font type
+   (from the role), because from pixels alone it took elegant serifs for
+   calligraphy and asked for needless fixes. If any problem is high severity, the design
    conversation continues once with the stills, the problems and the renderer's
    repairs, and the corrected script replaces the design. A failed review or fix
    keeps the design as it was; nothing here blocks the video.
@@ -243,6 +247,31 @@ deliberately misplaced ornament over the couple photo) and the fixes cleared
 them. Expect $0.09 approved, $0.19 fixed, and 40–75 s before the render starts.
 Review results, problems and the fix are logged per video (Admin → AI videos,
 log row → Review).
+
+### Test set and gallery (quality gate)
+
+`backend/ai/story_test_set.py` holds 20 sample weddings (UK, Scotland, Ireland,
+US Jewish/ranch/beach/black-tie, Hindu, Tamil, Gujarati, Bengali, Sikh, Nikah in
+Lahore and London, Yoruba, Igbo, Chinese Singapore, Greek Orthodox, Tuscany),
+with 1 to 6 events and all, couple-only or no photos. They are DreamWedds-shaped
+payloads, so they go through the same facts builder and pipeline as a customer.
+
+Admin → AI videos → **AI Story test set** (`/admin/ai/story-tests`) runs all or
+chosen cases (two at a time, one run at a time; the cost is confirmed first),
+then shows every video with its concept, repairs, review, cost and time. Rate
+each one Good or Needs work, with a note. Runs and results are stored in
+`ai_story_test_runs` and `ai_story_test_results`; a run left unfinished by a
+restart shows as "interrupted". Test videos use no credits.
+
+API: `GET /api/admin/ai/story-tests`, `POST /api/admin/ai/story-tests/runs`
+`{caseIds}` (409 while one runs), `GET /api/admin/ai/story-tests/runs/{id}`,
+`PUT /api/admin/ai/story-tests/results/{id}/rating` `{rating, note}`.
+
+Smoke run (December 2026): Malibu (1 event, no photos) and Lagos (Yoruba, 3
+events, all photos) both rendered. Before the font-type fix the reviewer
+flagged serif names as calligraphy in both and they paid for a fix round
+($0.13 and $0.23); after it, Malibu was approved first time at $0.07 and 32 s
+before the render. A full 20-case run should cost about $2–3.
 
 ## Add another culture or design
 

@@ -311,7 +311,8 @@ app.post('/ai-story/stills', async (req, res, next) => {
         composition, serveUrl: url, frame, inputProps, browserExecutable: BROWSER,
         imageFormat: 'jpeg', jpegQuality: 80, scale, output: null,
       });
-      frames.push({index, kind: scene.kind, eventIndex: scene.eventIndex ?? null, frame, image: buffer ? buffer.toString('base64') : ''});
+      const texts = scene.texts.map(t => ({text: t.text, role: t.role}));
+      frames.push({index, kind: scene.kind, eventIndex: scene.eventIndex ?? null, frame, texts, image: buffer ? buffer.toString('base64') : ''});
     }
     logEvent('ai_story.stills', {frames: frames.length, elapsedMs: Date.now() - started});
     res.json({frames, issues: checked.issues, totalSeconds: checked.plan.totalSeconds});

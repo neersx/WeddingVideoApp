@@ -1208,6 +1208,8 @@ class _InMemoryDB:
         self.ai_logs = _InMemoryCollection()
         self.ai_prompts = _InMemoryCollection()
         self.ai_story_prompts = _InMemoryCollection()
+        self.ai_story_test_runs = _InMemoryCollection()
+        self.ai_story_test_results = _InMemoryCollection()
 
 
 client = None

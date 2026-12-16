@@ -5,6 +5,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Copy, KeyRound, Music, Users } from "lucide-react";
 import axios from "axios";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -20,6 +21,7 @@ import AdminDashboardPage from "./admin/AdminDashboard";
 import PricingHub from "./admin/PricingHub";
 import UserCreditsDialog from "./admin/UserCredits";
 import TemplateStudio from "./admin/TemplateStudio";
+import AiStoryTestsPage from "./admin/AiStoryTests";
 
 function AdminPageFrame({ eyebrow, title, description, children }) {
   return <AdminShell crumb={eyebrow}><div className="mx-auto max-w-7xl"><h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">{title}</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-neutral-500">{description}</p>{children}</div></AdminShell>;
@@ -959,6 +961,7 @@ function AdminAIPage() {
 
   return (
     <AdminPageFrame eyebrow="AI videos" title="AI video creation" description="What each AI video cost, who made it, and the rules that keep AI spend under control. Every website and DreamWedds AI video is logged with its tokens and USD cost.">
+      <Link to="/admin/ai/story-tests" className="mt-3 inline-block text-sm font-semibold text-[#C80A76]" data-testid="open-story-tests">AI Story tests: run the sample weddings and rate the videos →</Link>
       {overview && (
         <section className={`mt-6 ${card}`}>
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
@@ -1724,4 +1727,5 @@ export {
   AdminSettingsPage,
   AdminAudiencesPage,
   AdminAIPage,
+  AiStoryTestsPage as AdminAIStoryTestsPage,
 };

@@ -14,6 +14,7 @@ Every AI video writes one row to `ai_logs` with tokens and USD cost.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import uuid
@@ -31,6 +32,7 @@ from ai.config import (
 )
 from ai.director import plan_video
 from ai.story_director import STORY_TEMPLATE_ID, create_story
+from ai.story_test_set import STORY_TEST_CASES, case_summary, find_case, test_case_inputs
 from ai.venue_background import _background_style, _local_hour, venue_background
 from billing import pricing, wallet
 from billing.db import get_db
@@ -264,6 +266,13 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
         built = dreamwedds_story_facts(payload)
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await _render_story(db=db, built=built, user=user, background=background, request=request,
+                               source="dreamwedds", partner=user.name or user.api_client_id)
+
+
+async def _render_story(*, db, built: Dict[str, Any], user: GoogleUser, background: BackgroundTasks, request: Request,
+                        source: str, partner: Optional[str], extra_log: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Design (and review) an AI Story from built facts, log it and queue the render."""
     facts, context = built["facts"], built["context"]
     settings = await load_settings(db)
     spend = await _month_spend(db)
@@ -273,7 +282,7 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
         result = await create_story(facts, context, await _music(), settings, prompt["text"], use_ai=within_budget,
                                     review_budget_ok=within_budget)
     except httpx.HTTPError as exc:
-        await log_error("render", f"AI Story render service check failed: {exc}", severity="error", status_code=503, path="/integrations/dreamwedds/ai-renders", user=user, context={"weddingId": built.get("weddingId")})
+        await log_error("render", f"AI Story render service check failed: {exc}", severity="error", status_code=503, path="/integrations/dreamwedds/ai-renders", user=user, context={"weddingId": built.get("weddingId"), "source": source})
         raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
     if not within_budget and result["status"] == "rules":
         result["fallbackReason"] = f"Monthly AI budget reached (${spend:.2f} of ${settings['monthlyBudgetUsd']:.2f})"
@@ -299,8 +308,8 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
     log_id = uuid.uuid4().hex
     log = {
         "_id": log_id, "created_at": now.isoformat(), "monthKey": month_key(now), "dayKey": day_key(now),
-        "userId": user.sub, "userEmail": None, "partner": user.name or user.api_client_id,
-        "source": "dreamwedds", "mode": "story", "audience": context.get("tradition") or context.get("culture") or None,
+        "userId": user.sub, "userEmail": user.email if source == "admin-test" else None, "partner": partner,
+        "source": source, "mode": "story", "audience": context.get("tradition") or context.get("culture") or None,
         "plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "promptVersion": prompt.get("version"),
         "promptKind": "story", **result["usage"],
         "template": STORY_TEMPLATE_ID, "durationInSeconds": total_seconds, "musicId": render_req.musicId,
@@ -309,12 +318,13 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
         "designUsage": result.get("designUsage"), "review": result.get("review"),
         "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
         "creditsCharged": 0, "renderId": None, "status": "planned", "error": None,
+        **(extra_log or {}),
     }
     try:
         job = await _create_render(
             render_req, background, request, user,
-            credit_override=0,
-            extra_doc={"ai": {"mode": "story", "source": "dreamwedds", "logId": log_id, "locked": False, "plannedBy": result["status"]}},
+            credit_override=0, skip_human_check=True,
+            extra_doc={"ai": {"mode": "story", "source": source, "logId": log_id, "locked": False, "plannedBy": result["status"]}},
             extra_payload={
                 "aiStory": {"facts": facts, "script": result["script"]},
                 "watermark": False, "closingBrand": "dreamwedds", "qualityProfile": AI_EXPORT_QUALITY,
@@ -727,3 +737,162 @@ async def admin_ai_test(req: PromptTestRequest, admin: GoogleUser = Depends(requ
         "plan": result["plan"], "creditsCharged": 0, "renderId": None, "status": "test",
     })
     return {"plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "usage": result["usage"], "plan": result["plan"], "promptVersion": prompt.get("version")}
+
+
+# ───────────────────────────── AI Story test set (quality gate) ─────────────────────────────
+# Admin runs the sample weddings in ai/story_test_set.py through the real
+# pipeline (design, review, fix, render) and rates each result. Runs live in
+# ai_story_test_runs, one document per case in ai_story_test_results; the AI
+# cost of every case is also logged in ai_logs (source "admin-test").
+
+STORY_TEST_CONCURRENCY = 2
+_active_story_runs: set = set()
+_story_run_tasks: set = set()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _run_story_test_case(db, run_id: str, case: Dict[str, Any], admin: GoogleUser, gate: asyncio.Semaphore) -> None:
+    result_id = f"{run_id}:{case['id']}"
+    async with gate:
+        await db.ai_story_test_results.update_one({"_id": result_id}, {"$set": {"status": "designing", "startedAt": _now()}})
+        try:
+            background = BackgroundTasks()
+            request = Request({"type": "http", "method": "POST", "path": "/api/admin/ai/story-tests/runs", "headers": []})
+            result = await _render_story(
+                db=db, built=test_case_inputs(case), user=admin, background=background, request=request,
+                source="admin-test", partner=None, extra_log={"testRunId": run_id, "testCaseId": case["id"]})
+            log = await db.ai_logs.find_one({"_id": result["aiLogId"]}) or {}
+            await db.ai_story_test_results.update_one({"_id": result_id}, {"$set": {
+                "status": "rendering", "logId": result["aiLogId"], "renderId": result["jobId"], "plannedBy": result["plannedBy"],
+                "concept": (result["plan"].get("concept") or {}), "scenes": result["plan"].get("scenes"),
+                "durationInSeconds": result["plan"].get("duration_seconds"), "repairs": result["plan"].get("repairs"),
+                "issues": (log.get("storyIssues") or [])[:30], "review": log.get("review"),
+                "fallbackReason": log.get("fallbackReason"), "costUsd": float(log.get("costUsd") or 0),
+                "latencyMs": int(log.get("latencyMs") or 0), "musicId": result["plan"].get("music_id"),
+            }})
+            await background()  # the render job, polled to the end
+            render = await db.renders.find_one({"_id": result["jobId"]}) or {}
+            done = render.get("status") == "done"
+        except Exception as exc:  # one broken case never stops the run
+            logger.exception("AI Story test case %s failed", case["id"])
+            await db.ai_story_test_results.update_one({"_id": result_id}, {"$set": {"status": "failed", "error": str(getattr(exc, "detail", exc))[:300], "finishedAt": _now()}})
+            return
+        await db.ai_story_test_results.update_one({"_id": result_id}, {"$set": {
+            "status": "done" if done else "failed", "error": None if done else (render.get("error") or "The render failed"), "finishedAt": _now()}})
+
+
+async def _run_story_tests(db, run_id: str, cases: List[Dict[str, Any]], admin: GoogleUser) -> None:
+    _active_story_runs.add(run_id)
+    try:
+        gate = asyncio.Semaphore(STORY_TEST_CONCURRENCY)
+        await asyncio.gather(*(_run_story_test_case(db, run_id, case, admin, gate) for case in cases))
+    finally:
+        _active_story_runs.discard(run_id)
+        rows = await db.ai_story_test_results.find({"runId": run_id}).to_list(200)
+        await db.ai_story_test_runs.update_one({"_id": run_id}, {"$set": {
+            "status": "done", "finishedAt": _now(), "costUsd": round(sum(float(r.get("costUsd") or 0) for r in rows), 4)}})
+
+
+def _serialize_story_result(row: Dict[str, Any], render: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    review = row.get("review") or None
+    return {
+        "id": row["_id"], "caseId": row["caseId"], "label": row.get("label"), "status": row.get("status"), "error": row.get("error"),
+        "plannedBy": row.get("plannedBy"), "fallbackReason": row.get("fallbackReason"), "concept": row.get("concept") or {},
+        "scenes": row.get("scenes") or [], "durationInSeconds": row.get("durationInSeconds"), "repairs": row.get("repairs"),
+        "issues": row.get("issues") or [], "costUsd": row.get("costUsd"), "latencyMs": row.get("latencyMs"), "musicId": row.get("musicId"),
+        "review": {k: review.get(k) for k in ("verdict", "summary", "problems", "fixed", "error", "skippedReason")} if review else None,
+        "renderId": row.get("renderId"), "renderStatus": (render or {}).get("status"), "renderProgress": (render or {}).get("progress"),
+        "videoUrl": f"/api/renders/{row['renderId']}/video.mp4" if (render or {}).get("status") == "done" else None,
+        "rating": row.get("rating"), "note": row.get("note") or "", "ratedBy": row.get("ratedBy"),
+    }
+
+
+async def _serialize_story_run(db, run: Dict[str, Any], with_results: bool) -> Dict[str, Any]:
+    rows = await db.ai_story_test_results.find({"runId": run["_id"]}).to_list(200)
+    status = run.get("status")
+    if status == "running" and run["_id"] not in _active_story_runs:
+        status = "interrupted"  # the server restarted while it ran
+    order = {case["id"]: i for i, case in enumerate(STORY_TEST_CASES)}
+    rows.sort(key=lambda r: order.get(r.get("caseId"), 999))
+    out = {
+        "id": run["_id"], "created_at": run.get("created_at"), "createdBy": run.get("createdBy"), "status": status,
+        "finishedAt": run.get("finishedAt"), "cases": len(rows),
+        "costUsd": round(sum(float(r.get("costUsd") or 0) for r in rows), 4),
+        "counts": {key: sum(1 for r in rows if r.get("status") == key) for key in ("queued", "designing", "rendering", "done", "failed")},
+        "ratings": {key: sum(1 for r in rows if r.get("rating") == key) for key in ("good", "needs-work")},
+        "reviews": {key: sum(1 for r in rows if ((r.get("review") or {}).get("verdict")) == key) for key in ("approve", "revise", "skipped")},
+        "fixed": sum(1 for r in rows if (r.get("review") or {}).get("fixed")),
+    }
+    if with_results:
+        results = []
+        for row in rows:
+            render = await db.renders.find_one({"_id": row["renderId"]}) if row.get("renderId") else None
+            results.append(_serialize_story_result(row, render))
+        out["results"] = results
+    return out
+
+
+class StoryTestRunRequest(BaseModel):
+    caseIds: List[str] = Field(default_factory=list, max_length=40)
+
+
+class StoryTestRating(BaseModel):
+    rating: Literal["good", "needs-work", ""] = ""
+    note: str = Field("", max_length=500)
+
+
+@router.get("/admin/ai/story-tests", tags=["Admin"])
+async def admin_story_tests(_: GoogleUser = Depends(require_admin_user)):
+    """The AI Story test set and the latest runs."""
+    db = get_db()
+    runs = await db.ai_story_test_runs.find({}).sort("created_at", -1).to_list(15)
+    return {
+        "cases": [case_summary(case) for case in STORY_TEST_CASES],
+        "runs": [await _serialize_story_run(db, run, with_results=False) for run in runs],
+        "concurrency": STORY_TEST_CONCURRENCY,
+    }
+
+
+@router.post("/admin/ai/story-tests/runs", tags=["Admin"])
+async def admin_start_story_tests(req: StoryTestRunRequest, admin: GoogleUser = Depends(require_admin_user)):
+    """Runs the chosen cases (all when none are chosen) through design, review,
+    fix and render in the background. Uses real AI and render time."""
+    if _active_story_runs:
+        raise HTTPException(status_code=409, detail="A test run is already in progress")
+    unknown = [case_id for case_id in req.caseIds if not find_case(case_id)]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown test cases: {', '.join(unknown)}")
+    cases = [find_case(case_id) for case_id in dict.fromkeys(req.caseIds)] if req.caseIds else list(STORY_TEST_CASES)
+    db = get_db()
+    run_id = uuid.uuid4().hex[:12]
+    await db.ai_story_test_runs.insert_one({"_id": run_id, "created_at": _now(), "createdBy": admin.email, "status": "running", "caseIds": [c["id"] for c in cases]})
+    for case in cases:
+        await db.ai_story_test_results.insert_one({"_id": f"{run_id}:{case['id']}", "runId": run_id, "caseId": case["id"], "label": case["label"], "status": "queued"})
+    task = asyncio.create_task(_run_story_tests(db, run_id, cases, admin))
+    _story_run_tasks.add(task)
+    task.add_done_callback(_story_run_tasks.discard)
+    run = await db.ai_story_test_runs.find_one({"_id": run_id})
+    return await _serialize_story_run(db, run, with_results=True)
+
+
+@router.get("/admin/ai/story-tests/runs/{run_id}", tags=["Admin"])
+async def admin_story_test_run(run_id: str, _: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    run = await db.ai_story_test_runs.find_one({"_id": run_id})
+    if not run:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    return await _serialize_story_run(db, run, with_results=True)
+
+
+@router.put("/admin/ai/story-tests/results/{result_id}/rating", tags=["Admin"])
+async def admin_rate_story_test(result_id: str, req: StoryTestRating, admin: GoogleUser = Depends(require_admin_user)):
+    db = get_db()
+    row = await db.ai_story_test_results.find_one({"_id": result_id})
+    if not row:
+        raise HTTPException(status_code=404, detail="Test result not found")
+    await db.ai_story_test_results.update_one({"_id": result_id}, {"$set": {
+        "rating": req.rating or None, "note": req.note.strip(), "ratedBy": admin.email, "ratedAt": _now()}})
+    return _serialize_story_result(await db.ai_story_test_results.find_one({"_id": result_id}))

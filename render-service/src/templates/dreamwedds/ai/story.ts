@@ -465,6 +465,15 @@ const ensureFacts = (scene: Scene, event: FactEvent | undefined, issues: string[
   return texts.slice(0, 7);
 };
 
+/** Details guests must read at a glance; never set in the calligraphy (script) role. */
+const PLAIN_DETAILS = /\{\{\s*(?:event\.)?(?:date|time|venue|city|website)\s*\}\}/;
+
+const plainDetails = (block: TextBlock, issues: string[], where: string): TextBlock => {
+  if (block.role !== 'script' || !PLAIN_DETAILS.test(block.text)) return block;
+  issues.push(`${where}: "${block.text.slice(0, 40)}" was in the script font; set it in the heading font`);
+  return {...block, role: 'heading'};
+};
+
 /** The wanted colour if it is readable on `tone`, else the most readable alternative. */
 export const readableColor = (color: string, role: TextRole, tone: string, palette: Palette): string => {
   if (contrast(color, tone) >= minContrast(role)) return color;
@@ -532,7 +541,7 @@ export const normalizeStory = (raw: unknown, facts: StoryFacts): {story: Normali
     const tone = backgroundTone(base.background, palette);
 
     const filled: NormalizedScene['texts'] = [];
-    for (const block of ensureFacts(base, event, issues, where)) {
+    for (const block of ensureFacts(base, event, issues, where).map(b => plainDetails(b, issues, where))) {
       const result = fillText(block.text, facts, event);
       if (!result.ok) {
         issues.push(`${where}: dropped "${block.text.slice(0, 40)}" (${result.reason})`);

@@ -250,6 +250,15 @@ class ReviewFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("conversation", result)
         return result, revise, httpx
 
+    def test_stills_tell_the_reviewer_each_line_font_type(self):
+        from ai.story_director import _stills_content
+        content = _stills_content([{"index": 0, "kind": "opening", "image": "x", "texts": [
+            {"text": "Madison & Ethan", "role": "display"}, {"text": "Madison", "role": "script"}]}])
+        label = content[0]["text"]
+        self.assertIn('"Madison & Ethan" (large serif or display)', label)
+        self.assertIn('"Madison" (calligraphy)', label)
+        self.assertEqual(content[1]["type"], "image")
+
     async def test_approved_design_is_kept_and_costs_add_up(self):
         result, revise, _ = await self.run_flow()
         self.assertEqual(result["script"], {"v": "first"})
@@ -301,3 +310,68 @@ class ReviewFlowTests(unittest.IsolatedAsyncioTestCase):
         content = call.call_args.kwargs["messages"][0]["content"]
         self.assertEqual([c["type"] for c in content], ["text", "text", "image"])
         self.assertEqual(content[1]["text"], "Scene 1: opening")
+
+
+class StoryTestSetTests(unittest.TestCase):
+    def test_twenty_cases_build_through_the_real_facts_builder(self):
+        from ai.story_test_set import STORY_TEST_CASES, test_case_inputs
+        self.assertEqual(len(STORY_TEST_CASES), 20)
+        self.assertEqual(len({c["id"] for c in STORY_TEST_CASES}), 20)
+        event_counts = set()
+        for case in STORY_TEST_CASES:
+            built = test_case_inputs(case)
+            facts = built["facts"]
+            self.assertTrue(facts["bride"] and facts["groom"], case["id"])
+            self.assertEqual(sum(1 for e in facts["events"] if e.get("isMain")), 1, case["id"])
+            self.assertTrue(all(e.get("date") and e.get("time") for e in facts["events"]), case["id"])
+            # Only the bundled UK/US sample photos, never a link of their own.
+            self.assertTrue(all(p["url"].startswith("static:ai-story-samples/") for p in facts["photos"].values()), case["id"])
+            event_counts.add(len(facts["events"]))
+        self.assertTrue({1, 2, 3, 4, 6} <= event_counts)
+
+
+class StoryTestRunTests(unittest.IsolatedAsyncioTestCase):
+    async def test_run_records_each_case_and_survives_a_failure(self):
+        from unittest.mock import AsyncMock, patch
+
+        import server
+        from ai import routes
+        from ai.story_test_set import STORY_TEST_CASES
+
+        db = server._InMemoryDB()
+        admin = server.GoogleUser(sub="admin-1", email="admin@example.test")
+        cases = STORY_TEST_CASES[:3]
+        await db.ai_story_test_runs.insert_one({"_id": "run1", "created_at": "2026-12-16", "status": "running"})
+        for case in cases:
+            await db.ai_story_test_results.insert_one({"_id": f"run1:{case['id']}", "runId": "run1", "caseId": case["id"], "label": case["label"], "status": "queued"})
+
+        calls = []
+
+        async def fake_render(*, db, built, user, background, request, source, partner, extra_log):
+            calls.append((source, extra_log["testCaseId"]))
+            if extra_log["testCaseId"] == cases[1]["id"]:
+                raise RuntimeError("designer exploded")
+            job_id = f"job-{len(calls)}"
+
+            async def finish():
+                await db.renders.insert_one({"_id": job_id, "status": "done"})
+            background.add_task(finish)
+            await db.ai_logs.insert_one({"_id": f"log-{len(calls)}", "costUsd": 0.12, "latencyMs": 50000, "storyIssues": [],
+                                         "review": {"verdict": "revise", "fixed": True, "problems": [], "summary": "Moved the art."}})
+            return {"aiLogId": f"log-{len(calls)}", "jobId": job_id, "plannedBy": "ai",
+                    "plan": {"concept": {"title": "T"}, "scenes": [], "duration_seconds": 22.5, "repairs": 0, "music_id": "romantic"}}
+
+        with patch.object(routes, "_render_story", side_effect=fake_render):
+            await routes._run_story_tests(db, "run1", cases, admin)
+
+        self.assertEqual(sorted(c[1] for c in calls), sorted(c["id"] for c in cases))
+        self.assertTrue(all(c[0] == "admin-test" for c in calls))
+        run = await routes._serialize_story_run(db, await db.ai_story_test_runs.find_one({"_id": "run1"}), with_results=True)
+        self.assertEqual(run["status"], "done")
+        self.assertEqual(run["counts"]["done"], 2)
+        self.assertEqual(run["counts"]["failed"], 1)
+        self.assertEqual((run["costUsd"], run["fixed"], run["reviews"]["revise"]), (0.24, 2, 2))
+        results = {r["caseId"]: r for r in run["results"]}
+        self.assertIn("designer exploded", results[cases[1]["id"]]["error"])
+        self.assertTrue(results[cases[0]["id"]]["videoUrl"].endswith(".mp4"))
+        self.assertEqual([r["caseId"] for r in run["results"]], [c["id"] for c in cases])

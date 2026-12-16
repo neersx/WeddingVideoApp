@@ -98,6 +98,21 @@ test('facts the script leaves out are added, and invented text is dropped', () =
   assert.ok(issues.some(i => i.includes('digits')));
 });
 
+test('dates, times and venues never stay in the script font; names may', () => {
+  const script = {scenes: [
+    {kind: 'opening', texts: [{text: '{{couple}}', role: 'script'}]},
+    {kind: 'event', texts: [{text: '{{event.name}}', role: 'script'}, {text: '{{event.date}}', role: 'heading'},
+      {text: '{{event.time}}', role: 'script'}, {text: '{{event.venue}}, {{event.city}}', role: 'script'}]},
+  ]};
+  const {story, issues} = normalizeStory(script, facts(1));
+  assert.equal(story.scenes[0].texts[0].role, 'script');
+  const roles = Object.fromEntries(story.scenes.find(s => s.kind === 'event')!.texts.map(t => [t.text, t.role]));
+  assert.equal(roles['Event A'], 'script');
+  assert.equal(roles['10:30 AM'], 'heading');
+  assert.equal(roles['Marriott Hotel, London'], 'heading');
+  assert.equal(issues.filter(i => i.includes('script font')).length, 2);
+});
+
 test('unreadable text colours are replaced', () => {
   const script = {
     palette: {background: '#FFFFFF', surface: '#FFFFFF', ink: '#F5F5F5', accent: '#EEEEEE', highlight: '#DDDDDD', muted: '#CCCCCC'},
