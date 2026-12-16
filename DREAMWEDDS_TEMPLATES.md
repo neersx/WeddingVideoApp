@@ -158,8 +158,9 @@ in `backend`.
 
 `dreamwedds-ai-story` / `DreamWeddsAiStory` plays a scene script designed by the
 AI. Code is in `render-service/src/templates/dreamwedds/ai/`; the plan is
-DreamWeddsManager's `docs/ai-invitation-video-plan.md`. Phase 1 (the renderer)
-and Phase 2 (the Claude designer, below) are built.
+DreamWeddsManager's `docs/ai-invitation-video-plan.md`. Phase 1 (the renderer),
+Phase 2 (the Claude designer) and Phase 3 (visual review and one fix round) are
+built.
 
 Send it as a top-level `aiStory` object with two parts:
 
@@ -215,7 +216,15 @@ How it works (`backend/ai/story_director.py`):
    examples. The wire format has flat art (no groups) and name/value attributes:
    nested groups made the structured-output grammar too large to compile.
 4. `POST /ai-story/check` runs `normalizeStory`; the repairs are logged.
-5. The `dreamwedds-ai-story` template renders it (inactive template, category
+5. Review (Admin → AI videos → "AI Story review", on by default):
+   `POST /ai-story/stills` renders one small JPEG per scene from the real render
+   props; a fresh Claude call checks them against the facts (unreadable or
+   clipped text, art over faces, bad crops, cultural fit, wrong or missing
+   details, facts in script fonts). If any problem is high severity, the design
+   conversation continues once with the stills, the problems and the renderer's
+   repairs, and the corrected script replaces the design. A failed review or fix
+   keeps the design as it was; nothing here blocks the video.
+6. The `dreamwedds-ai-story` template renders it (inactive template, category
    "DreamWedds AI", so it is never listed or picked by the template planner).
 
 If Claude is not configured, over budget or fails, the closest hand-written
@@ -227,6 +236,13 @@ Measured on Sonnet 5.5 (December 2026): a London wedding with 2 events took 27 s
 and 4.7k output tokens; a Jaipur wedding with 5 events took 38 s, 28k input and
 7.6k output tokens. Without a cache write that is about $0.07 to $0.13 per video
 (the Hindu example is the largest input). Both designs needed no repairs.
+The review adds about $0.013 and 5 s, plus about 7 s of stills; a fix round
+costs about the design again (about $0.10, 22–30 s). In testing the reviewer
+found real problems in both London runs (a date line crossing the arch; a
+deliberately misplaced ornament over the couple photo) and the fixes cleared
+them. Expect $0.09 approved, $0.19 fixed, and 40–75 s before the render starts.
+Review results, problems and the fix are logged per video (Admin → AI videos,
+log row → Review).
 
 ## Add another culture or design
 

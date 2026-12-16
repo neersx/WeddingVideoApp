@@ -30,7 +30,7 @@ from ai.config import (
     active_prompt, anthropic_configured, day_key, default_guidance, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
 )
 from ai.director import plan_video
-from ai.story_director import STORY_TEMPLATE_ID, design_story
+from ai.story_director import STORY_TEMPLATE_ID, create_story
 from ai.venue_background import _background_style, _local_hour, venue_background
 from billing import pricing, wallet
 from billing.db import get_db
@@ -270,7 +270,8 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
     within_budget = settings["monthlyBudgetUsd"] > 0 and spend < settings["monthlyBudgetUsd"]
     prompt = await active_prompt(db, "story")
     try:
-        result = await design_story(facts, context, await _music(), settings, prompt["text"], use_ai=within_budget)
+        result = await create_story(facts, context, await _music(), settings, prompt["text"], use_ai=within_budget,
+                                    review_budget_ok=within_budget)
     except httpx.HTTPError as exc:
         await log_error("render", f"AI Story render service check failed: {exc}", severity="error", status_code=503, path="/integrations/dreamwedds/ai-renders", user=user, context={"weddingId": built.get("weddingId")})
         raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
@@ -305,6 +306,7 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
         "template": STORY_TEMPLATE_ID, "durationInSeconds": total_seconds, "musicId": render_req.musicId,
         "plan": {"concept": story.get("concept"), "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []], "exampleId": result.get("exampleId")},
         "storyIssues": result["issues"][:60], "storyScript": result["script"], "storyFacts": facts, "storyContext": context,
+        "designUsage": result.get("designUsage"), "review": result.get("review"),
         "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
         "creditsCharged": 0, "renderId": None, "status": "planned", "error": None,
     }
@@ -331,6 +333,7 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
             "concept": story.get("concept"), "rationale": (story.get("concept") or {}).get("rationale", ""),
             "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []],
             "repairs": len(result["issues"]),
+            "review": {k: (result.get("review") or {}).get(k) for k in ("verdict", "summary", "fixed")} if result.get("review") else None,
         },
     }
 
@@ -558,6 +561,16 @@ def _serialize_log(row: Dict[str, Any], render_status: Optional[str] = None) -> 
     out = {"id": row["_id"], **{k: row.get(k) for k in keys}}
     out["renderStatus"] = render_status
     out["plan"] = {k: (row.get("plan") or {}).get(k) for k in ("message", "events", "rationale")}
+    review = row.get("review")
+    if review:
+        out["review"] = {
+            "verdict": review.get("verdict"), "summary": review.get("summary"), "fixed": review.get("fixed"),
+            "error": review.get("error"), "skippedReason": review.get("skippedReason"),
+            "problems": [{k: p.get(k) for k in ("scene", "category", "severity", "detail")} for p in review.get("problems") or []][:12],
+        }
+    if row.get("mode") == "story":
+        out["storyRepairs"] = len(row.get("storyIssues") or [])
+        out["concept"] = ((row.get("plan") or {}).get("concept") or {}).get("title")
     return out
 
 

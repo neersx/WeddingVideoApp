@@ -52,6 +52,10 @@ DEFAULT_AI_SETTINGS: Dict[str, Any] = {
     "storyModel": "claude-sonnet-5-5",
     "storyEffort": "medium",
     "storyMaxOutputTokens": 32000,
+    # Render still frames of each AI Story, let the model review them and fix
+    # the design once (about $0.03 for the review, about the design's cost again
+    # when a fix is needed).
+    "storyReview": True,
 }
 
 # Bumped when default prices change on purpose: prices saved by an admin under

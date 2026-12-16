@@ -4,10 +4,11 @@ import os from 'os';
 import fs from 'fs';
 import crypto from 'crypto';
 import {bundle} from '@remotion/bundler';
-import {renderMedia, selectComposition} from '@remotion/renderer';
+import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {rhythmForVideo} from './rhythm/analyze';
 import {DREAMWEDDS_COMPOSITION_BY_TEMPLATE} from './templates/dreamwedds/catalog';
 import {checkStory, planFor, storyExamples, storySpec} from './templates/dreamwedds/ai/spec';
+import {OVERLAP_SECONDS} from './templates/dreamwedds/ai/story';
 
 const PORT = Number(process.env.PORT || 4001);
 const BROWSER = process.env.BROWSER_EXECUTABLE || null;
@@ -285,6 +286,38 @@ app.post('/ai-story/check', (req, res) => {
   const result = checkStory(req.body?.facts, req.body?.script);
   if (!result) return res.status(400).json({error: 'facts need bride, groom and events'});
   res.json(result);
+});
+
+// Small JPEG stills of an AI Story, one per scene once its entrance and text
+// have settled, for the AI's visual review. Rendered from exactly the props a
+// real render gets, so what is reviewed is what guests will see.
+app.post('/ai-story/stills', async (req, res, next) => {
+  try {
+    const checked = checkStory(req.body?.facts, req.body?.script);
+    if (!checked) return res.status(400).json({error: 'facts need bride, groom and events'});
+    const url = await bundling;
+    const {compositionId, inputProps} = buildInputProps({
+      template: 'dreamwedds-ai-story', closingBrand: 'dreamwedds',
+      couple: {partnerOne: req.body.facts.bride, partnerTwo: req.body.facts.groom},
+      aiStory: {facts: req.body.facts, script: req.body.script},
+    });
+    const scale = Math.min(0.6, Math.max(0.2, Number(req.body?.scale) || 0.4));
+    const started = Date.now();
+    const composition = await selectComposition({serveUrl: url, id: compositionId, inputProps, browserExecutable: BROWSER});
+    const frames = [];
+    for (const [index, scene] of checked.story.scenes.entries()) {
+      const frame = Math.round((scene.start + Math.min(scene.seconds - 0.2, OVERLAP_SECONDS + 1.6)) * composition.fps);
+      const {buffer} = await renderStill({
+        composition, serveUrl: url, frame, inputProps, browserExecutable: BROWSER,
+        imageFormat: 'jpeg', jpegQuality: 80, scale, output: null,
+      });
+      frames.push({index, kind: scene.kind, eventIndex: scene.eventIndex ?? null, frame, image: buffer ? buffer.toString('base64') : ''});
+    }
+    logEvent('ai_story.stills', {frames: frames.length, elapsedMs: Date.now() - started});
+    res.json({frames, issues: checked.issues, totalSeconds: checked.plan.totalSeconds});
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {

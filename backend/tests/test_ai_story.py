@@ -192,6 +192,8 @@ class StoryRouteTests(unittest.IsolatedAsyncioTestCase):
             "issues": ["scene 2: changed a colour"], "plan": {"totalSeconds": 24.4},
             "usage": {"model": "claude-sonnet-5-5", "servedBy": "claude-sonnet-5-5", "inputTokens": 1, "outputTokens": 2, "cacheReadTokens": 0, "cacheWriteTokens": 0, "costUsd": 0.1, "latencyMs": 5},
             "status": "ai", "fallbackReason": None, "exampleId": None,
+            "review": {"verdict": "revise", "summary": "Fixed a hard-to-read time.", "problems": [{"scene": 5, "category": "unreadable text", "severity": "high", "detail": "Use the heading role."}],
+                       "fixed": True, "error": None, "skippedReason": None},
         }
         user = server.GoogleUser(sub="partner-1", email="partner@example.test", name="DreamWedds")
         request = Request({"type": "http", "method": "POST", "path": "/api/integrations/dreamwedds/ai-renders", "headers": []})
@@ -199,7 +201,7 @@ class StoryRouteTests(unittest.IsolatedAsyncioTestCase):
         billing_db.set_db(db)
         with patch.object(server, "db", db), patch.object(server, "find_music_track", AsyncMock(return_value={"id": "romantic"})), \
                 patch.object(routes, "_music", AsyncMock(return_value=[{"id": "romantic"}])), \
-                patch.object(routes, "design_story", AsyncMock(return_value=designed)) as design:
+                patch.object(routes, "create_story", AsyncMock(return_value=designed)) as design:
             result = await routes._story_and_render(db=db, payload={"wedding": wedding(), "mode": "story"}, user=user, background=background, request=request)
 
         facts = design.call_args.args[0]
@@ -216,3 +218,86 @@ class StoryRouteTests(unittest.IsolatedAsyncioTestCase):
         log = (await db.ai_logs.find({}).to_list(10))[0]
         self.assertEqual((log["mode"], log["plannedBy"], log["status"], log["costUsd"]), ("story", "ai", "queued", 0.1))
         self.assertEqual(log["storyIssues"], ["scene 2: changed a colour"])
+        self.assertEqual(result["plan"]["review"], {"verdict": "revise", "summary": "Fixed a hard-to-read time.", "fixed": True})
+        shown = routes._serialize_log(log)
+        self.assertEqual((shown["review"]["verdict"], shown["review"]["problems"][0]["scene"], shown["storyRepairs"], shown["concept"]), ("revise", 5, 1, "Winter garden"))
+
+
+class ReviewFlowTests(unittest.IsolatedAsyncioTestCase):
+    """create_story: design, review the stills, fix once; nothing in the review blocks the video."""
+
+    settings = {"storyModel": "claude-sonnet-5-5", "storyEffort": "medium", "storyMaxOutputTokens": 32000, "storyReview": True}
+
+    def usage(self, cost):
+        return {"model": "claude-sonnet-5-5", "servedBy": "claude-sonnet-5-5", "inputTokens": 10, "outputTokens": 20, "cacheReadTokens": 0, "cacheWriteTokens": 0, "latencyMs": 5, "costUsd": cost}
+
+    def design(self, status="ai"):
+        return {"script": {"v": "first"}, "musicId": "romantic", "story": {}, "issues": ["a"], "plan": {"totalSeconds": 24.4},
+                "usage": self.usage(0.08), "status": status, "fallbackReason": None, "exampleId": None, "conversation": {"model": "m"}}
+
+    async def run_flow(self, review=None, fix=None, stills=None, status="ai", settings=None):
+        from unittest.mock import AsyncMock, patch
+
+        import httpx
+
+        from ai import story_director as sd
+        stills_mock = AsyncMock(side_effect=stills) if isinstance(stills, Exception) else AsyncMock(return_value=stills or [{"index": 0, "kind": "opening", "image": "x"}])
+        with patch.object(sd, "design_story", AsyncMock(return_value=self.design(status))), \
+                patch.object(sd, "render_stills", stills_mock), \
+                patch.object(sd, "review_story", AsyncMock(return_value=review or {"verdict": "approve", "summary": "Looks good.", "problems": [], "usage": self.usage(0.03), "error": None})), \
+                patch.object(sd, "revise_story", AsyncMock(return_value=fix or {})) as revise:
+            result = await sd.create_story({}, {}, [], settings or self.settings, "guidance", use_ai=True)
+        self.assertNotIn("conversation", result)
+        return result, revise, httpx
+
+    async def test_approved_design_is_kept_and_costs_add_up(self):
+        result, revise, _ = await self.run_flow()
+        self.assertEqual(result["script"], {"v": "first"})
+        self.assertEqual((result["review"]["verdict"], result["review"]["fixed"]), ("approve", False))
+        self.assertEqual(result["usage"]["costUsd"], 0.11)
+        self.assertEqual(result["designUsage"]["costUsd"], 0.08)
+        revise.assert_not_called()
+
+    async def test_revise_replaces_the_design_once(self):
+        problems = [{"scene": 2, "category": "covers a face", "severity": "high", "detail": "Move the art."}]
+        fix = {"script": {"v": "fixed"}, "musicId": "romantic", "story": {"s": 1}, "issues": [], "plan": {"totalSeconds": 24.4}, "usage": self.usage(0.07), "error": None}
+        result, revise, _ = await self.run_flow(review={"verdict": "revise", "summary": "", "problems": problems, "usage": self.usage(0.03), "error": None}, fix=fix)
+        revise.assert_called_once()
+        self.assertEqual(result["script"], {"v": "fixed"})
+        self.assertEqual((result["review"]["fixed"], result["review"]["issuesBeforeFix"], result["issues"]), (True, ["a"], []))
+        self.assertEqual(result["usage"]["costUsd"], 0.18)
+        self.assertEqual(result["usage"]["outputTokens"], 60)
+
+    async def test_failed_fix_keeps_the_original_design(self):
+        result, _, _ = await self.run_flow(
+            review={"verdict": "revise", "summary": "", "problems": [{"severity": "high"}], "usage": self.usage(0.03), "error": None},
+            fix={"usage": self.usage(0.02), "error": "The answer was cut off (max tokens)"})
+        self.assertEqual(result["script"], {"v": "first"})
+        self.assertFalse(result["review"]["fixed"])
+        self.assertIn("cut off", result["review"]["error"])
+        self.assertEqual(result["usage"]["costUsd"], 0.13)
+
+    async def test_stills_failure_skips_the_review(self):
+        import httpx
+        result, revise, _ = await self.run_flow(stills=httpx.ConnectError("down"))
+        self.assertEqual((result["review"]["verdict"], result["review"]["skippedReason"]), ("skipped", "Could not render the review frames"))
+        self.assertEqual(result["script"], {"v": "first"})
+        revise.assert_not_called()
+
+    async def test_no_review_for_sample_designs_or_when_switched_off(self):
+        result, _, _ = await self.run_flow(status="fallback")
+        self.assertIsNone(result["review"])
+        result, _, _ = await self.run_flow(settings={**self.settings, "storyReview": False})
+        self.assertIsNone(result["review"])
+
+    async def test_review_verdict_follows_the_problems_severity(self):
+        from unittest.mock import AsyncMock, patch
+
+        from ai import story_director as sd
+        answer = {"verdict": "revise", "summary": "Fine overall.", "problems": [{"scene": 1, "category": "other", "severity": "low", "detail": "x"}]}
+        with patch.object(sd, "_call_claude", AsyncMock(return_value=(answer, None, self.usage(0.03), None))) as call:
+            review = await sd.review_story({"bride": "A", "groom": "B", "events": []}, {}, [{"index": 0, "kind": "opening", "eventIndex": None, "image": "eA=="}], self.settings)
+        self.assertEqual(review["verdict"], "approve")
+        content = call.call_args.kwargs["messages"][0]["content"]
+        self.assertEqual([c["type"] for c in content], ["text", "text", "image"])
+        self.assertEqual(content[1]["text"], "Scene 1: opening")

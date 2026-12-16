@@ -993,6 +993,7 @@ function AdminAIPage() {
           </div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="flex items-center gap-3 rounded-2xl border border-[#F1E3EC] p-4 text-sm font-semibold text-[#32113A]"><input type="checkbox" className="h-4 w-4 accent-[#C80A76]" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> AI videos enabled</label>
+            <label className="flex items-start gap-3 rounded-2xl border border-[#F1E3EC] p-4 text-sm font-semibold text-[#32113A]"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#C80A76]" checked={form.storyReview !== false} onChange={(e) => setForm({ ...form, storyReview: e.target.checked })} data-testid="ai-story-review" /><span>AI Story review<span className="mt-1 block text-xs font-normal text-neutral-500">The AI checks still frames of each design and fixes it once if a guest would notice a problem. Adds about $0.03, or about the design's cost again when a fix is needed.</span></span></label>
             <label className="text-xs font-semibold text-neutral-500">Model
               <select className={`${input} mt-1`} value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })}>{meta.models.map((m) => <option key={m} value={m}>{m} — ${meta.prices[m].input}/${meta.prices[m].output} per M tokens</option>)}</select>
             </label>
@@ -1105,7 +1106,18 @@ function AdminAIPage() {
                   <td className="py-2 pr-3">{r.userEmail || r.partner || r.userId}</td>
                   <td className="py-2 pr-3">{r.source}</td>
                   <td className="py-2 pr-3">{r.mode}</td>
-                  <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.plannedBy === "ai" ? "bg-emerald-50 text-emerald-700" : r.plannedBy === "fallback" ? "bg-amber-50 text-amber-700" : "bg-neutral-100 text-neutral-600"}`}>{r.plannedBy}</span>{r.fallbackReason ? <div className="mt-1 max-w-[220px] text-xs text-neutral-500">{r.fallbackReason}</div> : null}</td>
+                  <td className="py-2 pr-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.plannedBy === "ai" ? "bg-emerald-50 text-emerald-700" : r.plannedBy === "fallback" ? "bg-amber-50 text-amber-700" : "bg-neutral-100 text-neutral-600"}`}>{r.plannedBy}</span>{r.fallbackReason ? <div className="mt-1 max-w-[220px] text-xs text-neutral-500">{r.fallbackReason}</div> : null}
+                    {r.mode === "story" ? <div className="mt-1 max-w-[260px] text-xs text-neutral-500">{r.concept ? <div className="font-semibold text-[#32113A]">{r.concept}</div> : null}{r.storyRepairs ? `${r.storyRepairs} repairs by the renderer` : "No repairs"}</div> : null}
+                    {r.review ? (
+                      <details className="mt-1 max-w-[260px] text-xs" data-testid="ai-story-review-row">
+                        <summary className={`cursor-pointer font-semibold ${r.review.verdict === "approve" ? "text-emerald-700" : r.review.verdict === "revise" ? "text-amber-700" : "text-neutral-500"}`}>
+                          Review: {r.review.verdict === "approve" ? "approved" : r.review.verdict === "revise" ? (r.review.fixed ? "fixed once" : "fix failed") : `skipped${r.review.skippedReason ? ` (${r.review.skippedReason})` : ""}`}
+                        </summary>
+                        {r.review.summary ? <p className="mt-1 text-neutral-600">{r.review.summary}</p> : null}
+                        {r.review.error ? <p className="mt-1 text-red-600">{r.review.error}</p> : null}
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-neutral-600">{(r.review.problems || []).map((p, i) => <li key={i}><b>Scene {p.scene}</b> · {p.category}{p.severity === "high" ? " (high)" : ""}: {p.detail}</li>)}</ul>
+                      </details>
+                    ) : null}</td>
                   <td className="py-2 pr-3 text-xs">{r.servedBy || r.model || "—"}{r.promptVersion != null ? <div className="text-neutral-400">prompt v{r.promptVersion}</div> : null}</td>
                   <td className="py-2 pr-3 text-xs">{r.inputTokens || 0} / {r.outputTokens || 0}</td>
                   <td className="py-2 pr-3 font-semibold">{usd(r.costUsd, 5)}</td>
