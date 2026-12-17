@@ -273,6 +273,36 @@ flagged serif names as calligraphy in both and they paid for a fix round
 ($0.13 and $0.23); after it, Malibu was approved first time at $0.07 and 32 s
 before the render. A full 20-case run should cost about $2–3.
 
+### Edit before render (DreamWedds review step)
+
+Send `"render": false` with a story-mode `ai-renders` payload and the video is
+designed and reviewed but not rendered. The response has `designId` and
+`design`: `{id, version, totalSeconds, scenes: [{index, kind, eventIndex,
+image, lines: [{text, role, editable}]}], photos: {role: url}}`.
+
+- The script is first *materialized* by the render service
+  (`POST /ai-story/materialize`, `materializeScript` in `story.ts`): one scene
+  for every slot of the video, an event scene meant for every event split per
+  event, missing facts added, placeholders kept. It renders the same video, and
+  each still matches one scene and each line on it one text.
+- Lines the AI wrote can be rewritten (up to 70 characters; no braces, angle
+  brackets or links; empty removes the line if the scene keeps one). Lines with
+  a placeholder are read-only: names, dates, times, venues and the website come
+  from the wedding. Photos the design uses can be swapped or removed, never
+  added. Rules: `backend/ai/story_edits.py`.
+- `POST /api/integrations/dreamwedds/ai-designs/{id}/preview`
+  `{version, edits: [{scene, line, text}], photos: {role: url|null}}` saves the
+  changes and returns fresh stills (render service only, no AI; about 8 s).
+  `.../render` with the same body queues the render; asked twice it returns the
+  same job. 400 = a change that can't be made (`detail` is written for the
+  couple), 409 = stale version or already rendered.
+- Stills are saved under `renders/designs/{id}/` and served at
+  `GET /api/ai-designs/{id}/stills/v{version}-{index}.jpg` (unguessable id,
+  like the videos). Old versions are deleted when a new one is saved; nothing
+  cleans up abandoned designs yet.
+- The design waits in `ai_logs` with status `designed` (then `rendering`,
+  `queued`), `designVersion` and a `designEdits` history.
+
 ## Add another culture or design
 
 1. Add the composition under `templates/dreamwedds/<culture>/`.

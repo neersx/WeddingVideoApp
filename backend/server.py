@@ -1108,6 +1108,9 @@ def _apply_update(document, update):
     if "$inc" in update:
         for key, delta in update["$inc"].items():
             document[key] = document.get(key, 0) + delta
+    if "$push" in update:
+        for key, value in update["$push"].items():
+            document[key] = [*(document.get(key) or []), value]
     return document
 
 

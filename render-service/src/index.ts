@@ -7,7 +7,7 @@ import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {rhythmForVideo} from './rhythm/analyze';
 import {DREAMWEDDS_COMPOSITION_BY_TEMPLATE} from './templates/dreamwedds/catalog';
-import {checkStory, planFor, storyExamples, storySpec} from './templates/dreamwedds/ai/spec';
+import {checkStory, materializeFor, planFor, storyExamples, storySpec} from './templates/dreamwedds/ai/spec';
 import {OVERLAP_SECONDS} from './templates/dreamwedds/ai/story';
 
 const PORT = Number(process.env.PORT || 4001);
@@ -284,6 +284,15 @@ app.post('/ai-story/plan', (req, res) => {
 
 app.post('/ai-story/check', (req, res) => {
   const result = checkStory(req.body?.facts, req.body?.script);
+  if (!result) return res.status(400).json({error: 'facts need bride, groom and events'});
+  res.json(result);
+});
+
+// The script with one scene for every slot of the video and placeholders kept:
+// each still then matches one scene and each line on it one text, so a couple
+// can edit the lines before the video is rendered.
+app.post('/ai-story/materialize', (req, res) => {
+  const result = materializeFor(req.body?.facts, req.body?.script);
   if (!result) return res.status(400).json({error: 'facts need bride, groom and events'});
   res.json(result);
 });

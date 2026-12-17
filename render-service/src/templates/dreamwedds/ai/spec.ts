@@ -8,6 +8,7 @@
 import {ART_TAGS} from './art';
 import {AI_STORY_SAMPLES} from './samples';
 import {
+  materializeScript,
   ART_ANCHORS, ART_MOTIONS, BODY_FONTS, BRAND_SECONDS, DISPLAY_FONTS, LAYOUTS, MAX_EVENT_SCENES, MAX_SCHEDULE_EVENTS, MAX_SECONDS, MIN_SECONDS,
   PALETTE_KEYS, PARTICLES, PHOTO_FRAMES, PHOTO_MOTIONS, PLACEHOLDERS, SCENE_KINDS, SCRIPT_FONTS, TEXT_ANIMATIONS, TEXT_ROLES, TRANSITIONS,
   normalizeStory, planStory, type StoryFacts,
@@ -66,5 +67,8 @@ export const checkStory = (facts: unknown, script: unknown) => {
   const {story, issues} = normalizeStory(script, facts);
   return {plan: planStory(facts), story, issues};
 };
+
+/** The script with one scene per slot of the video (see materializeScript); null facts are rejected. */
+export const materializeFor = (facts: unknown, script: unknown) => (isFacts(facts) ? materializeScript(script, facts) : null);
 
 export const planFor = (facts: unknown) => (isFacts(facts) ? planStory(facts) : null);

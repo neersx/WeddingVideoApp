@@ -295,6 +295,20 @@ def _story_photo(value: Any) -> Optional[Dict[str, Any]]:
     return {"url": url, **extra}
 
 
+def story_photo_set(candidates: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """The couple, bride and groom photos for AI Story: https only, and the same
+    picture twice (a banner reused as a portrait) shows once, as the couple."""
+    photos = {role: photo for role, photo in ((role, _story_photo(candidates.get(role))) for role in ("couple", "bride", "groom")) if photo}
+    seen = set()
+    for role in ("couple", "bride", "groom"):
+        if role in photos:
+            if photos[role]["url"] in seen:
+                photos.pop(role)
+            else:
+                seen.add(photos[role]["url"])
+    return photos
+
+
 def dreamwedds_story_facts(payload: Mapping[str, Any]) -> Dict[str, Any]:
     """Facts and design context for an AI Story video from a DreamWedds payload.
 
@@ -341,15 +355,7 @@ def dreamwedds_story_facts(payload: Mapping[str, Any]) -> Dict[str, Any]:
         "bride": chosen.get("bride") or details["bride"]["imageUrl"],
         "groom": chosen.get("groom") or details["groom"]["imageUrl"],
     }
-    photos = {role: photo for role, photo in ((role, _story_photo(value)) for role, value in candidates.items()) if photo}
-    # The same picture twice (a banner reused as a portrait) shows once, as the couple.
-    seen = set()
-    for role in ("couple", "bride", "groom"):
-        if role in photos:
-            if photos[role]["url"] in seen:
-                photos.pop(role)
-            else:
-                seen.add(photos[role]["url"])
+    photos = story_photo_set(candidates)
 
     website = _clean(payload.get("websiteUrl") or wedding.get("websiteUrl"))
     website = website.removeprefix("https://").removeprefix("http://").rstrip("/")[:80]

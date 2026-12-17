@@ -488,6 +488,56 @@ export const readableColor = (color: string, role: TextRole, tone: string, palet
  * repair, for logging and for the AI's review round.
  */
 export const normalizeStory = (raw: unknown, facts: StoryFacts): {story: NormalizedStory; issues: string[]} => {
+  const resolved = resolveStory(raw, facts);
+  const {palette, fonts, art, concept, plan, issues} = resolved;
+  const scenes: NormalizedScene[] = resolved.slots.map(({slot, base, event, blocks}) => {
+    const tone = backgroundTone(base.background, palette);
+    const filled: NormalizedScene['texts'] = blocks.map(({block, text}) => {
+      const wanted = resolveColor(block.color ?? (block.role === 'label' ? 'accent' : 'ink'), palette) ?? palette.ink;
+      const color = readableColor(wanted, block.role, tone, palette);
+      if (color !== wanted) issues.push(`${slotName(slot)}: "${text.slice(0, 30)}" was hard to read; changed its colour`);
+      return {role: block.role, animation: block.animation, text, color};
+    });
+
+    const photoUrl = slot.kind === 'couple' ? facts.photos?.couple
+      : slot.kind === 'bride' ? facts.photos?.bride
+      : slot.kind === 'groom' ? facts.photos?.groom : undefined;
+    const photo = hasPhoto(photoUrl) ? (base.photo ?? {frame: 'arch', motion: 'slow-zoom'}) : undefined;
+
+    return {
+      ...base,
+      kind: slot.kind,
+      ...(slot.eventIndex !== undefined ? {eventIndex: slot.eventIndex} : {}),
+      start: slot.start,
+      seconds: slot.seconds,
+      texts: filled,
+      photo,
+      ...(photo && photoUrl ? {photoUrl} : {}),
+      ...(event ? {event} : {}),
+      ...(slot.kind === 'schedule' ? {schedule: facts.events.slice(0, MAX_SCHEDULE_EVENTS)} : {}),
+      ...(base.background.type === 'image' ? {backgroundUrl: facts.backgrounds?.[base.background.image]} : {}),
+    };
+  });
+
+  const musicMood = resolved.musicMood;
+  return {
+    story: {concept, palette, fonts, art, scenes, totalSeconds: plan.totalSeconds, ...(musicMood ? {music: {mood: musicMood}} : {})},
+    issues,
+  };
+};
+
+const slotName = (slot: PlannedScene) => (slot.eventIndex === undefined ? slot.kind : `event ${slot.eventIndex + 1}`);
+
+type ResolvedSlot = {
+  slot: PlannedScene;
+  base: Scene;
+  event?: FactEvent;
+  /** The scene's lines that render, each with its filled-in text. */
+  blocks: {block: TextBlock; text: string}[];
+};
+
+/** The shared first half of normalizeStory: values checked, one scene picked for every slot of the video. */
+const resolveStory = (raw: unknown, facts: StoryFacts) => {
   const issues: string[] = [];
   const script = isObject(raw) ? raw : {};
   if (!isObject(raw)) issues.push('script is not an object; used defaults');
@@ -530,59 +580,61 @@ export const normalizeStory = (raw: unknown, facts: StoryFacts): {story: Normali
     .map((scene, i) => readScene(scene, facts, art, issues, `scene ${i + 1}`));
 
   const plan = planStory(facts);
-  const scenes: NormalizedScene[] = plan.scenes.map(slot => {
-    const where = slot.eventIndex === undefined ? slot.kind : `event ${slot.eventIndex + 1}`;
+  const slots: ResolvedSlot[] = plan.scenes.map(slot => {
+    const where = slotName(slot);
     const match = scripted.find(s => s.kind === slot.kind && s.eventIndex === slot.eventIndex)
       ?? scripted.find(s => s.kind === slot.kind && s.eventIndex === undefined)
       ?? scripted.find(s => s.kind === slot.kind);
     if (!match) issues.push(`${where}: the script has no scene for it; used a default`);
     const base = match ?? {...defaultScene(slot.kind), background: scripted[0]?.background ?? defaultScene(slot.kind).background};
     const event = slot.kind === 'event' ? facts.events[slot.eventIndex ?? 0] : undefined;
-    const tone = backgroundTone(base.background, palette);
 
-    const filled: NormalizedScene['texts'] = [];
+    const blocks: ResolvedSlot['blocks'] = [];
     for (const block of ensureFacts(base, event, issues, where).map(b => plainDetails(b, issues, where))) {
       const result = fillText(block.text, facts, event);
       if (!result.ok) {
         issues.push(`${where}: dropped "${block.text.slice(0, 40)}" (${result.reason})`);
         continue;
       }
-      const wanted = resolveColor(block.color ?? (block.role === 'label' ? 'accent' : 'ink'), palette) ?? palette.ink;
-      const color = readableColor(wanted, block.role, tone, palette);
-      if (color !== wanted) issues.push(`${where}: "${result.text.slice(0, 30)}" was hard to read; changed its colour`);
-      filled.push({role: block.role, animation: block.animation, text: result.text, color});
+      blocks.push({block, text: result.text});
     }
-    if (!filled.length) {
+    if (!blocks.length) {
       for (const block of DEFAULT_TEXTS[slot.kind]) {
         const result = fillText(block.text, facts, event);
-        if (result.ok) filled.push({role: block.role, animation: block.animation, text: result.text,
-          color: readableColor(resolveColor(block.color ?? 'ink', palette) ?? palette.ink, block.role, tone, palette)});
+        if (result.ok) blocks.push({block, text: result.text});
       }
     }
-
-    const photoUrl = slot.kind === 'couple' ? facts.photos?.couple
-      : slot.kind === 'bride' ? facts.photos?.bride
-      : slot.kind === 'groom' ? facts.photos?.groom : undefined;
-    const photo = hasPhoto(photoUrl) ? (base.photo ?? {frame: 'arch', motion: 'slow-zoom'}) : undefined;
-
-    return {
-      ...base,
-      kind: slot.kind,
-      ...(slot.eventIndex !== undefined ? {eventIndex: slot.eventIndex} : {}),
-      start: slot.start,
-      seconds: slot.seconds,
-      texts: filled,
-      photo,
-      ...(photo && photoUrl ? {photoUrl} : {}),
-      ...(event ? {event} : {}),
-      ...(slot.kind === 'schedule' ? {schedule: facts.events.slice(0, MAX_SCHEDULE_EVENTS)} : {}),
-      ...(base.background.type === 'image' ? {backgroundUrl: facts.backgrounds?.[base.background.image]} : {}),
-    };
+    return {slot, base, ...(event ? {event} : {}), blocks};
   });
 
   const musicMood = isObject(script.music) ? str(script.music.mood, 120) : '';
+  return {palette, fonts, art, concept, plan, slots, musicMood, issues};
+};
+
+/**
+ * The script rewritten with one scene for every slot of the video, in order:
+ * a scene the AI meant for every event becomes one scene per event, missing
+ * facts are added and lines that can't render are dropped. Placeholders stay,
+ * so it still renders from the facts. Each still of the materialized script
+ * matches one scene, and each line on a still matches one text of that scene,
+ * which is what lets a couple edit a line before the video is rendered.
+ * normalizeStory gives the same video for the script and for its materialized form.
+ */
+export const materializeScript = (raw: unknown, facts: StoryFacts): {script: StoryScript; issues: string[]} => {
+  const {palette, fonts, art, concept, slots, musicMood, issues} = resolveStory(raw, facts);
+  const scenes: Scene[] = slots.map(({slot, base, blocks}) => {
+    const {eventIndex: _ignored, ...rest} = base;
+    const photo = base.photo ?? (slot.kind === 'couple' || slot.kind === 'bride' || slot.kind === 'groom' ? {frame: 'arch', motion: 'slow-zoom'} as PhotoSpec : undefined);
+    return {
+      ...rest,
+      kind: slot.kind,
+      ...(slot.eventIndex !== undefined ? {eventIndex: slot.eventIndex} : {}),
+      ...(photo ? {photo} : {}),
+      texts: blocks.map(({block}) => ({...block})),
+    };
+  });
   return {
-    story: {concept, palette, fonts, art, scenes, totalSeconds: plan.totalSeconds, ...(musicMood ? {music: {mood: musicMood}} : {})},
+    script: {version: 1, concept, palette, fonts, art, scenes, ...(musicMood ? {music: {mood: musicMood}} : {})},
     issues,
   };
 };

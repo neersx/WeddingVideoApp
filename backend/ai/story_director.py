@@ -542,6 +542,16 @@ async def render_stills(facts: Dict[str, Any], script: Dict[str, Any], scale: fl
         return [still for still in response.json()["frames"] if still.get("image")]
 
 
+async def materialize_story(facts: Dict[str, Any], script: Dict[str, Any]) -> Dict[str, Any]:
+    """The script with one scene for every slot of the video (render service
+    /ai-story/materialize). It renders the same video; edits before render
+    are made to this form."""
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=3)) as hc:
+        response = await hc.post(f"{RENDER_SERVICE_URL}/ai-story/materialize", json={"facts": facts, "script": script})
+        response.raise_for_status()
+        return response.json()["script"]
+
+
 async def review_story(facts: Dict[str, Any], context: Dict[str, Any], stills: List[Dict[str, Any]], settings: Dict[str, Any]) -> Dict[str, Any]:
     """Claude looks at the stills. Returns {"verdict", "summary", "problems", "usage", "error"}."""
     expected = {

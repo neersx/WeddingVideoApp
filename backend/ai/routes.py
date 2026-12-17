@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +25,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from ai.config import (
@@ -31,7 +33,8 @@ from ai.config import (
     active_prompt, anthropic_configured, day_key, default_guidance, list_prompt_versions, load_settings, month_key, save_prompt, save_settings,
 )
 from ai.director import plan_video
-from ai.story_director import STORY_TEMPLATE_ID, create_story
+from ai.story_director import RENDER_SERVICE_URL, STORY_TEMPLATE_ID, create_story, materialize_story
+from ai.story_edits import EditError, apply_line_edits, apply_photo_changes, design_scenes
 from ai.story_test_set import STORY_TEST_CASES, case_summary, find_case, test_case_inputs
 from ai.venue_background import _background_style, _local_hour, venue_background
 from billing import pricing, wallet
@@ -267,12 +270,16 @@ async def _story_and_render(*, db, payload: Dict[str, Any], user: GoogleUser, ba
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return await _render_story(db=db, built=built, user=user, background=background, request=request,
-                               source="dreamwedds", partner=user.name or user.api_client_id)
+                               source="dreamwedds", partner=user.name or user.api_client_id,
+                               render=payload.get("render") is not False)
 
 
 async def _render_story(*, db, built: Dict[str, Any], user: GoogleUser, background: BackgroundTasks, request: Request,
-                        source: str, partner: Optional[str], extra_log: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Design (and review) an AI Story from built facts, log it and queue the render."""
+                        source: str, partner: Optional[str], extra_log: Optional[Dict[str, Any]] = None,
+                        render: bool = True) -> Dict[str, Any]:
+    """Design (and review) an AI Story from built facts, log it and queue the
+    render. With render=False the design waits for the couple's review instead
+    (see _save_story_design and the /ai-designs endpoints)."""
     facts, context = built["facts"], built["context"]
     settings = await load_settings(db)
     spend = await _month_spend(db)
@@ -287,23 +294,8 @@ async def _render_story(*, db, built: Dict[str, Any], user: GoogleUser, backgrou
     if not within_budget and result["status"] == "rules":
         result["fallbackReason"] = f"Monthly AI budget reached (${spend:.2f} of ${settings['monthlyBudgetUsd']:.2f})"
 
-    main = next((e for e in facts["events"] if e.get("isMain")), facts["events"][0])
-    custom_music = built.get("customMusicUrl")
-    total_seconds = float(result["plan"]["totalSeconds"])
-    render_req = RenderRequest(
-        template=STORY_TEMPLATE_ID,
-        category="DreamWedds AI",
-        couple=Couple(partnerOne=facts["bride"], partnerTwo=facts["groom"]),
-        eventDate=main.get("date", ""),
-        venue=Venue(name=main.get("venue", ""), city=main.get("city", "")),
-        musicId="my-music" if custom_music else (result["musicId"] or None),
-        customMusicUrl=custom_music or None,
-        # The composition takes its length from the facts; this only has to be
-        # an allowed whole number for the template (20-30).
-        durationInSeconds=min(30, max(20, math.ceil(total_seconds))),
-        tags=["ai", "story"],
-    )
     story = result["story"]
+    total_seconds = float(result["plan"]["totalSeconds"])
     now = datetime.now(timezone.utc)
     log_id = uuid.uuid4().hex
     log = {
@@ -312,40 +304,244 @@ async def _render_story(*, db, built: Dict[str, Any], user: GoogleUser, backgrou
         "source": source, "mode": "story", "audience": context.get("tradition") or context.get("culture") or None,
         "plannedBy": result["status"], "fallbackReason": result.get("fallbackReason"), "promptVersion": prompt.get("version"),
         "promptKind": "story", **result["usage"],
-        "template": STORY_TEMPLATE_ID, "durationInSeconds": total_seconds, "musicId": render_req.musicId,
+        "template": STORY_TEMPLATE_ID, "durationInSeconds": total_seconds, "musicId": built.get("customMusicUrl") and "my-music" or (result["musicId"] or None),
         "plan": {"concept": story.get("concept"), "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []], "exampleId": result.get("exampleId")},
         "storyIssues": result["issues"][:60], "storyScript": result["script"], "storyFacts": facts, "storyContext": context,
+        "storyMusic": {"musicId": result["musicId"] or None, "customMusicUrl": built.get("customMusicUrl") or None},
         "designUsage": result.get("designUsage"), "review": result.get("review"),
-        "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
         "creditsCharged": 0, "renderId": None, "status": "planned", "error": None,
         **(extra_log or {}),
     }
+    plan = _story_plan_payload(log, total_seconds, len(result["issues"]), result.get("review"))
+    if not render:
+        design = await _save_story_design(db, log, user)
+        return {"designId": log_id, "aiLogId": log_id, "plannedBy": result["status"], "weddingId": built.get("weddingId"),
+                "plan": {**plan, "duration_seconds": design["totalSeconds"]}, "design": design}
+    await db.ai_logs.insert_one(log)
+    job = await _queue_story_render(db, log, total_seconds, background, request, user)
+    return {**job, "aiLogId": log_id, "plannedBy": result["status"], "locked": False, "weddingId": built.get("weddingId"), "plan": plan}
+
+
+def _story_plan_payload(log: Dict[str, Any], total_seconds: float, repairs: int, review: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    concept = (log.get("plan") or {}).get("concept") or {}
+    return {
+        "template_id": STORY_TEMPLATE_ID, "music_id": log.get("musicId") or "", "duration_seconds": total_seconds,
+        "concept": concept, "rationale": concept.get("rationale", ""),
+        "scenes": (log.get("plan") or {}).get("scenes") or [],
+        "repairs": repairs,
+        "review": {k: (review or {}).get(k) for k in ("verdict", "summary", "fixed")} if review else None,
+    }
+
+
+async def _queue_story_render(db, log: Dict[str, Any], total_seconds: float, background: BackgroundTasks, request: Request, user: GoogleUser,
+                              failed_status: str = "failed") -> Dict[str, Any]:
+    """Start the render of the log's script and facts; the log row must exist.
+    If it can't start, the row gets `failed_status` ("designed" puts a design
+    back into review so the couple can try again)."""
+    facts = log["storyFacts"]
+    music = log.get("storyMusic") or {}
+    main = next((e for e in facts["events"] if e.get("isMain")), facts["events"][0])
+    custom_music = music.get("customMusicUrl")
+    render_req = RenderRequest(
+        template=STORY_TEMPLATE_ID,
+        category="DreamWedds AI",
+        couple=Couple(partnerOne=facts["bride"], partnerTwo=facts["groom"]),
+        eventDate=main.get("date", ""),
+        venue=Venue(name=main.get("venue", ""), city=main.get("city", "")),
+        musicId="my-music" if custom_music else (music.get("musicId") or None),
+        customMusicUrl=custom_music or None,
+        # The composition takes its length from the facts; this only has to be
+        # an allowed whole number for the template (20-30).
+        durationInSeconds=min(30, max(20, math.ceil(total_seconds))),
+        tags=["ai", "story"],
+    )
     try:
         job = await _create_render(
             render_req, background, request, user,
             credit_override=0, skip_human_check=True,
-            extra_doc={"ai": {"mode": "story", "source": source, "logId": log_id, "locked": False, "plannedBy": result["status"]}},
+            extra_doc={"ai": {"mode": "story", "source": log["source"], "logId": log["_id"], "locked": False, "plannedBy": log["plannedBy"]}},
             extra_payload={
-                "aiStory": {"facts": facts, "script": result["script"]},
+                "aiStory": {"facts": facts, "script": log["storyScript"]},
                 "watermark": False, "closingBrand": "dreamwedds", "qualityProfile": AI_EXPORT_QUALITY,
             },
         )
     except HTTPException as exc:
-        log.update(status="failed", error=str(exc.detail)[:300])
-        await db.ai_logs.insert_one(log)
+        await db.ai_logs.update_one({"_id": log["_id"]}, {"$set": {"status": failed_status, "error": str(exc.detail)[:300]}})
         raise
-    log.update(renderId=job["jobId"], status="queued")
-    await db.ai_logs.insert_one(log)
+    await db.ai_logs.update_one({"_id": log["_id"]}, {"$set": {
+        "renderId": job["jobId"], "status": "queued", "durationInSeconds": total_seconds,
+        "renderRequest": render_req.model_dump(exclude={"humanToken", "recaptchaToken"}),
+    }})
+    return job
+
+
+# ───────────────────── AI Story: edit before render ─────────────────────
+# A design made with {"render": false} waits in ai_logs (status "designed")
+# with a materialized script and a still per scene. The partner shows it to
+# the couple, sends their changes to .../preview (fresh stills, no AI cost)
+# and .../render when they are happy. Stills are served at unguessable
+# addresses, like the finished videos.
+
+DESIGNS_DIR = RENDERS_DIR / "designs"
+_DESIGN_ID = re.compile(r"[0-9a-f]{32}")
+_STILL_NAME = re.compile(r"v\d{1,4}-\d{1,2}\.jpg")
+
+
+def _still_name(version: int, index: int) -> str:
+    return f"v{version}-{index}.jpg"
+
+
+def _save_stills(design_id: str, version: int, frames: List[Dict[str, Any]]) -> None:
+    import base64
+    folder = DESIGNS_DIR / design_id
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("v*.jpg"):
+        old.unlink(missing_ok=True)
+    for frame in frames:
+        if frame.get("image") and isinstance(frame.get("index"), int):
+            (folder / _still_name(version, frame["index"])).write_bytes(base64.b64decode(frame["image"]))
+
+
+def _design_payload(log: Dict[str, Any], frames: List[Dict[str, Any]], total_seconds: float) -> Dict[str, Any]:
+    design_id, version = log["_id"], log["designVersion"]
+    scenes = design_scenes(log["storyScript"], frames, lambda i: f"/api/ai-designs/{design_id}/stills/{_still_name(version, i)}")
     return {
-        **job, "aiLogId": log_id, "plannedBy": result["status"], "locked": False, "weddingId": built.get("weddingId"),
-        "plan": {
-            "template_id": STORY_TEMPLATE_ID, "music_id": render_req.musicId or "", "duration_seconds": total_seconds,
-            "concept": story.get("concept"), "rationale": (story.get("concept") or {}).get("rationale", ""),
-            "scenes": [{"kind": s["kind"], "seconds": s["seconds"]} for s in story.get("scenes") or []],
-            "repairs": len(result["issues"]),
-            "review": {k: (result.get("review") or {}).get(k) for k in ("verdict", "summary", "fixed")} if result.get("review") else None,
-        },
+        "id": design_id, "version": version, "totalSeconds": total_seconds, "scenes": scenes,
+        "photos": {role: photo.get("url") for role, photo in (log["storyFacts"].get("photos") or {}).items()},
     }
+
+
+async def _design_stills(facts: Dict[str, Any], script: Dict[str, Any], user: GoogleUser, design_id: str):
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=3)) as hc:
+            response = await hc.post(f"{RENDER_SERVICE_URL}/ai-story/stills", json={"facts": facts, "script": script, "scale": 0.5})
+            response.raise_for_status()
+            body = response.json()
+    except httpx.HTTPError as exc:
+        await log_error("render", f"AI Story design stills failed: {exc}", severity="error", status_code=503, path="/ai-designs", user=user, context={"designId": design_id})
+        raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
+    return [f for f in body.get("frames") or [] if f.get("image")], float(body.get("totalSeconds") or 0)
+
+
+async def _save_story_design(db, log: Dict[str, Any], user: GoogleUser) -> Dict[str, Any]:
+    """Materialize the design, render a still per scene and keep it for review."""
+    try:
+        script = await materialize_story(log["storyFacts"], log["storyScript"])
+    except httpx.HTTPError as exc:
+        await log_error("render", f"AI Story materialize failed: {exc}", severity="error", status_code=503, path="/integrations/dreamwedds/ai-renders", user=user, context={"designId": log["_id"]})
+        raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
+    log.update(storyScript=script, status="designed", designVersion=1, designEdits=[])
+    frames, total_seconds = await _design_stills(log["storyFacts"], script, user, log["_id"])
+    log["durationInSeconds"] = total_seconds or log["durationInSeconds"]
+    _save_stills(log["_id"], 1, frames)
+    await db.ai_logs.insert_one(log)
+    return _design_payload(log, frames, log["durationInSeconds"])
+
+
+class StoryDesignChanges(BaseModel):
+    version: int = Field(ge=1)
+    edits: Optional[List[Dict[str, Any]]] = None
+    photos: Optional[Dict[str, Any]] = None
+
+
+async def _load_design(db, design_id: str, user: GoogleUser) -> Dict[str, Any]:
+    if not _DESIGN_ID.fullmatch(design_id or ""):
+        raise HTTPException(status_code=404, detail="Design not found")
+    log = await db.ai_logs.find_one({"_id": design_id, "mode": "story", "userId": user.sub})
+    if not log or "designVersion" not in log:
+        raise HTTPException(status_code=404, detail="Design not found")
+    return log
+
+
+async def _changed_design(log: Dict[str, Any], changes: StoryDesignChanges) -> tuple:
+    """(script, facts, changed lines, photos changed) after the couple's changes."""
+    if log.get("status") != "designed":
+        raise HTTPException(status_code=409, detail="This design has already been made into a video.")
+    if changes.version != log["designVersion"]:
+        raise HTTPException(status_code=409, detail="This design has changed. Please reload it and try again.")
+    try:
+        script, lines = apply_line_edits(log["storyScript"], changes.edits)
+        photos, removed = apply_photo_changes(log["storyFacts"].get("photos") or {}, changes.photos)
+    except EditError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    facts = {**log["storyFacts"], "photos": photos}
+    photos_changed = photos != (log["storyFacts"].get("photos") or {})
+    if removed:
+        # Fewer photos make a shorter video with fewer scenes.
+        try:
+            script = await materialize_story(facts, script)
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
+    return script, facts, lines, photos_changed
+
+
+def _edit_entry(lines: int, photos_changed: bool, action: str) -> Dict[str, Any]:
+    return {"at": datetime.now(timezone.utc).isoformat(), "action": action, "lines": lines, "photos": photos_changed}
+
+
+@router.post("/integrations/dreamwedds/ai-designs/{design_id}/preview", tags=["Renders"], summary="Apply a couple's changes to an AI Story design and return fresh stills")
+async def preview_dreamwedds_ai_design(design_id: str, changes: StoryDesignChanges, user: GoogleUser = Depends(require_render_user)):
+    if not _is_api_client(user):
+        raise HTTPException(status_code=403, detail="A partner API key is required")
+    db = get_db()
+    log = await _load_design(db, design_id, user)
+    script, facts, lines, photos_changed = await _changed_design(log, changes)
+    frames, total_seconds = await _design_stills(facts, script, user, design_id)
+    version = log["designVersion"] + 1
+    claimed = await db.ai_logs.update_one(
+        {"_id": design_id, "status": "designed", "designVersion": log["designVersion"]},
+        {"$set": {"storyScript": script, "storyFacts": facts, "designVersion": version, "durationInSeconds": total_seconds},
+         "$push": {"designEdits": _edit_entry(lines, photos_changed, "preview")}},
+    )
+    if not claimed.matched_count:
+        raise HTTPException(status_code=409, detail="This design has changed. Please reload it and try again.")
+    _save_stills(design_id, version, frames)
+    log.update(storyScript=script, storyFacts=facts, designVersion=version)
+    return {"design": _design_payload(log, frames, total_seconds)}
+
+
+@router.post("/integrations/dreamwedds/ai-designs/{design_id}/render", tags=["Renders"], summary="Render an AI Story design, with the couple's last changes")
+async def render_dreamwedds_ai_design(design_id: str, changes: StoryDesignChanges, background: BackgroundTasks, request: Request, user: GoogleUser = Depends(require_render_user)):
+    if not _is_api_client(user):
+        raise HTTPException(status_code=403, detail="A partner API key is required")
+    db = get_db()
+    log = await _load_design(db, design_id, user)
+    if log.get("status") in ("queued", "rendering") and log.get("renderId"):
+        # Asked twice (a retry after a timeout): the same render.
+        return {"jobId": log["renderId"], "status": "queued", "aiLogId": design_id, "plannedBy": log.get("plannedBy"),
+                "plan": _story_plan_payload(log, float(log.get("durationInSeconds") or 0), 0, None)}
+    script, facts, lines, photos_changed = await _changed_design(log, changes)
+    claimed = await db.ai_logs.update_one(
+        {"_id": design_id, "status": "designed", "designVersion": log["designVersion"]},
+        {"$set": {"storyScript": script, "storyFacts": facts, "status": "rendering"},
+         "$push": {"designEdits": _edit_entry(lines, photos_changed, "render")}},
+    )
+    if not claimed.matched_count:
+        raise HTTPException(status_code=409, detail="This design has changed. Please reload it and try again.")
+    log.update(storyScript=script, storyFacts=facts)
+    total_seconds = float(log.get("durationInSeconds") or 0)
+    if lines or photos_changed:
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(30, connect=3)) as hc:
+                checked = await hc.post(f"{RENDER_SERVICE_URL}/ai-story/plan", json={"facts": facts})
+                checked.raise_for_status()
+                total_seconds = float(checked.json()["plan"]["totalSeconds"])
+        except httpx.HTTPError as exc:
+            await db.ai_logs.update_one({"_id": design_id}, {"$set": {"status": "designed"}})
+            raise HTTPException(status_code=503, detail="The video designer is unavailable right now. Please try again shortly.") from exc
+    job = await _queue_story_render(db, log, total_seconds, background, request, user, failed_status="designed")
+    return {**job, "aiLogId": design_id, "plannedBy": log.get("plannedBy"), "locked": False,
+            "plan": _story_plan_payload(log, total_seconds, len(log.get("storyIssues") or []), log.get("review"))}
+
+
+@router.get("/ai-designs/{design_id}/stills/{name}", tags=["Renders"], summary="A still of an AI Story design (public, unguessable address)")
+async def ai_design_still(design_id: str, name: str):
+    if not _DESIGN_ID.fullmatch(design_id) or not _STILL_NAME.fullmatch(name):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = DESIGNS_DIR / design_id / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 # ───────────────────────────── website ─────────────────────────────

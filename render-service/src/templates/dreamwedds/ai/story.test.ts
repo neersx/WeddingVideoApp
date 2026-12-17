@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert';
 import {test} from 'node:test';
 import {sanitizeArt} from './art';
 import {AI_STORY_SAMPLES} from './samples';
-import {BRAND_SECONDS, MAX_SECONDS, MIN_SECONDS, contrast, fillText, minContrast, normalizeStory, planStory, backgroundTone, type StoryFacts} from './story';
+import {BRAND_SECONDS, MAX_SECONDS, MIN_SECONDS, contrast, fillText, materializeScript, minContrast, normalizeStory, planStory, backgroundTone, type StoryFacts} from './story';
 
 const event = (name: string, extra: Partial<StoryFacts['events'][number]> = {}) =>
   ({name, date: 'Friday, 12 February 2027', time: '10:30 AM', venue: 'Marriott Hotel', city: 'London', ...extra});
@@ -163,4 +163,51 @@ test('art without a valid viewBox, or too large, is refused or truncated', () =>
   const big = sanitizeArt({viewBox: '0 0 10 10', nodes: Array.from({length: 1000}, () => ({tag: 'circle', attrs: {r: 1}}))});
   assert.equal(big.art?.nodes.length, 400);
   assert.ok(big.issues.some(i => i.includes('truncated')));
+});
+
+// ───────────────────────── materialize (edit before render) ─────────────────────────
+
+const T = (text: string, role: string) => ({text, role, animation: 'rise'});
+const strip = (story: ReturnType<typeof normalizeStory>['story']) => JSON.parse(JSON.stringify(story));
+
+test('a materialized script renders the same video as the original', () => {
+  const cases = [
+    ...AI_STORY_SAMPLES.map(sample => ({id: sample.id, facts: sample.input.facts, script: sample.input.script})),
+    {id: 'garbage', facts: facts(3, {couple: photo}), script: {scenes: 'x'}},
+  ];
+  for (const {id, facts: f, script} of cases) {
+    const before = normalizeStory(script, f).story;
+    const {script: materialized} = materializeScript(script, f);
+    const after = normalizeStory(materialized, f);
+    assert.deepEqual(strip(after.story), strip(before), id);
+    if (id !== 'garbage') assert.deepEqual(after.issues, [], `${id}: ${after.issues.join('; ')}`);
+  }
+});
+
+test('a materialized script has one scene per slot and one text per line on screen', () => {
+  const f = facts(3, {couple: photo, bride: photo, groom: photo});
+  // One event scene for every event, and a couple scene that leaves the groom out.
+  const script = {
+    scenes: [
+      {kind: 'couple', texts: [T('{{bride}}', 'display'), T('Forever starts here', 'body')]},
+      {kind: 'event', texts: [T('Join us', 'label'), T('{{event.name}}', 'heading')]},
+    ],
+  };
+  const {script: materialized} = materializeScript(script, f);
+  const story = normalizeStory(script, f).story;
+  assert.equal(materialized.scenes.length, story.scenes.length);
+  materialized.scenes.forEach((scene, i) => {
+    assert.equal(scene.kind, story.scenes[i].kind);
+    assert.equal(scene.eventIndex, story.scenes[i].eventIndex);
+    assert.equal(scene.texts.length, story.scenes[i].texts.length, `scene ${i}`);
+  });
+  const events = materialized.scenes.filter(s => s.kind === 'event');
+  assert.deepEqual(events.map(s => s.eventIndex), [0, 1, 2]);
+  assert.ok(events.every(s => s.texts.some(t => t.text === '{{event.venue}}')), 'missing facts are added');
+  const couple = materialized.scenes.find(s => s.kind === 'couple')!;
+  assert.ok(couple.texts.some(t => t.text === '{{groom}}'));
+  // Editing one event's own words leaves the others alone.
+  events[1].texts[0].text = 'Dance with us';
+  const edited = normalizeStory(materialized, f).story.scenes.filter(s => s.kind === 'event');
+  assert.deepEqual(edited.map(s => s.texts[0].text), ['Join us', 'Dance with us', 'Join us']);
 });
