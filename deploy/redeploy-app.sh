@@ -145,6 +145,9 @@ if [[ "$INSTALL_DEPS" == "true" ]]; then
   # Country-by-IP database (backend/geoip.py). Optional: sign-in works without it.
   if [[ ! -s "$APP_DIR/backend/geoip/country.mmdb" ]]; then
     log "Downloading GeoIP country database"
+    # The folder is tracked in git, so a root `git pull` creates it root-owned;
+    # the download runs as $APP_USER and must be able to write there.
+    install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR/backend/geoip"
     runuser -u "$APP_USER" -- bash "$APP_DIR/deploy/update-geoip.sh" "$APP_DIR" || log "GeoIP download failed; continuing without it"
   fi
 
