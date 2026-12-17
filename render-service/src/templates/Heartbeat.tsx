@@ -12,7 +12,7 @@ import {
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {loadFont as loadDancing} from '@remotion/google-fonts/DancingScript';
 import {loadFont as loadMontserrat} from '@remotion/google-fonts/Montserrat';
-import {WeddingProps} from './types';
+import {ScheduleItem, WeddingProps} from './types';
 
 const {fontFamily: cormorant} = loadCormorant();
 const {fontFamily: dancing} = loadDancing();
@@ -23,50 +23,72 @@ const C = {
   rose: '#B4405F',
   deep: '#7A1E3A',
   cream: '#FFF7F0',
-  gold: '#C7A365',
+  gold: '#C7A365', // decoration only: too light for text on cream
   ink: '#2A1620',
+  // Text-safe tones on cream (WCAG AA, 4.5:1 or better).
+  roseText: '#9C2F4E', // 6.8:1
+  goldText: '#8A6A2E', // 4.7:1
+  muted: '#6B4A55',
+};
+
+const liningNums: React.CSSProperties = {fontVariantNumeric: 'lining-nums'};
+
+const smallCaps: React.CSSProperties = {
+  fontSize: 30,
+  fontWeight: 600,
+  letterSpacing: 6,
+  textTransform: 'uppercase',
+  color: C.roseText,
 };
 
 const heartPath =
   'M12 21s-7-4.5-9.5-9C.7 8.3 3 4 7 4c2 0 3.5 1.2 5 3 1.5-1.8 3-3 5-3 4 0 6.3 4.3 4.5 8-2.5 4.5-9.5 9-9.5 9z';
 
+// A "lub-dub": two quick pulses, then a rest, repeating every 0.85s.
+const BEAT_PERIOD = 0.85;
+const pulse = (t: number, at: number, width: number) => Math.exp(-Math.pow((t - at) / width, 2));
+
 const Beating: React.FC<{size: number; color: string; edgeColor?: string}> = ({size, color, edgeColor}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const beat = Math.sin((frame / fps) * Math.PI * 2.6) * 0.06 + 1;
+  const t = (frame / fps) % BEAT_PERIOD;
+  const lub = pulse(t, 0.1, 0.05);
+  const dub = pulse(t, 0.28, 0.05);
+  const scale = 1 + 0.1 * lub + 0.06 * dub;
+  const glow = Math.max(lub, dub * 0.7);
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" style={{transform: `scale(${beat})`}}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      style={{
+        transform: `scale(${scale})`,
+        filter: `drop-shadow(0 0 ${6 + 22 * glow}px rgba(180,64,95,${0.2 + 0.35 * glow}))`,
+        overflow: 'visible',
+      }}
+    >
       <path d={heartPath} fill={color} stroke={edgeColor || 'none'} strokeWidth={edgeColor ? 0.4 : 0} />
     </svg>
   );
 };
 
+// Hearts drift up the two side margins only, so they never cross the centred text.
 const FloatingHearts: React.FC = () => {
   const frame = useCurrentFrame();
   const {height} = useVideoConfig();
   return (
     <AbsoluteFill style={{overflow: 'hidden'}}>
       {Array.from({length: 14}).map((_, i) => {
-        const seed = i * 37.7;
-        const x = (Math.sin(seed) * 0.5 + 0.5) * 1080;
-        const speed = 0.6 + ((seed * 3) % 100) / 100;
-        const y = ((frame * speed * 2 + seed * 40) % (height + 300)) - 150;
-        const size = 20 + ((seed * 7) % 30);
-        const opacity = 0.22 + ((seed * 5) % 30) / 100;
+        const spread = (i * 0.618034) % 1;
+        const size = 20 + ((i * 7.3) % 1) * 30;
+        const x = i % 2 === 0 ? 30 + spread * (230 - size) : 820 + spread * (230 - size);
+        const speed = 0.6 + ((i * 0.37) % 1) * 0.9;
+        const y = height + 150 - ((frame * speed * 2 + spread * (height + 300)) % (height + 300));
+        const opacity = 0.22 + ((i * 0.53) % 1) * 0.3;
         return (
-          <div
-            key={i}
-            style={{
-              position: 'absolute',
-              left: x,
-              top: y,
-              width: size,
-              height: size,
-              opacity,
-            }}
-          >
+          <div key={i} style={{position: 'absolute', left: x, top: y, width: size, height: size, opacity}}>
             <svg viewBox="0 0 24 24" width={size} height={size}>
-              <path d={heartPath} fill={i % 2 === 0 ? C.rose : C.gold} />
+              <path d={heartPath} fill={i % 3 === 0 ? C.gold : C.rose} />
             </svg>
           </div>
         );
@@ -104,20 +126,30 @@ const Center: React.FC<{children: React.ReactNode; style?: React.CSSProperties}>
   </AbsoluteFill>
 );
 
-// Section plan: intro heart 18%, photos w/ date 42%, events 20%, message + invite 20%
-const plan = (df: number) => {
+// Long names shrink so they stay on one line in the 900px text column.
+const nameSize = (name: string) => {
+  const len = name.length;
+  if (len <= 10) return 96;
+  return Math.max(64, Math.round(96 - (len - 10) * 3.5));
+};
+
+const placeLine = (...parts: (string | undefined)[]) => parts.map((s) => s?.trim()).filter(Boolean).join(' · ');
+
+// Section plan: intro heart 18%, photos w/ date 42%, events 20%, message + invite 20%.
+// With no events, the photos get the events' time.
+const plan = (df: number, hasEvents: boolean) => {
   const intro = Math.round(df * 0.18);
-  const photos = Math.round(df * 0.42);
-  const events = Math.round(df * 0.2);
+  const events = hasEvents ? Math.round(df * 0.2) : 0;
+  const photos = Math.round(df * 0.42) + (hasEvents ? 0 : Math.round(df * 0.2));
   const finale = df - intro - photos - events;
   return {intro, photos, events, finale};
 };
 
 export const Heartbeat: React.FC<WeddingProps> = (props) => {
   const {durationInFrames, fps} = useVideoConfig();
-  const p = plan(durationInFrames);
+  const schedule = (props.schedule ?? []).filter((item) => item?.name?.trim()).slice(0, 4);
+  const p = plan(durationInFrames, schedule.length > 0);
   const photos = (props.photos ?? []).slice(0, 6);
-  const schedule = props.schedule ?? [];
   const frame = useCurrentFrame();
   const musicVolume = interpolate(
     frame,
@@ -133,57 +165,7 @@ export const Heartbeat: React.FC<WeddingProps> = (props) => {
 
       <Sequence durationInFrames={p.intro}>
         <SectionFade duration={p.intro}>
-          <Center>
-            <FadeUp>
-              <div style={{marginBottom: 40}}>
-                <Beating size={220} color={C.rose} />
-              </div>
-            </FadeUp>
-            <FadeUp delay={10}>
-              <div
-                style={{
-                  fontFamily: dancing,
-                  fontSize: 96,
-                  color: C.deep,
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                }}
-              >
-                {props.couple.partnerOne}
-              </div>
-            </FadeUp>
-            <FadeUp delay={18}>
-              <div style={{fontFamily: cormorant, fontSize: 52, color: C.gold, margin: '10px 0', fontStyle: 'italic'}}>
-                &amp;
-              </div>
-            </FadeUp>
-            <FadeUp delay={26}>
-              <div
-                style={{
-                  fontFamily: dancing,
-                  fontSize: 96,
-                  color: C.deep,
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                }}
-              >
-                {props.couple.partnerTwo}
-              </div>
-            </FadeUp>
-            <FadeUp delay={40}>
-              <div
-                style={{
-                  marginTop: 40,
-                  fontSize: 22,
-                  letterSpacing: 12,
-                  textTransform: 'uppercase',
-                  color: C.rose,
-                }}
-              >
-                Are Getting Married
-              </div>
-            </FadeUp>
-          </Center>
+          <Intro partnerOne={props.couple.partnerOne} partnerTwo={props.couple.partnerTwo} />
         </SectionFade>
       </Sequence>
 
@@ -193,82 +175,176 @@ export const Heartbeat: React.FC<WeddingProps> = (props) => {
         </SectionFade>
       </Sequence>
 
-      <Sequence from={p.intro + p.photos} durationInFrames={p.events}>
-        <SectionFade duration={p.events}>
-          <Center>
-            <FadeUp>
-              <div style={{fontSize: 26, letterSpacing: 14, textTransform: 'uppercase', color: C.rose, marginBottom: 44}}>
-                Wedding Events
-              </div>
-            </FadeUp>
-            {schedule.slice(0, 4).map((item, i) => (
-              <FadeUp key={i} delay={8 + i * 8}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 32,
-                    padding: '18px 30px',
-                    margin: '10px 0',
-                    background: 'rgba(180,64,95,0.06)',
-                    borderRadius: 999,
-                    borderLeft: `4px solid ${C.gold}`,
-                  }}
-                >
-                  <div style={{width: 26, height: 26}}>
-                    <svg viewBox="0 0 24 24" width={26} height={26}>
-                      <path d={heartPath} fill={C.rose} />
-                    </svg>
-                  </div>
-                  <span style={{fontFamily: cormorant, fontSize: 58, color: C.deep, fontWeight: 700}}>{item.name}</span>
-                  <span style={{marginLeft: 'auto', fontSize: 34, color: C.gold, letterSpacing: 2}}>{item.time}</span>
-                </div>
-              </FadeUp>
-            ))}
-          </Center>
-        </SectionFade>
-      </Sequence>
+      {p.events > 0 ? (
+        <Sequence from={p.intro + p.photos} durationInFrames={p.events}>
+          <SectionFade duration={p.events}>
+            <Events schedule={schedule} />
+          </SectionFade>
+        </Sequence>
+      ) : null}
 
       <Sequence from={p.intro + p.photos + p.events} durationInFrames={p.finale}>
         <SectionFade duration={p.finale}>
-          <Center>
-            <FadeUp>
-              <div style={{fontSize: 22, letterSpacing: 14, textTransform: 'uppercase', color: C.rose}}>
-                With love, we invite you
-              </div>
-            </FadeUp>
-            <FadeUp delay={8}>
-              <div
-                style={{
-                  fontFamily: cormorant,
-                  fontStyle: 'italic',
-                  fontSize: 48,
-                  color: C.deep,
-                  maxWidth: 850,
-                  lineHeight: 1.4,
-                  margin: '30px 0',
-                }}
-              >
-                &ldquo;{props.message || 'Please join us as we begin our forever.'}&rdquo;
-              </div>
-            </FadeUp>
-            <FadeUp delay={20}>
-              <div style={{margin: '20px 0'}}>
-                <Beating size={90} color={C.rose} />
-              </div>
-            </FadeUp>
-            <FadeUp delay={26}>
-              <div style={{fontFamily: dancing, fontSize: 72, color: C.deep, fontWeight: 700}}>
-                {props.eventDate}
-              </div>
-              <div style={{fontSize: 30, color: C.gold, marginTop: 12, letterSpacing: 4, textTransform: 'uppercase'}}>
-                {props.venue.name} · {props.venue.city}
-              </div>
-            </FadeUp>
-          </Center>
+          <Finale
+            duration={p.finale}
+            message={props.message}
+            eventDate={props.eventDate}
+            place={placeLine(props.venue.name, props.venue.city)}
+          />
         </SectionFade>
       </Sequence>
     </AbsoluteFill>
+  );
+};
+
+const Intro: React.FC<{partnerOne: string; partnerTwo: string}> = ({partnerOne, partnerTwo}) => {
+  // Both names share one size, set by the longer name, so the pair stays balanced.
+  const size = Math.min(nameSize(partnerOne), nameSize(partnerTwo));
+  const name = (text: string) => (
+    <div
+      style={{
+        fontFamily: dancing,
+        fontSize: size,
+        color: C.deep,
+        fontWeight: 700,
+        lineHeight: 1.1,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {text}
+    </div>
+  );
+  return (
+    <Center>
+      <FadeUp>
+        <div style={{marginBottom: 48}}>
+          <Beating size={220} color={C.rose} />
+        </div>
+      </FadeUp>
+      <FadeUp delay={6}>{name(partnerOne)}</FadeUp>
+      <FadeUp delay={12}>
+        <div style={{fontFamily: dancing, fontSize: 64, fontWeight: 700, color: C.rose, margin: '6px 0'}}>&amp;</div>
+      </FadeUp>
+      <FadeUp delay={18}>{name(partnerTwo)}</FadeUp>
+      <FadeUp delay={26}>
+        <div style={{...smallCaps, marginTop: 44}}>Are Getting Married</div>
+      </FadeUp>
+    </Center>
+  );
+};
+
+const Events: React.FC<{schedule: ScheduleItem[]}> = ({schedule}) => (
+  <Center>
+    <FadeUp>
+      <div style={{...smallCaps, marginBottom: 44}}>The Celebrations</div>
+    </FadeUp>
+    {schedule.map((item, i) => (
+      <FadeUp key={i} delay={8 + i * 8}>
+        <div
+          style={{
+            width: 820,
+            boxSizing: 'border-box',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 28,
+            padding: '20px 40px 20px 34px',
+            margin: '12px 0',
+            background: 'rgba(180,64,95,0.07)',
+            borderRadius: 48,
+            borderLeft: `5px solid ${C.gold}`,
+            textAlign: 'left',
+          }}
+        >
+          <svg viewBox="0 0 24 24" width={28} height={28} style={{flexShrink: 0}}>
+            <path d={heartPath} fill={C.rose} />
+          </svg>
+          <div style={{flex: 1, minWidth: 0}}>
+            <div
+              style={{
+                fontFamily: cormorant,
+                fontSize: item.name.length > 16 ? 46 : 56,
+                color: C.deep,
+                fontWeight: 700,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {item.name}
+            </div>
+            {item.venue?.trim() ? (
+              <div
+                style={{
+                  fontSize: 26,
+                  fontWeight: 500,
+                  color: C.muted,
+                  marginTop: 6,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {item.venue}
+              </div>
+            ) : null}
+          </div>
+          <div style={{fontSize: 32, fontWeight: 600, color: C.goldText, letterSpacing: 1, flexShrink: 0, ...liningNums}}>
+            {item.time}
+          </div>
+        </div>
+      </FadeUp>
+    ))}
+  </Center>
+);
+
+const Finale: React.FC<{duration: number; message?: string; eventDate: string; place: string}> = ({
+  duration,
+  message,
+  eventDate,
+  place,
+}) => {
+  const frame = useCurrentFrame();
+  const zoom = interpolate(frame, [0, duration], [1, 1.03], {extrapolateRight: 'clamp'});
+  return (
+    <Center style={{transform: `scale(${zoom})`}}>
+      <FadeUp>
+        <div style={smallCaps}>Join Us</div>
+      </FadeUp>
+      <FadeUp delay={14}>
+        <div
+          style={{
+            fontFamily: cormorant,
+            fontStyle: 'italic',
+            fontWeight: 500,
+            fontSize: 50,
+            color: C.deep,
+            maxWidth: 860,
+            lineHeight: 1.35,
+            margin: '32px 0',
+          }}
+        >
+          &ldquo;{message?.trim() || 'Two hearts, one beat. We\u2019d love for you to be there as we begin our forever.'}&rdquo;
+        </div>
+      </FadeUp>
+      <FadeUp delay={30}>
+        <div style={{margin: '16px 0 24px'}}>
+          <Beating size={90} color={C.rose} />
+        </div>
+      </FadeUp>
+      <FadeUp delay={40}>
+        <div style={{fontFamily: cormorant, fontSize: 68, color: C.deep, fontWeight: 700, lineHeight: 1.1, ...liningNums}}>
+          {eventDate}
+        </div>
+      </FadeUp>
+      {place ? (
+        <FadeUp delay={52}>
+          <div style={{fontSize: 28, fontWeight: 600, color: C.goldText, marginTop: 18, letterSpacing: 3, textTransform: 'uppercase'}}>
+            {place}
+          </div>
+        </FadeUp>
+      ) : null}
+    </Center>
   );
 };
 
@@ -302,31 +378,35 @@ const PhotoBook: React.FC<{photos: string[]; duration: number; eventDate: string
     );
   }
   const per = Math.floor(duration / photos.length);
+  // Each next photo fades in on top of the previous one, which stays fully visible
+  // underneath, so the change is a true crossfade with no dip to the background.
+  const overlap = Math.max(1, Math.min(12, Math.floor(per / 3)));
   return (
     <AbsoluteFill>
-      {photos.map((src, i) => (
-        <Sequence
-          key={i}
-          from={i * per}
-          durationInFrames={i === photos.length - 1 ? duration - i * per : per}
-        >
-          <PhotoCard src={src} duration={per} index={i} />
-        </Sequence>
-      ))}
+      {photos.map((src, i) => {
+        const last = i === photos.length - 1;
+        const length = last ? duration - i * per : per + overlap;
+        return (
+          <Sequence key={i} from={i * per} durationInFrames={length}>
+            <PhotoCard src={src} duration={length} index={i} fadeIn={i === 0 ? 0 : overlap} />
+          </Sequence>
+        );
+      })}
       <DateBar eventDate={eventDate} venueName={venueName} />
     </AbsoluteFill>
   );
 };
 
-const PhotoCard: React.FC<{src: string; duration: number; index: number}> = ({src, duration, index}) => {
+const PhotoCard: React.FC<{src: string; duration: number; index: number; fadeIn: number}> = ({
+  src,
+  duration,
+  index,
+  fadeIn,
+}) => {
   const frame = useCurrentFrame();
   const scale = interpolate(frame, [0, duration], [1.04, 1.14]);
   const pan = interpolate(frame, [0, duration], [0, index % 2 === 0 ? -20 : 20]);
-  const edge = Math.max(1, Math.min(10, Math.floor(duration / 2) - 1));
-  const opacity = interpolate(frame, [0, edge, duration - edge, duration], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const opacity = fadeIn > 0 ? interpolate(frame, [0, fadeIn], [0, 1], {extrapolateRight: 'clamp'}) : 1;
   return (
     <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', opacity}}>
       <div
@@ -359,8 +439,8 @@ const DateBar: React.FC<{eventDate: string; venueName: string}> = ({eventDate, v
     <AbsoluteFill style={{justifyContent: 'flex-end', alignItems: 'center', padding: 90, pointerEvents: 'none'}}>
       <div
         style={{
-          background: 'rgba(42,22,32,0.85)',
-          padding: '20px 60px',
+          background: 'rgba(42,22,32,0.88)',
+          padding: '22px 60px',
           borderRadius: 999,
           backdropFilter: 'blur(20px)',
           display: 'flex',
@@ -369,16 +449,18 @@ const DateBar: React.FC<{eventDate: string; venueName: string}> = ({eventDate, v
           border: `2px solid ${C.gold}`,
         }}
       >
-        <div style={{width: 30, height: 30}}>
-          <svg viewBox="0 0 24 24" width={30} height={30}>
-            <path d={heartPath} fill={C.rose} />
-          </svg>
-        </div>
+        <svg viewBox="0 0 24 24" width={34} height={34} style={{flexShrink: 0}}>
+          <path d={heartPath} fill={C.rose} />
+        </svg>
         <div style={{textAlign: 'left'}}>
-          <div style={{color: C.cream, fontFamily: cormorant, fontSize: 40, fontWeight: 700, lineHeight: 1}}>{eventDate}</div>
-          <div style={{color: C.gold, fontSize: 20, letterSpacing: 4, textTransform: 'uppercase', marginTop: 4}}>
-            {venueName || ' '}
+          <div style={{color: C.cream, fontFamily: cormorant, fontSize: 46, fontWeight: 700, lineHeight: 1, ...liningNums}}>
+            {eventDate}
           </div>
+          {venueName?.trim() ? (
+            <div style={{color: C.gold, fontSize: 26, fontWeight: 600, letterSpacing: 3, textTransform: 'uppercase', marginTop: 8}}>
+              {venueName}
+            </div>
+          ) : null}
         </div>
       </div>
     </AbsoluteFill>
