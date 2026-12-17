@@ -1,12 +1,14 @@
-// The simplified "create a video" flow.
+// The "create a video" wizard.
 //
-// Pick an event (wedding / engagement / birthday) → names + date → optional
-// photos → review and create. A look and a soundtrack are chosen automatically
-// for the event; both stay one tap away from "Change".
+// Six chapters: occasion → names, date and place → look and length → photos
+// and music → other events → create. Birthdays skip the events chapter. A look
+// and a soundtrack are pre-picked for the event, so every chapter after the
+// second can be passed straight through.
 //
-// One component, two layouts: phones get one step per screen, wide screens get
-// every section on one page beside a live preview. Both share the same state
-// (`useCreateFlow`) and the same section components.
+// The "stage" shows the video while the person answers: the look's sample
+// video while they choose a look, otherwise a mock-up built from their own
+// words, photos and events. Phones get the stage on top with the chapter in a
+// sheet below it; wide screens put the stage in a sticky column on the right.
 //
 // Loaded lazily from App.js; shared helpers (auth, API base, reCAPTCHA) come
 // from there, which is safe because this chunk loads after App.js has run.
@@ -19,7 +21,6 @@ import {
   ArrowRight,
   Cake,
   Check,
-  ChevronDown,
   Download,
   Gem,
   Heart,
@@ -141,18 +142,46 @@ const audienceRank = (look) => {
 
 const NEEDS_PHOTO = new Set(["poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"]);
 
-const STEPS = ["event", "basics", "photos", "review"];
+const STEPS = ["event", "basics", "look", "media", "events", "review"];
+// Birthdays have no list of functions.
+const stepsFor = (event) => (event?.id === "birthday" ? STEPS.filter((name) => name !== "events") : STEPS);
 const MESSAGE_MAX = 120;
 const MAX_EVENTS = 6;
 
-const RENDER_MESSAGES = [
-  "Setting the scene…",
-  "Arranging your details…",
-  "Cueing the music…",
-  "Animating your names…",
-  "Adding a little sparkle…",
-  "Almost ready to celebrate…",
-];
+// The main event's name, by occasion and audience; it is always the first row of the timeline.
+const mainEventName = (event) => {
+  if (event?.id === "wedding") return AUDIENCE === "muslim" ? "Nikah" : "Wedding";
+  if (event?.id === "engagement") return AUDIENCE === "indian" ? "Engagement" : "Ring ceremony";
+  return "";
+};
+// One-tap suggestions for other functions, by occasion and audience.
+const EVENT_SUGGESTIONS = {
+  wedding: {
+    indian: ["Haldi", "Mehendi", "Sangeet", "Baraat", "Reception"],
+    muslim: ["Mehndi", "Baraat", "Walima", "Reception"],
+    default: ["Rehearsal dinner", "Welcome drinks", "Reception", "Farewell brunch"],
+  },
+  engagement: {
+    indian: ["Roka", "Cocktail night", "Dinner"],
+    default: ["Dinner", "After-party"],
+  },
+};
+const suggestionsFor = (event) => {
+  const byAudience = EVENT_SUGGESTIONS[event?.id];
+  return byAudience ? byAudience[AUDIENCE] || byAudience.default : [];
+};
+
+// "2026-11-20" → "Fri, Nov 20". Used for the other events' rows.
+export const formatShortDate = (iso) => {
+  const [year, month, day] = String(iso || "").split("-").map(Number);
+  if (!year || !month || !day) return "";
+  return new Date(year, month - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+};
+// Rows with a date first, in date order; rows without keep the order they were added in.
+const byDate = (rows) => rows.map((row, index) => ({ row, index }))
+  .sort((a, b) => (a.row.date && b.row.date ? a.row.date.localeCompare(b.row.date) : a.row.date ? -1 : b.row.date ? 1 : a.index - b.index) || a.index - b.index)
+  .map(({ row }) => row);
+const rowTime = (row) => [formatShortDate(row.date), row.time.trim()].filter(Boolean).join(" · ");
 
 // ───────────────────────────── helpers ─────────────────────────────
 
@@ -221,7 +250,10 @@ function useCreateFlow() {
   const [venueName, setVenueName] = useState("");
   const [message, setMessage] = useState("");
   const [messageTouched, setMessageTouched] = useState(false);
+  // Other functions: { name, date (yyyy-mm-dd), time (free text, e.g. "After Asr"), venue }.
   const [schedule, setSchedule] = useState([]);
+  // Optional time of the main event, shown as the first row of the timeline.
+  const [mainTime, setMainTime] = useState("");
   const [duration, setDuration] = useState(20);
   const [photos, setPhotos] = useState([]);
   const [photoRoles, setPhotoRoles] = useState({});
@@ -243,6 +275,7 @@ function useCreateFlow() {
   const pollRef = useRef(null);
 
   const event = EVENT_BY_ID[eventId] || null;
+  const steps = stepsFor(event);
   const rendering = jobStatus === "queued" || jobStatus === "rendering";
 
   // Looks for this event: no-photo-friendly ones first, the default at the front.
@@ -363,15 +396,17 @@ function useCreateFlow() {
       setMusicTouched(false);
       setMessageTouched(false);
       setSchedule([]);
+      setMainTime("");
     }
     track("create_flow_event_selected", { event_type: id });
   };
 
   const goToStep = (index) => {
     setStep(index);
-    track("create_flow_step", { step_name: STEPS[index] });
+    track("create_flow_step", { step_name: steps[index] });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  const goToStepName = (name) => goToStep(Math.max(0, steps.indexOf(name)));
 
   const uploadPhotos = async (files) => {
     const selected = Array.from(files).slice(0, Math.max(0, maxPhotos - photos.length));
@@ -410,6 +445,16 @@ function useCreateFlow() {
     if (!date) return `Pick the ${event?.dateLabel?.toLowerCase() || "date"}`;
     return null;
   };
+
+  // The timeline as the renderer wants it: the main event (only when it has a
+  // time), then the other functions in date order.
+  const scheduleRows = useCallback(() => {
+    if (!["wedding", "engagement"].includes(event?.id)) return [];
+    const others = byDate(schedule.filter((row) => row.name.trim()))
+      .map((row) => ({ name: row.name.trim(), time: rowTime(row), venue: row.venue.trim() }));
+    const main = mainTime.trim() ? [{ name: mainEventName(event), time: mainTime.trim(), venue: venueName.trim(), isMain: true }] : [];
+    return [...main, ...others];
+  }, [event, schedule, mainTime, venueName]);
 
   const pollJob = useCallback((id) => {
     clearInterval(pollRef.current);
@@ -464,7 +509,7 @@ function useCreateFlow() {
         ...(namedPhotos.length ? { fields: { namedPhotos } } : {}),
         ...(birthdayFields ? { fields: birthdayFields } : {}),
         musicId: musicId || null,
-        schedule: ["wedding", "engagement"].includes(event.id) ? schedule.filter((row) => row.name.trim()).map((row) => ({ name: row.name.trim(), time: row.time.trim() })) : [],
+        schedule: scheduleRows(),
         durationInSeconds: Number(duration) || 20,
         tags: [event.id],
         humanToken,
@@ -493,7 +538,7 @@ function useCreateFlow() {
         refreshWallet();
       }
     }
-  }, [refreshWallet, template, partnerOne, partnerTwo, age, asksAge, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, schedule, duration, credential, signOut, ensureHumanPass, pollJob]);
+  }, [refreshWallet, template, partnerOne, partnerTwo, age, asksAge, date, venueName, city, message, event, photos, photoRoles, usesPhotos, maxPhotos, musicId, scheduleRows, duration, credential, signOut, ensureHumanPass, pollJob]);
 
   // "Create my video" (or "Try it free" with a watermark): checks everything in
   // the order the person would fix it.
@@ -501,12 +546,12 @@ function useCreateFlow() {
     const problem = basicsError();
     if (problem) {
       toast.error(problem);
-      goToStep(1);
+      goToStepName("basics");
       return;
     }
     if (needsPhoto && photos.length < 1) {
       toast.error("This look needs at least one photo — add one, or pick a different look.");
-      goToStep(2);
+      goToStepName("media");
       return;
     }
     previewIntent.current = preview;
@@ -609,19 +654,20 @@ function useCreateFlow() {
     setCity("");
     setVenueName("");
     setSchedule([]);
+    setMainTime("");
     setStep(0);
     window.scrollTo({ top: 0 });
   };
 
   return {
     renderMeta, setRenderMeta,
-    user, credential, signedIn, event, eventId, looks, look, template, step, rendering, jobStatus, jobProgress, videoUrl,
+    user, credential, signedIn, event, eventId, lookDefaults, looks, look, template, step, steps, rendering, mainTime, setMainTime, scheduleRows, jobStatus, jobProgress, videoUrl,
     partnerOne, partnerTwo, age, asksAge, date, city, venueName, message, schedule, duration, durations, photos, photoRoles, setPhotoRoles, uploading, musicId,
     cost, costOf, insufficientCredits, freePreviewLeft, maxPhotos, needsPhoto, usesPhotos, walletBalance, loginOpen, topUpOpen,
     setPartnerOne, setPartnerTwo, setAge, setDate, setCity, setVenueName, setSchedule, setDuration, setTemplate, setPhotos, setLoginOpen, setTopUpOpen,
     setMessage: (value) => { setMessage(value); setMessageTouched(true); },
     setMusicId: (value) => { setMusicId(value); setMusicTouched(true); },
-    chooseEvent, goToStep, uploadPhotos, basicsError, create, createPreview, unlockPreview, reset, ensureHumanPass, handleTopUpSuccess, setResumeAfterTopUp,
+    chooseEvent, goToStep, goToStepName, uploadPhotos, basicsError, create, createPreview, unlockPreview, reset, ensureHumanPass, handleTopUpSuccess, setResumeAfterTopUp,
   };
 }
 
@@ -723,34 +769,39 @@ function AIEntryCard({ compact }) {
   );
 }
 
-function EventPicker({ f, compact }) {
-  if (compact) {
-    return (
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What are you celebrating?">
-        {EVENTS.map((item) => {
-          const Icon = item.icon;
-          const selected = f.eventId === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => f.chooseEvent(item.id)}
-              className={`inline-flex items-center gap-2 rounded-2xl border px-5 py-3 text-base font-semibold transition ${selected ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] bg-white text-[#32113A] hover:border-[#D9A9C6]"}`}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" /> {item.label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
+const SERIF = { fontFamily: "'Cormorant Garamond', Georgia, serif" };
+const CHAPTER_WORDS = ["one", "two", "three", "four", "five", "six"];
+const STEP_LABELS = { event: "Occasion", basics: "Names", look: "Look", media: "Media", events: "Events", review: "Create" };
+const NEXT_LABELS = { look: "Next: choose a style", media: "Next: photos and music", events: "Next: other events", review: "Next: review" };
+
+function ChapterHeader({ index, total, title, hint, onBack }) {
   return (
-    <div className="space-y-3" role="radiogroup" aria-label="What are you celebrating?">
-      {EVENTS.map((item) => {
+    <div>
+      <div className="flex items-center gap-3">
+        {onBack && (
+          <button type="button" onClick={onBack} className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#E9D3DF] bg-white text-[#32113A] transition hover:border-[#C80A76]" aria-label="Back" data-testid="back-btn">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+        <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8D1B63]">{index === total - 1 ? "The final chapter" : `Chapter ${CHAPTER_WORDS[index]}`}</span>
+        <span className="h-px flex-1 bg-[#E9D3DF]" aria-hidden="true" />
+      </div>
+      <h1 className="mt-3 text-[2.4rem] font-semibold leading-[1.04] text-[#32113A] lg:text-[2.9rem]" style={SERIF}>{title}</h1>
+      {hint && <p className="mt-2 text-[15px] leading-6 text-[#6E5A68]">{hint}</p>}
+    </div>
+  );
+}
+
+// Chapter one: three big photo cards, each showing the look that occasion starts with.
+function OccasionCards({ f }) {
+  const previews = useTemplatePreviews();
+  return (
+    <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="What are you celebrating?">
+      {EVENTS.map((item, index) => {
         const Icon = item.icon;
         const selected = f.eventId === item.id;
+        const poster = previews[defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
+        const big = index === 0;
         return (
           <button
             key={item.id}
@@ -758,14 +809,18 @@ function EventPicker({ f, compact }) {
             role="radio"
             aria-checked={selected}
             onClick={() => { f.chooseEvent(item.id); f.goToStep(1); }}
-            className={`relative flex w-full items-center gap-4 rounded-3xl border-[1.5px] bg-white p-4 text-left transition ${selected ? "border-[#C80A76] shadow-[0_0_0_3px_rgba(200,10,118,0.10)]" : "border-[#ECD5E2] hover:border-[#D9A9C6]"}`}
+            className={`group relative overflow-hidden rounded-[1.6rem] text-left transition hover:-translate-y-0.5 ${big ? "col-span-2 h-[230px] lg:h-[260px]" : "h-[170px]"} ${selected ? "ring-[3px] ring-[#C80A76] ring-offset-2 ring-offset-[#FBF6EF]" : ""}`}
+            style={{ background: "linear-gradient(160deg,#4A1635,#8D1B63 60%,#E66B24 140%)" }}
+            data-testid={`event-${item.id}`}
           >
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#FFF0F7] text-[#B41374]"><Icon className="h-6 w-6" aria-hidden="true" /></span>
-            <span>
-              <span className="block font-heading text-xl font-extrabold text-[#32113A]">{item.label}</span>
-              <span className="mt-0.5 block text-sm leading-5 text-[#7A6478]">{item.blurb}</span>
+            {poster && <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />}
+            <span className={`absolute inset-0 bg-gradient-to-t from-[#1E0B22] ${big ? "via-[#1E0B22]/40 to-transparent" : "via-[#1E0B22]/80 to-[#1E0B22]/25"}`} aria-hidden="true" />
+            {!poster && <Icon className="absolute left-4 top-4 h-8 w-8 text-white/80" aria-hidden="true" />}
+            <span className="absolute inset-x-0 bottom-0 p-4">
+              <span className={`block font-semibold leading-none text-white ${big ? "text-[2.1rem]" : "text-[1.6rem]"}`} style={SERIF}>{item.label}</span>
+              <span className={`mt-1.5 block text-[13px] leading-5 text-white/90 ${big ? "" : "line-clamp-2"}`}>{item.blurb}</span>
             </span>
-            <ArrowRight className="ml-auto h-5 w-5 shrink-0 text-[#C9A5BB]" aria-hidden="true" />
+            {selected && <span className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full bg-[#C80A76] text-white"><Check className="h-4 w-4" aria-hidden="true" /></span>}
           </button>
         );
       })}
@@ -777,31 +832,49 @@ function BasicsSection({ f }) {
   const event = f.event;
   if (!event) return null;
   const birthday = event.id === "birthday";
+  const indian = AUDIENCE === "indian" || AUDIENCE === "muslim";
+  const nameOne = (
+    <Field label={event.nameLabels[0]}>
+      <input className={inputClass} value={f.partnerOne} onChange={(e) => f.setPartnerOne(e.target.value)} placeholder={event.namePlaceholders[0]} autoComplete="off" maxLength={40} data-testid="name-one-input" />
+    </Field>
+  );
+  const nameTwo = (
+    <Field label={event.nameLabels[1]} optional={birthday}>
+      <input className={inputClass} value={f.partnerTwo} onChange={(e) => f.setPartnerTwo(e.target.value)} placeholder={event.namePlaceholders[1]} autoComplete="off" maxLength={40} data-testid="name-two-input" />
+    </Field>
+  );
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={event.nameLabels[0]}>
-          <input className={inputClass} value={f.partnerOne} onChange={(e) => f.setPartnerOne(e.target.value)} placeholder={event.namePlaceholders[0]} autoComplete="off" maxLength={40} data-testid="name-one-input" />
-        </Field>
-        <Field label={event.nameLabels[1]} optional={birthday}>
-          <input className={inputClass} value={f.partnerTwo} onChange={(e) => f.setPartnerTwo(e.target.value)} placeholder={event.namePlaceholders[1]} autoComplete="off" maxLength={40} data-testid="name-two-input" />
-        </Field>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={event.dateLabel}>
-          <input type="date" className={inputClass} value={f.date} onChange={(e) => f.setDate(e.target.value)} data-testid="date-input" />
-        </Field>
-        <Field label="City" optional>
-          <input className={inputClass} value={f.city} onChange={(e) => f.setCity(e.target.value)} placeholder="Austin" autoComplete="off" maxLength={60} data-testid="city-input" />
-        </Field>
-      </div>
+      {birthday ? <div className="grid gap-3 sm:grid-cols-2">{nameOne}{nameTwo}</div> : (
+        <>
+          {nameOne}
+          <div className="flex items-center gap-3 text-[1.7rem] italic leading-none text-[#B41374]" style={SERIF} aria-hidden="true">
+            <span className="h-px flex-1 bg-[#E9D3DF]" />&amp;<span className="h-px flex-1 bg-[#E9D3DF]" />
+          </div>
+          {nameTwo}
+        </>
+      )}
       {f.asksAge && (
         <Field label="Turning" optional>
           <input type="number" inputMode="numeric" min={1} max={120} className={inputClass} value={f.age}
             onChange={(e) => f.setAge(e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="5" data-testid="age-input" />
-          <span className="mt-0.5 block text-xs text-[#9B8598]">Shown as the big number. Ages 1–12 get the kids' party style.</span>
+          <span className="mt-0.5 block text-xs text-[#7A6478]">Shown as the big number. Ages 1–12 get the kids' party style.</span>
         </Field>
       )}
+      <div className="flex items-center gap-3 pt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[#8D1B63]">
+        {birthday ? "The party" : `The ${mainEventName(event).toLowerCase()}`}<span className="h-px flex-1 bg-[#E9D3DF]" aria-hidden="true" />
+      </div>
+      <Field label={event.dateLabel}>
+        <input type="date" className={inputClass} value={f.date} onChange={(e) => f.setDate(e.target.value)} data-testid="date-input" />
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Venue" optional>
+          <input className={inputClass} value={f.venueName} onChange={(e) => f.setVenueName(e.target.value)} placeholder={indian ? "The Leela Palace" : "Rosewood Gardens"} autoComplete="off" maxLength={80} data-testid="venue-input" />
+        </Field>
+        <Field label="City" optional>
+          <input className={inputClass} value={f.city} onChange={(e) => f.setCity(e.target.value)} placeholder={indian ? "Udaipur" : "Austin"} autoComplete="off" maxLength={60} data-testid="city-input" />
+        </Field>
+      </div>
     </div>
   );
 }
@@ -819,19 +892,22 @@ export function PhotoRoleTags({ index, role, onChange }) {
   </div>;
 }
 
-// Video length and its price.
+// Video length and its price. Three lengths get friendly names, so nobody has to guess what 20s means.
+const LENGTH_NAMES = ["Short", "Classic", "Full story"];
 function LengthSection({ f }) {
   if (f.durations.length < 2) return null;
+  const sorted = [...f.durations].map(Number).sort((a, b) => a - b);
   return (
     <div role="radiogroup" aria-label="Video length" className="grid grid-cols-3 gap-2">
       {f.durations.map((seconds) => {
         const price = f.costOf(seconds);
         const selected = Number(f.duration) === Number(seconds);
+        const friendly = sorted.length === 3 ? LENGTH_NAMES[sorted.indexOf(Number(seconds))] : null;
         return (
           <button key={seconds} type="button" role="radio" aria-checked={selected} onClick={() => f.setDuration(Number(seconds))} data-testid={`length-${seconds}`}
-            className={`rounded-2xl border px-3 py-2.5 text-left transition ${selected ? "border-[#C80A76] bg-[#FFF0F7] shadow-[0_0_0_3px_rgba(200,10,118,0.10)]" : "border-[#ECD5E2] bg-white hover:border-[#D9A9C6]"}`}>
-            <span className="block font-heading text-lg font-extrabold text-[#32113A]">{seconds}s</span>
-            <span className="block text-[11px] font-semibold text-[#8D1B63]">{price > 0 ? `${price} credits` : "Free"}</span>
+            className={`rounded-2xl border px-2 py-3 text-center transition ${selected ? "border-[#C80A76] bg-[#FFF0F7] shadow-[0_0_0_3px_rgba(200,10,118,0.10)]" : "border-[#E9D3DF] bg-white hover:border-[#D9A9C6]"}`}>
+            <span className="block text-base font-bold text-[#32113A]">{friendly || `${seconds}s`}</span>
+            <span className="mt-0.5 block text-xs text-[#6E5A68]">{friendly ? `${seconds}s · ` : ""}{price > 0 ? `${price} credits` : "Free"}</span>
           </button>
         );
       })}
@@ -895,54 +971,78 @@ function PhotosSection({ f }) {
   );
 }
 
-function LookTile({ look, selected, needsPhoto, onSelect }) {
-  const [c0, c1, c2] = [look.bg || "#32113A", look.swatch?.[1] || look.bg || "#6D3B63", look.swatch?.[2] || "#D4AF37"];
-  const poster = useTemplatePreviews()[look.id]?.poster;
+function LookCard({ look, poster, selected, best, needsPhoto, onSelect }) {
   const [posterFailed, setPosterFailed] = useState(false);
+  const [c0, c1, c2] = [look.bg || "#32113A", look.swatch?.[1] || look.bg || "#6D3B63", look.swatch?.[2] || "#D4AF37"];
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} className="w-[96px] shrink-0 text-center" data-testid={`look-${look.id}`}>
-      <span
-        className={`relative block h-[170px] w-[96px] overflow-hidden rounded-2xl border-[2.5px] transition ${selected ? "border-[#C80A76] shadow-[0_0_0_3px_rgba(200,10,118,0.12)]" : "border-transparent"}`}
-        style={{ background: `linear-gradient(165deg, ${c0} 0%, ${c1} 70%, ${c2} 130%)` }}
-      >
-        {poster && !posterFailed ? (
-          <img src={poster} alt="" loading="lazy" width="96" height="170" onError={() => setPosterFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
-        ) : (
-          <span className="absolute inset-x-0 top-[40%] px-1 text-center text-[17px] leading-5" style={{ color: look.text || "#fff", fontFamily: look.font || "serif" }}>{look.name}</span>
-        )}
-        {selected && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-[#C80A76] text-white"><Check className="h-3 w-3" /></span>}
-        {needsPhoto && <span className="absolute inset-x-1 bottom-1.5 rounded-full bg-black/45 px-1 py-0.5 text-[9px] font-semibold text-white">Needs a photo</span>}
+    <button type="button" role="radio" aria-checked={selected} onClick={onSelect} data-testid={`look-${look.id}`}
+      className={`group relative aspect-[9/14] overflow-hidden rounded-[1.4rem] border-[3px] text-left transition ${selected ? "border-[#C80A76] shadow-[0_12px_28px_rgba(200,10,118,0.22)]" : "border-transparent hover:border-[#E3BCD2]"}`}
+      style={{ background: `linear-gradient(165deg, ${c0} 0%, ${c1} 70%, ${c2} 130%)` }}>
+      {poster && !posterFailed ? (
+        <img src={poster} alt="" loading="lazy" onError={() => setPosterFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <span className="absolute inset-x-0 top-[38%] px-2 text-center text-xl leading-6" style={{ color: look.text || "#fff", fontFamily: look.font || "serif" }}>{look.name}</span>
+      )}
+      {best && <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#32113A] shadow-sm">Picked for you</span>}
+      {selected && <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-[#C80A76] text-white"><Check className="h-3.5 w-3.5" aria-hidden="true" /></span>}
+      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-2.5 pt-10">
+        <span className="block text-[15px] font-bold leading-5 text-white">{look.name}</span>
+        {needsPhoto && <span className="block text-[11px] font-semibold text-white/90">Needs a photo</span>}
       </span>
-      <span className={`mt-1.5 block text-xs ${selected ? "font-semibold text-[#32113A]" : "text-[#7A6478]"}`}>{look.name}</span>
     </button>
   );
 }
 
-function LookSection({ f }) {
-  if (!f.looks.length) return <div className="h-[150px] animate-pulse rounded-2xl bg-[#F3E8F0]" aria-busy="true" />;
+// Chapter three: the looks for this occasion as big poster cards, the best match first.
+function LookCards({ f }) {
+  const previews = useTemplatePreviews();
+  const [showAll, setShowAll] = useState(false);
+  if (!f.looks.length) return <div className="grid grid-cols-2 gap-3" aria-busy="true">{[0, 1].map((i) => <div key={i} className="aspect-[9/14] animate-pulse rounded-[1.4rem] bg-[#F3E8F0]" />)}</div>;
+  const selectedIndex = f.looks.findIndex((item) => item.id === f.template);
+  const shown = showAll ? f.looks : f.looks.slice(0, Math.max(6, selectedIndex + 1));
   return (
-    <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2" role="list">
-      {f.looks.map((item) => (
-        <LookTile key={item.id} look={item} selected={item.id === f.template} needsPhoto={NEEDS_PHOTO.has(item.id) && !f.photos.length} onSelect={() => f.setTemplate(item.id)} />
-      ))}
+    <div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Look">
+        {shown.map((item, index) => (
+          <LookCard key={item.id} look={item} poster={previews[item.id]?.poster} selected={item.id === f.template} best={index === 0}
+            needsPhoto={NEEDS_PHOTO.has(item.id) && !f.photos.length} onSelect={() => f.setTemplate(item.id)} />
+        ))}
+      </div>
+      {shown.length < f.looks.length && (
+        <button type="button" onClick={() => setShowAll(true)} className="mt-3 w-full rounded-full border border-[#E9D3DF] bg-white py-2.5 text-sm font-semibold text-[#8D1B63] transition hover:border-[#C80A76]" data-testid="more-looks-btn">
+          Show {f.looks.length - shown.length} more looks
+        </button>
+      )}
     </div>
   );
 }
 
-function MusicSection({ f }) {
+// Music tracks, fetched once per page load.
+let tracksPromise = null;
+function useTracks() {
   const [tracks, setTracks] = useState([]);
-  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (!tracksPromise) tracksPromise = axios.get(`${API}/music`).then((r) => (Array.isArray(r.data) ? r.data : [])).catch(() => { tracksPromise = null; return []; });
+    tracksPromise.then((list) => { if (live) setTracks(list); });
+    return () => { live = false; };
+  }, []);
+  return tracks;
+}
+
+function MusicPicker({ f }) {
+  const tracks = useTracks();
+  const [showAll, setShowAll] = useState(false);
   const [playingId, setPlayingId] = useState(null);
   const audioRef = useRef(null);
+  useEffect(() => () => audioRef.current?.pause(), []);
 
-  useEffect(() => {
-    let cancelled = false;
-    axios.get(`${API}/music`).then((r) => { if (!cancelled) setTracks(r.data); }).catch(() => {});
-    return () => { cancelled = true; audioRef.current?.pause(); };
-  }, []);
-
-  const eligible = tracks.filter((item) => !item.isCustomUrl && (!Array.isArray(item.categories) || !item.categories.length || item.categories.includes(f.event?.musicCategory)));
-  const selected = tracks.find((item) => item.id === f.musicId);
+  const recommended = f.look?.defaultMusicId || null;
+  const eligible = tracks
+    .filter((item) => !item.isCustomUrl && (!Array.isArray(item.categories) || !item.categories.length || item.categories.includes(f.event?.musicCategory)))
+    .sort((a, b) => (b.id === recommended) - (a.id === recommended) || (b.id === f.musicId) - (a.id === f.musicId));
+  const options = [...eligible, { id: null, title: "No music", mood: "A silent video" }];
+  const shown = showAll ? options : options.filter((item, index) => index < 3 || item.id === f.musicId || item.id === null);
 
   const toggle = (item) => {
     audioRef.current?.pause();
@@ -956,139 +1056,232 @@ function MusicSection({ f }) {
   };
 
   return (
-    <div className="rounded-2xl border border-[#ECD5E2] bg-white">
-      <div className="flex items-center gap-3 px-4 py-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FFF0F7] text-[#B41374]"><Music className="h-4 w-4" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A6478]">{f.musicId ? "Picked for you" : "No music"}</div>
-          <div className="truncate text-sm font-semibold text-[#32113A]">{selected ? selected.title : f.musicId ? "Soundtrack" : "Silent video"}</div>
-        </div>
-        {selected && (
-          <button type="button" onClick={() => toggle(selected)} className="grid h-9 w-9 place-items-center rounded-full bg-[#F3E8F0] text-[#32113A]" aria-label={playingId === selected.id ? "Pause preview" : "Play preview"}>
-            {playingId === selected.id ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          </button>
-        )}
-        <button type="button" onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 text-sm font-semibold text-[#C80A76]" aria-expanded={open}>
-          Change <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
-        </button>
-      </div>
-      {open && (
-        <ul className="space-y-1 border-t border-[#F1E3EC] p-2">
-          {[{ id: null, title: "No music", mood: "A silent video" }, ...eligible].map((item) => {
-            const active = (f.musicId || null) === item.id;
-            return (
-              <li key={item.id || "none"} className={`flex items-center gap-2 rounded-xl px-2 ${active ? "bg-[#FFF0F7]" : ""}`}>
-                <button type="button" onClick={() => f.setMusicId(item.id)} className="min-w-0 flex-1 py-2 text-left">
-                  <span className="block truncate text-sm font-semibold text-[#32113A]">{item.title}</span>
-                  {item.mood && <span className="block truncate text-xs text-[#7A6478]">{item.mood}{item.duration ? ` · ${item.duration}s` : ""}</span>}
+    <div>
+      <ul className="space-y-2" role="radiogroup" aria-label="Music">
+        {shown.map((item) => {
+          const active = (f.musicId || null) === item.id;
+          return (
+            <li key={item.id || "none"} className={`flex items-center gap-3 rounded-2xl border px-3 py-2 transition ${active ? "border-[#C80A76] bg-[#FFF0F7]" : "border-[#E9D3DF] bg-white"}`}>
+              {item.id ? (
+                <button type="button" onClick={() => toggle(item)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#32113A] text-white" aria-label={playingId === item.id ? `Pause ${item.title}` : `Play ${item.title}`}>
+                  {playingId === item.id ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                 </button>
-                {item.id && (
-                  <button type="button" onClick={() => toggle(item)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-[#32113A] shadow-sm" aria-label={playingId === item.id ? "Pause preview" : `Play ${item.title}`}>
-                    {playingId === item.id ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  </button>
-                )}
-                {active && <Check className="h-4 w-4 shrink-0 text-[#C80A76]" aria-label="Selected" />}
-              </li>
-            );
-          })}
-        </ul>
+              ) : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#F3E8F0] text-[#6E5A68]"><VolumeX className="h-4 w-4" aria-hidden="true" /></span>}
+              <button type="button" role="radio" aria-checked={active} onClick={() => f.setMusicId(item.id)} className="min-w-0 flex-1 py-1 text-left" data-testid={`music-${item.id || "none"}`}>
+                <span className="block truncate text-sm font-semibold text-[#32113A]">{item.title}</span>
+                <span className="block truncate text-xs text-[#6E5A68]">{item.id && item.id === recommended ? `Picked for ${f.look?.name || "this look"}` : item.mood || ""}</span>
+              </button>
+              {active && <Check className="h-4 w-4 shrink-0 text-[#C80A76]" aria-label="Selected" />}
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < options.length && (
+        <button type="button" onClick={() => setShowAll(true)} className="mt-2 text-sm font-semibold text-[#8D1B63] hover:underline">More tracks ({options.length - shown.length})</button>
       )}
     </div>
   );
 }
 
-// Everything that used to be mandatory-looking but is rarely needed.
-function MoreOptions({ f }) {
-  const [open, setOpen] = useState(false);
-  const { event } = f;
-  const wedding = event?.id === "wedding";
-  const updateRow = (index, key, value) => f.setSchedule(f.schedule.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
+const MediaCard = ({ icon: Icon, title, badge, children }) => (
+  <div className="rounded-3xl border border-[#E9D3DF] bg-white p-4">
+    <div className="mb-3 flex items-center gap-2.5">
+      <Icon className="h-5 w-5 text-[#8D1B63]" aria-hidden="true" />
+      <h2 className="text-lg font-bold text-[#32113A]">{title}</h2>
+      {badge && <span className="ml-auto text-xs font-semibold text-[#2E7D4F]">{badge}</span>}
+    </div>
+    {children}
+  </div>
+);
+
+// Chapter four: photos (only when the look uses them) and music.
+function MediaSection({ f }) {
   return (
-    <div className="rounded-2xl border border-[#ECD5E2] bg-white">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between px-4 py-3 text-left" aria-expanded={open}>
-        <span>
-          <span className="block text-sm font-semibold text-[#32113A]">More options</span>
-          <span className="block text-xs text-[#7A6478]">{wedding ? "Venue, message, events" : "Venue, message"}</span>
-        </span>
-        <ChevronDown className={`h-4 w-4 text-[#7A6478] transition ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <div className="space-y-3 border-t border-[#F1E3EC] p-4">
-          <Field label="Venue" optional>
-            <input className={inputClass} value={f.venueName} onChange={(e) => f.setVenueName(e.target.value)} placeholder="Rosewood Gardens" maxLength={80} />
-          </Field>
-          {event.id === "engagement" && (
-            <Field label="Ceremony time" optional>
-              <input className={inputClass} value={f.schedule[0]?.time || ""} placeholder="6 PM" maxLength={20}
-                onChange={(e) => f.setSchedule(e.target.value ? [{ name: "Ring ceremony", time: e.target.value }] : [])} />
-            </Field>
-          )}
-          <Field label={`Message (${f.message.length}/${MESSAGE_MAX})`} optional>
-            <textarea className={`${inputClass} resize-none`} rows={3} maxLength={MESSAGE_MAX} value={f.message} onChange={(e) => f.setMessage(e.target.value)} />
-          </Field>
-          {wedding && (
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#7A6478]">Events <span className="ml-1 rounded-full bg-[#F3E8F0] px-2 py-0.5 text-[10px] normal-case tracking-normal">Optional</span></span>
-                <button type="button" disabled={f.schedule.length >= MAX_EVENTS} onClick={() => f.setSchedule([...f.schedule, { name: "", time: "" }])} className="inline-flex items-center gap-1 text-sm font-semibold text-[#C80A76] disabled:opacity-40">
-                  <Plus className="h-4 w-4" /> Add event
-                </button>
+    <div className="space-y-4">
+      {f.usesPhotos ? (
+        <MediaCard icon={ImagePlus} title="Photos" badge={f.photos.length ? `${f.photos.length} of ${f.maxPhotos} added` : null}><PhotosSection f={f} /></MediaCard>
+      ) : <PhotosSection f={f} />}
+      <MediaCard icon={Music} title="Music"><MusicPicker f={f} /></MediaCard>
+    </div>
+  );
+}
+
+const smallInput = "w-full min-w-0 rounded-xl border border-[#E9D3DF] bg-white px-3 py-2.5 text-[15px] text-[#32113A] outline-none placeholder:text-[#9B8598] focus:border-[#C80A76]";
+
+// Chapter five: a timeline of the functions, sorted by date, with the main event already on it.
+function EventsSection({ f }) {
+  const { event } = f;
+  const main = mainEventName(event);
+  const full = f.schedule.length >= MAX_EVENTS - 1;
+  const taken = new Set(f.schedule.map((row) => row.name.trim().toLowerCase()));
+  const suggestions = suggestionsFor(event).filter((name) => !taken.has(name.toLowerCase()) && name.toLowerCase() !== main.toLowerCase());
+  const add = (name) => f.setSchedule([...f.schedule, { name, date: "", time: "", venue: "" }]);
+  const update = (index, key, value) => f.setSchedule(f.schedule.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
+  const remove = (index) => f.setSchedule(f.schedule.filter((_, i) => i !== index));
+  const entries = byDate([{ main: true, date: f.date }, ...f.schedule.map((row, index) => ({ ...row, index }))]);
+  return (
+    <div className="space-y-4">
+      <ol className="relative space-y-3 pl-6">
+        <span className="absolute bottom-6 left-[7px] top-6 w-0.5 bg-[#E9D3DF]" aria-hidden="true" />
+        {entries.map((entry) => (
+          <li key={entry.main ? "main" : entry.index} className="relative">
+            <span className={`absolute -left-6 top-5 h-4 w-4 rounded-full border-2 border-[#FBF6EF] ${entry.main ? "bg-[#32113A]" : "bg-[#C80A76]"}`} aria-hidden="true" />
+            {entry.main ? (
+              <div className="rounded-2xl bg-[#F3E8F0] p-3.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-base font-bold text-[#32113A]">{main}</span>
+                  <span className="text-xs font-semibold text-[#6E5A68]">Main event</span>
+                </div>
+                <div className="mt-0.5 text-sm text-[#5E4A59]">{[formatShortDate(f.date), f.venueName.trim()].filter(Boolean).join(" · ") || "Date from chapter two"}</div>
+                <input className={`${smallInput} mt-2.5`} value={f.mainTime} onChange={(e) => f.setMainTime(e.target.value)} placeholder="Time (optional), e.g. 4:00 PM" maxLength={24} aria-label={`${main} time`} data-testid="main-time-input" />
               </div>
-              <div className="space-y-2">
-                {f.schedule.map((row, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <input className="min-w-0 flex-1 rounded-xl border border-[#ECD5E2] bg-white px-3 py-2 text-sm outline-none focus:border-[#C80A76]" value={row.name} onChange={(e) => updateRow(index, "name", e.target.value)} placeholder="Ceremony" maxLength={40} aria-label={`Event ${index + 1} name`} />
-                    <input className="w-28 rounded-xl border border-[#ECD5E2] bg-white px-3 py-2 text-sm outline-none focus:border-[#C80A76]" value={row.time} onChange={(e) => updateRow(index, "time", e.target.value)} placeholder="4:30 PM" maxLength={20} aria-label={`Event ${index + 1} time`} />
-                    <button type="button" onClick={() => f.setSchedule(f.schedule.filter((_, i) => i !== index))} className="text-[#A99BA2] hover:text-red-500" aria-label={`Remove event ${index + 1}`}><X className="h-4 w-4" /></button>
-                  </div>
-                ))}
-                {!f.schedule.length && <p className="text-sm text-[#7A6478]">Ceremony, reception, rehearsal dinner… add up to {MAX_EVENTS} with their times.</p>}
+            ) : (
+              <div className="rounded-2xl border border-[#E9D3DF] bg-white p-3.5">
+                <div className="flex items-center gap-2">
+                  <input className="min-w-0 flex-1 bg-transparent text-base font-bold text-[#32113A] outline-none placeholder:text-[#9B8598]" value={entry.name} onChange={(e) => update(entry.index, "name", e.target.value)} placeholder="Event name" maxLength={40} aria-label="Event name" />
+                  <button type="button" onClick={() => remove(entry.index)} className="grid h-8 w-8 place-items-center rounded-full text-[#7A6478] hover:bg-[#F3E8F0] hover:text-[#B42318]" aria-label={`Remove ${entry.name || "event"}`}><X className="h-4 w-4" aria-hidden="true" /></button>
+                </div>
+                <div className="mt-2 grid grid-cols-[1.3fr_1fr] gap-2">
+                  <input type="date" className={smallInput} value={entry.date} onChange={(e) => update(entry.index, "date", e.target.value)} aria-label={`${entry.name || "Event"} date`} />
+                  <input className={smallInput} value={entry.time} onChange={(e) => update(entry.index, "time", e.target.value)} placeholder="7:30 PM" maxLength={24} aria-label={`${entry.name || "Event"} time`} />
+                </div>
+                <input className={`${smallInput} mt-2`} value={entry.venue} onChange={(e) => update(entry.index, "venue", e.target.value)} placeholder="Venue (optional)" maxLength={60} aria-label={`${entry.name || "Event"} venue`} />
               </div>
-            </div>
-          )}
+            )}
+          </li>
+        ))}
+      </ol>
+      {!full && (
+        <div className="flex flex-wrap gap-2">
+          {suggestions.map((name) => (
+            <button key={name} type="button" onClick={() => add(name)} className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#C9A9BC] bg-white px-3.5 py-2 text-sm font-semibold text-[#32113A] transition hover:border-[#C80A76]" data-testid={`add-event-${name}`}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {name}
+            </button>
+          ))}
+          <button type="button" onClick={() => add("")} className="inline-flex items-center gap-1 rounded-full border border-dashed border-[#C9A9BC] bg-white px-3.5 py-2 text-sm font-semibold text-[#32113A] transition hover:border-[#C80A76]" data-testid="add-event-other">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Other
+          </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// The final chapter: a recap where every line jumps back to its chapter.
+function ReviewSection({ f }) {
+  const tracks = useTracks();
+  const song = tracks.find((item) => item.id === f.musicId);
+  const birthday = f.event?.id === "birthday";
+  const names = birthday ? [f.partnerOne, f.partnerTwo].filter(Boolean).join(" ") : `${f.partnerOne} & ${f.partnerTwo}`;
+  const extras = f.schedule.filter((row) => row.name.trim());
+  const rows = [
+    ["basics", names, [formatDate(f.date), f.venueName.trim(), f.city.trim()].filter(Boolean).join(" · ")],
+    ["look", f.look?.name || "Look", `${f.duration}s video`],
+    ["media", f.usesPhotos ? (f.photos.length ? `${f.photos.length} photo${f.photos.length > 1 ? "s" : ""}` : "No photos") : "Music", f.musicId ? song?.title || "Soundtrack" : "No music"],
+    ...(f.steps.includes("events") ? [["events", extras.length ? `${extras.length + 1} events` : mainEventName(f.event), extras.length ? [mainEventName(f.event), ...extras.map((row) => row.name.trim())].join(", ") : "No other events"]] : []),
+  ];
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-[#F1E3EC] overflow-hidden rounded-3xl border border-[#E9D3DF] bg-white">
+        {rows.map(([step, title, detail]) => (
+          <li key={step}>
+            <button type="button" onClick={() => f.goToStepName(step)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-[#FFF6FB]" data-testid={`edit-${step}`}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold text-[#32113A]">{title}</span>
+                <span className="block truncate text-sm text-[#6E5A68]">{detail}</span>
+              </span>
+              <span className="text-sm font-semibold text-[#C80A76]">Edit</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Field label={`Message (${f.message.length}/${MESSAGE_MAX})`} optional>
+        <textarea className={`${inputClass} resize-none`} rows={3} maxLength={MESSAGE_MAX} value={f.message} onChange={(e) => f.setMessage(e.target.value)} data-testid="message-input" />
+      </Field>
     </div>
   );
 }
 
 // A faithful-enough stand-in for the video: the look's colours, plus the user's
-// own words and first photo, updating as they type.
-function LivePreview({ f, className = "" }) {
+// own words, first photo and events, updating as they type.
+function LivePreview({ f, scene = "names", className = "" }) {
   const { event, look, partnerOne, partnerTwo, date, city, photos } = f;
-  const names = event?.id === "birthday" ? [partnerOne, partnerTwo].filter(Boolean).join(" ") || "Priya" : `${partnerOne || event?.namePlaceholders[0] || "Aisha"} & ${partnerTwo || event?.namePlaceholders[1] || "Rohan"}`;
+  const names = event?.id === "birthday" ? [partnerOne, partnerTwo].filter(Boolean).join(" ") || event?.namePlaceholders[0] : `${partnerOne || event?.namePlaceholders[0] || "Aisha"} & ${partnerTwo || event?.namePlaceholders[1] || "Rohan"}`;
   const bg = look?.bg || "#4A1635";
   const accent = look?.swatch?.[2] || "#D4AF37";
   const text = look?.text || "#FFF8F0";
   const dateText = formatDate(date) || "Your date";
+  const events = scene === "events" ? byDate([
+    { name: mainEventName(event), date, time: f.mainTime },
+    ...f.schedule.filter((row) => row.name.trim()),
+  ]).map((row) => ({ name: row.name.trim(), time: rowTime(row) })).filter((row) => row.name) : [];
+  const photo = scene === "names" && photos[0];
   return (
-    <div className={`relative aspect-[9/16] w-full overflow-hidden rounded-[1.6rem] shadow-[0_24px_60px_rgba(67,26,53,0.28)] ${className}`} style={{ background: `linear-gradient(165deg, ${bg} 0%, ${look?.swatch?.[1] || bg} 75%, ${accent} 160%)`, color: text }}>
-      {photos[0] && <img src={`${BACKEND_URL}${photos[0]}`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />}
-      <div className="absolute inset-0" style={{ background: photos[0] ? "linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.55))" : "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.14), transparent 55%)" }} />
-      <div className="relative flex h-full flex-col items-center justify-center px-6 text-center" style={{ fontFamily: look?.font || "'Cormorant Garamond', serif" }}>
-        <div className="text-[10px] uppercase tracking-[0.28em] opacity-80" style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}>{event?.eyebrow || "Your celebration"}</div>
-        <div className="mt-3 text-[2.1rem] font-semibold leading-[1.05] sm:text-[2.4rem]">{names}</div>
-        <div className="mt-3 h-px w-10" style={{ background: accent }} />
-        <div className="mt-3 text-lg italic opacity-90">{dateText}</div>
-        {city && <div className="mt-1 text-sm opacity-75">{city}</div>}
+    <div className={`relative aspect-[9/16] w-full overflow-hidden rounded-[1.4rem] shadow-[0_24px_60px_rgba(0,0,0,0.35)] ${className}`} style={{ background: `linear-gradient(165deg, ${bg} 0%, ${look?.swatch?.[1] || bg} 75%, ${accent} 160%)`, color: text }}>
+      {photo && <img src={`${BACKEND_URL}${photo}`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />}
+      <div className="absolute inset-0" style={{ background: photo ? "linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.55))" : "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.14), transparent 55%)" }} />
+      <div className="relative flex h-full flex-col items-center justify-center px-[9%] text-center" style={{ fontFamily: look?.font || "'Cormorant Garamond', serif" }}>
+        {events.length ? (
+          <>
+            <div className="text-[9px] uppercase tracking-[0.26em] opacity-80" style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}>The celebrations</div>
+            <ul className="mt-3 w-full space-y-2">
+              {events.slice(0, 6).map((row, index) => (
+                <li key={index} className="border-b border-current/20 pb-1.5" style={{ borderColor: "rgba(255,255,255,0.18)" }}>
+                  <div className="text-[1.05rem] font-semibold leading-tight lg:text-[1.3rem]">{row.name}</div>
+                  {row.time && <div className="text-[10px] opacity-85" style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}>{row.time}</div>}
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <div className="text-[9px] uppercase tracking-[0.26em] opacity-80" style={{ fontFamily: "'IBM Plex Sans', sans-serif" }}>{event?.eyebrow || "Your celebration"}</div>
+            <div className="mt-3 break-words text-[1.6rem] font-semibold leading-[1.05] lg:text-[2.2rem]">{names}</div>
+            <div className="mt-3 h-px w-10" style={{ background: accent }} />
+            <div className="mt-3 text-base italic opacity-90 lg:text-lg">{dateText}</div>
+            {city && <div className="mt-1 text-xs opacity-75 lg:text-sm">{city}</div>}
+          </>
+        )}
       </div>
-      <div className="absolute left-3 top-3 rounded-full bg-black/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur">{look?.name || "Preview"} · {f.duration}s</div>
+      <div className="absolute left-2.5 top-2.5 max-w-[85%] truncate rounded-full bg-black/40 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-white backdrop-blur">{look?.name || "Preview"} · {f.duration}s</div>
     </div>
   );
 }
 
+// The numbered strip across the top of the stage; finished chapters can be revisited.
+function Filmstrip({ f }) {
+  return (
+    <ol className="flex gap-1" aria-label="Progress">
+      {f.steps.map((name, index) => {
+        const current = index === f.step;
+        const done = index < f.step;
+        return (
+          <li key={name} className={`min-w-0 ${index === f.step ? "flex-[2.2]" : "flex-1"}`}>
+            <button type="button" disabled={!done} onClick={() => f.goToStep(index)} aria-current={current ? "step" : undefined}
+              className={`h-8 w-full truncate rounded-md px-1 text-[11px] font-bold transition ${current ? "bg-white text-[#32113A]" : done ? "bg-white/45 text-[#1E0B22] hover:bg-white/70" : "bg-white/15 text-white/75"}`}>
+              {current ? STEP_LABELS[name] : index + 1}
+              <span className="sr-only">{current ? " (current step)" : ` ${STEP_LABELS[name]}${done ? ", done" : ""}`}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /**
- * The preview area: the selected look's real sample video ("Sample"), or the
- * live mock-up with the user's own words ("Yours"). Falls back to "Yours" for
- * templates without a generated preview.
+ * The live stage. Chapter one shows a sample from each occasion; choosing a
+ * look plays that look's sample; every other chapter shows the mock-up with
+ * the person's own details (and can switch to the sample).
  */
-function PreviewPanel({ f, className = "" }) {
+function Stage({ f, name }) {
   const previews = useTemplatePreviews();
   const preview = f.template ? previews[f.template] : null;
-  const [tab, setTab] = useState("sample");
+  const [mode, setMode] = useState(name === "look" ? "sample" : "yours");
   const [muted, setMuted] = useState(true);
   const videoRef = useRef(null);
-  const showSample = Boolean(preview) && tab === "sample";
+  useEffect(() => { setMode(name === "look" ? "sample" : "yours"); }, [name]);
+  const showSample = Boolean(preview) && mode === "sample";
   const toggleSound = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -1097,28 +1290,45 @@ function PreviewPanel({ f, className = "" }) {
     if (muted) video.play().catch(() => {});
   };
   return (
-    <div className={className}>
-      {preview && (
-        <div className="mb-3 flex justify-center">
-          <div className="inline-flex rounded-full border border-[#ECD5E2] bg-white p-1 text-xs font-semibold" role="tablist" aria-label="Preview">
-            {[["sample", "Sample video"], ["yours", "With your details"]].map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`rounded-full px-3 py-1.5 transition ${tab === key ? "bg-[#32113A] text-white" : "text-[#7A6478]"}`} data-testid={`preview-tab-${key}`}>{label}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {showSample ? (
-        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.6rem] bg-[#32113A] shadow-[0_24px_60px_rgba(67,26,53,0.28)]">
-          <video key={preview.video} ref={videoRef} src={preview.video} poster={preview.poster} autoPlay muted={muted} loop playsInline preload="metadata" className="h-full w-full object-cover" aria-label={`Sample ${f.look?.name || ""} video`} data-testid="sample-video" />
-          <button type="button" onClick={toggleSound} className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur" aria-label={muted ? "Play sample with sound" : "Mute sample"}>
-            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />} {muted ? "Sound" : "Mute"}
-          </button>
-          <span className="absolute left-3 top-3 rounded-full bg-black/45 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur">Sample · {f.look?.name}</span>
+    <div className="relative overflow-hidden rounded-[2rem] px-4 pb-12 pt-4 lg:pb-6 lg:pt-5" style={{ background: "radial-gradient(circle at 50% 35%, #5A1F4C 0%, #1E0B22 75%)" }}>
+      <Filmstrip f={f} />
+      {name === "event" ? (
+        <div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">
+          {EVENTS.map((item) => {
+            const poster = previews[defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
+            return (
+              <div key={item.id} className={`relative aspect-[9/16] overflow-hidden rounded-xl bg-white/10 transition ${f.eventId && f.eventId !== item.id ? "opacity-50" : ""}`}>
+                {poster && <img src={poster} alt="" className="h-full w-full object-cover" />}
+              </div>
+            );
+          })}
+          <p className="col-span-3 mt-2 text-center text-[1.45rem] font-semibold italic leading-tight text-white" style={SERIF}>Make an invitation people actually watch</p>
         </div>
       ) : (
-        <LivePreview f={f} />
+        <>
+          <div className="mx-auto mt-4 w-[min(44vw,188px)] lg:w-[264px]">
+            {showSample ? (
+              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[1.4rem] bg-[#32113A] shadow-[0_24px_60px_rgba(0,0,0,0.35)]">
+                <video key={preview.video} ref={videoRef} src={preview.video} poster={preview.poster} autoPlay muted={muted} loop playsInline preload="metadata" className="h-full w-full object-cover" aria-label={`Sample ${f.look?.name || ""} video`} data-testid="sample-video" />
+                <button type="button" onClick={toggleSound} className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur" aria-label={muted ? "Play sample with sound" : "Mute sample"}>
+                  {muted ? <VolumeX className="h-3.5 w-3.5" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />} {muted ? "Sound" : "Mute"}
+                </button>
+              </div>
+            ) : (
+              <LivePreview f={f} scene={name === "events" ? "events" : "names"} />
+            )}
+          </div>
+          {preview && (
+            <div className="mt-3 flex justify-center">
+              <div className="inline-flex rounded-full bg-black/35 p-1 text-[11px] font-semibold" role="tablist" aria-label="Preview">
+                {[["sample", "Sample video"], ["yours", "With your details"]].map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={mode === key} onClick={() => setMode(key)} className={`rounded-full px-3 py-1.5 transition ${mode === key ? "bg-white text-[#32113A]" : "text-white/85"}`} data-testid={`preview-tab-${key}`}>{label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
-      <p className="mt-2 text-center text-[11px] text-[#7A6478]">{showSample ? "A sample made with this look. Yours will use your names, date, photos and music." : "A quick mock-up with your details. The real video is animated with music."}</p>
     </div>
   );
 }
@@ -1136,23 +1346,51 @@ function CreateBar({ f }) {
   );
 }
 
+// The wait, made into a moment: a ring of progress around their own cover, and
+// a checklist that names their photos, events and music.
 function RenderingView({ f }) {
-  const [index, setIndex] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setIndex((v) => (v + 1) % RENDER_MESSAGES.length), 2600);
-    return () => clearInterval(timer);
-  }, []);
   const pct = Math.max(0, Math.min(100, Math.round(f.jobProgress * 100)));
+  const shown = f.jobStatus === "rendering" ? Math.max(pct, 4) : 4;
+  const extras = f.schedule.filter((row) => row.name.trim()).map((row) => row.name.trim());
+  const steps = [
+    "Names and date set",
+    f.usesPhotos && f.photos.length ? `${f.photos.length} photo${f.photos.length > 1 ? "s" : ""} placed` : null,
+    extras.length ? `${[mainEventName(f.event), ...extras].join(", ")} added` : null,
+    f.musicId ? "Adding the soundtrack" : null,
+    "Final touches",
+  ].filter(Boolean);
+  const doneCount = Math.floor((shown / 100) * steps.length);
+  const r = 88;
+  const circumference = 2 * Math.PI * r;
+  const cover = f.photos[0] ? `${BACKEND_URL}${f.photos[0]}` : null;
   return (
-    <div className="mx-auto max-w-sm text-center" role="status" aria-live="polite">
-      <div className="relative mx-auto w-[220px]">
-        <LivePreview f={f} />
-        <div className="absolute inset-0 grid place-items-center rounded-[1.6rem] bg-black/45 backdrop-blur-[2px]"><Loader2 className="h-9 w-9 animate-spin text-white" /></div>
+    <div className="mx-auto max-w-md rounded-[2rem] px-6 py-10 text-center text-white" style={{ background: "radial-gradient(circle at 50% 25%, #4A1A45 0%, #1E0B22 70%)" }} role="status" aria-live="polite">
+      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B4D6]">The final chapter</div>
+      <div className="relative mx-auto mt-6 h-[200px] w-[200px]">
+        <svg width="200" height="200" viewBox="0 0 200 200" className="absolute inset-0" aria-hidden="true">
+          <defs><linearGradient id="renderRing" x1="0" x2="1"><stop offset="0" stopColor="#C80A76" /><stop offset="1" stopColor="#E66B24" /></linearGradient></defs>
+          <circle cx="100" cy="100" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" />
+          <circle cx="100" cy="100" r={r} fill="none" stroke="url(#renderRing)" strokeWidth="10" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - shown / 100)} transform="rotate(-90 100 100)" style={{ transition: "stroke-dashoffset 0.6s ease" }} />
+        </svg>
+        <div className="absolute inset-[30px] overflow-hidden rounded-full">
+          {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <div className="scale-[1.6]"><LivePreview f={f} /></div>}
+        </div>
       </div>
-      <h2 className="mt-6 font-heading text-2xl font-extrabold text-[#32113A]">Making your video… {f.jobStatus === "rendering" ? `${pct}%` : ""}</h2>
-      <p className="mt-1 h-6 text-sm text-[#7A6478]">{RENDER_MESSAGES[index]}</p>
-      <div className="mx-auto mt-4 h-2 max-w-[260px] overflow-hidden rounded-full bg-[#EBD3E0]"><div className="h-full rounded-full bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24] transition-all duration-500" style={{ width: `${f.jobStatus === "rendering" ? Math.max(pct, 6) : 6}%` }} /></div>
-      <p className="mt-3 text-xs text-[#7A6478]">This usually takes a minute or two. You can keep this tab open.</p>
+      <div className="mt-4 text-4xl font-bold">{f.jobStatus === "rendering" ? `${pct}%` : "Starting…"}</div>
+      <h2 className="mt-1 text-[1.9rem] font-semibold leading-tight" style={SERIF}>Writing your names in gold…</h2>
+      <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-[15px]">
+        {steps.map((label, index) => {
+          const done = index < doneCount;
+          const current = index === doneCount;
+          return (
+            <li key={label} className={`flex items-center gap-2.5 ${done ? "text-[#E9D7E4]" : current ? "font-bold text-white" : "text-white/55"}`}>
+              {done ? <Check className="h-4 w-4 shrink-0 text-[#7FD3A2]" aria-hidden="true" /> : current ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#F3B4D6]" aria-hidden="true" /> : <span className="h-4 w-4 shrink-0 rounded-full border-2 border-white/30" aria-hidden="true" />}
+              {label}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-6 rounded-2xl bg-white/10 px-4 py-3 text-sm leading-6 text-[#E9D7E4]">This usually takes a minute or two. You can keep this tab open.</p>
     </div>
   );
 }
@@ -1229,97 +1467,76 @@ function ResultView({ f }) {
 
 // ───────────────────────────── page ─────────────────────────────
 
-function ProgressBar({ step }) {
-  return (
-    <div className="mb-5">
-      <div className="flex gap-1.5" aria-hidden="true">
-        {STEPS.map((name, index) => <span key={name} className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-gradient-to-r from-[#6012A8] via-[#C80A76] to-[#E66B24]" : "bg-[#EBD3E0]"}`} />)}
-      </div>
-      <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#C80A76]">Step {step + 1} of {STEPS.length}</div>
-    </div>
-  );
-}
-
-const MOBILE_COPY = {
-  event: { title: "What are you celebrating?", hint: "Pick one. We'll choose a beautiful look and music for you." },
-  basics: { title: "Tell us the basics", hint: "Just the essentials. You can fine-tune later." },
-  photos: { title: "Choose a style", hint: "Pick a look. Some use your photos — adding them is optional." },
-  review: { title: "Here's your video", hint: "Looks and music are already chosen. Change anything you like." },
+const stepCopy = (name, f) => {
+  const birthday = f.event?.id === "birthday";
+  switch (name) {
+    case "basics": return { title: birthday ? "The birthday star" : "The happy couple", hint: birthday ? "Who's celebrating, and when?" : "Their names, the date, and where it happens." };
+    case "look": return { title: "Choose your style", hint: "Tap a look to watch it. You can change it any time." };
+    case "media": return {
+      title: "Add your memories",
+      hint: !f.usesPhotos ? "Pick a soundtrack. This look is built from your words, so it doesn't use photos."
+        : f.needsPhoto ? `${f.look?.name || "This look"} needs at least one photo, and fits up to ${f.maxPhotos}. Music is optional.`
+          : `${f.look?.name || "This look"} has room for up to ${f.maxPhotos} photos and a soundtrack. Both are optional.`,
+    };
+    case "events": return { title: "The celebrations", hint: "Add the other functions. Each one gets its own line in the video." };
+    case "review": return { title: "Ready when you are", hint: "Check everything once more. Tap any line to change it." };
+    default: return { title: "What are we celebrating?", hint: "Pick one. We'll choose a look and music to match." };
+  }
 };
 
-function MobileFlow({ f }) {
-  const name = STEPS[f.step];
+function Wizard({ f }) {
+  const name = f.steps[f.step] || "event";
+  const nextName = f.steps[f.step + 1];
+  const { title, hint } = stepCopy(name, f);
+  const main = mainEventName(f.event);
   const next = () => {
     if (name === "basics") {
       const problem = f.basicsError();
       if (problem) { toast.error(problem); return; }
       f.ensureHumanPass().catch(() => {}); // warm the security pass; surfaced properly on create
     }
-    if (name === "photos" && f.needsPhoto && !f.photos.length) { toast.error("This look needs a photo. Add one, or pick another look."); return; }
+    if (name === "media" && f.needsPhoto && !f.photos.length) { toast.error("This look needs a photo. Add one, or pick another look."); return; }
     f.goToStep(f.step + 1);
   };
+  let nextLabel = NEXT_LABELS[nextName] || "Continue";
+  if (name === "media" && f.usesPhotos && !f.photos.length && !f.needsPhoto) nextLabel = "Continue without photos";
+  if (name === "events" && !f.schedule.some((row) => row.name.trim()) && !f.mainTime.trim()) nextLabel = `Skip: only the ${main.toLowerCase()}`;
   return (
-    <div className="mx-auto max-w-md">
-      <div className="mb-3 flex items-center gap-3">
-        {f.step > 0 && <button type="button" onClick={() => f.goToStep(f.step - 1)} className="grid h-9 w-9 place-items-center rounded-full border border-[#ECD5E2] bg-white text-[#32113A]" aria-label="Back"><ArrowLeft className="h-4 w-4" /></button>}
-      </div>
-      <ProgressBar step={f.step} />
-      <h1 className="font-heading text-[1.7rem] font-extrabold leading-tight tracking-tight text-[#32113A]">{MOBILE_COPY[name].title}</h1>
-      <p className="mt-1.5 text-sm leading-6 text-[#7A6478]">{MOBILE_COPY[name].hint}</p>
-      <div className="mt-5 space-y-5">
-        {name === "event" && <><AIEntryCard /><EventPicker f={f} /></>}
-        {name === "basics" && <BasicsSection f={f} />}
-        {name === "photos" && (<><LookSection f={f} /><div><SectionTitle title="Photos" badge={f.usesPhotos ? <Optional /> : null} /><PhotosSection f={f} /></div></>)}
-        {name === "review" && (
-          <>
-            <PreviewPanel f={f} className="mx-auto max-w-[260px]" />
-            <div><SectionTitle title="Look" /><LookSection f={f} /></div>
-            <div><SectionTitle title="Video length" /><LengthSection f={f} /></div>
-            <div><SectionTitle title="Music" badge={<Optional />} /><MusicSection f={f} /></div>
-            <MoreOptions f={f} />
-          </>
-        )}
-      </div>
-      <div className="mt-7">
-        {name === "review" ? <CreateBar f={f} /> : name !== "event" && <PrimaryButton onClick={next} data-testid="continue-btn">{name === "photos" && f.usesPhotos && !f.photos.length && !f.needsPhoto ? "Skip photos" : "Continue"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></PrimaryButton>}
-      </div>
-    </div>
-  );
-}
-
-function DesktopFlow({ f }) {
-  return (
-    <div className="mx-auto grid max-w-[1180px] gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="rounded-[2rem] border border-[#EADFD9] bg-white p-8 shadow-[0_20px_70px_rgba(74,22,53,0.07)]">
-        <AIEntryCard compact />
-        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C80A76]">Create your video</div>
-        <h1 className="mb-4 mt-1 font-heading text-4xl font-extrabold tracking-tight text-[#32113A]">What are you celebrating?</h1>
-        <EventPicker f={f} compact />
-        {f.event ? (
-          <div className="mt-6 divide-y divide-[#F1E3EC]">
-            <section className="py-6"><SectionTitle n="1" title="The basics" /><BasicsSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="2" title="Video length" /><LengthSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="3" title="Photos" badge={<Optional />} /><PhotosSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="4" title="Look" badge={<span className="text-xs font-semibold text-[#C80A76]">Picked for {f.event.label.toLowerCase()}s</span>} /><LookSection f={f} /></section>
-            <section className="py-6"><SectionTitle n="5" title="Music" badge={<Optional />} /><MusicSection f={f} /><div className="mt-4"><MoreOptions f={f} /></div></section>
-            <section className="pt-6"><div className="max-w-sm"><CreateBar f={f} /></div></section>
-          </div>
-        ) : (
-          <p className="mt-6 text-[#7A6478]">Pick an event to begin. We'll choose a beautiful look and music for you.</p>
-        )}
-      </div>
-      <aside className="lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-[2rem] bg-gradient-to-b from-[#FFF1F7] to-[#FFF8EE] p-6">
-          <PreviewPanel f={f} className="mx-auto max-w-[300px]" />
+    <div className="mx-auto max-w-[1120px] lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
+      <div className="lg:sticky lg:top-24 lg:order-2"><Stage f={f} name={name} /></div>
+      <section className="relative -mt-8 rounded-[2rem] border border-[#EADFD9] bg-[#FBF6EF] px-5 pb-8 pt-4 shadow-[0_-12px_30px_rgba(30,11,34,0.14)] sm:px-7 lg:order-1 lg:mt-0 lg:p-9 lg:shadow-[0_20px_70px_rgba(74,22,53,0.07)]" aria-label={title}>
+        <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-[#E2CCDA] lg:hidden" aria-hidden="true" />
+        <ChapterHeader index={f.step} total={f.steps.length} title={title} hint={hint} onBack={f.step > 0 ? () => f.goToStep(f.step - 1) : null} />
+        <div className="mt-6 space-y-5">
+          {name === "event" && <><OccasionCards f={f} /><AIEntryCard /></>}
+          {name === "basics" && <BasicsSection f={f} />}
+          {name === "look" && (
+            <>
+              <LookCards f={f} />
+              <div>
+                <h2 className="mb-2 text-sm font-bold text-[#5E4A59]">How long should it be?</h2>
+                <LengthSection f={f} />
+              </div>
+            </>
+          )}
+          {name === "media" && <MediaSection f={f} />}
+          {name === "events" && <EventsSection f={f} />}
+          {name === "review" && <ReviewSection f={f} />}
         </div>
-      </aside>
+        {name !== "event" && (
+          <div className="mt-7">
+            {name === "review" ? <CreateBar f={f} /> : (
+              <PrimaryButton onClick={next} data-testid="continue-btn">{nextLabel} <ArrowRight className="h-4 w-4" aria-hidden="true" /></PrimaryButton>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
 export default function CreateFlowPage() {
   const f = useCreateFlow();
-  const desktop = useIsDesktop();
   const done = Boolean(f.videoUrl);
 
   return (
@@ -1348,10 +1565,8 @@ export default function CreateFlowPage() {
           <ResultView f={f} />
         ) : f.rendering ? (
           <RenderingView f={f} />
-        ) : desktop ? (
-          <DesktopFlow f={f} />
         ) : (
-          <MobileFlow f={f} />
+          <Wizard f={f} />
         )}
       </main>
     </MarketingLayout>
