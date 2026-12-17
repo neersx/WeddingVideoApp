@@ -1,11 +1,11 @@
 // Golden Hour — a warm, editorial birthday film for one to three photos.
 //
 // Scenes are weighted shares of the chosen length, cut on bar lines, so 10, 20
-// and 30 second videos all reach the invitation, the details and the outro.
+// and 30 second videos all reach the invitation and the details.
 // Short videos drop the two mood scenes rather than rushing every line.
 // Text on the 1080×1920 frame is never smaller than 34 px.
 import React from 'react';
-import {AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {loadFont as loadOutfit} from '@remotion/google-fonts/Outfit';
 import {WeddingProps} from './types';
@@ -258,35 +258,6 @@ const Details: React.FC<SceneProps> = ({props, stagger}) => {
   );
 };
 
-// ───────────────────────── brand ─────────────────────────
-
-/** The logo has dark lettering, so it sits on ivory. */
-const BrandFooter: React.FC = () => {
-  const opacity = useEase(0, 0.8);
-  return (
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 66, display: 'flex', justifyContent: 'center', opacity}}>
-      <div style={{display: 'flex', alignItems: 'center', gap: 16, padding: '10px 30px', borderRadius: 60, background: 'rgba(255,247,234,.94)', color: C.brown, fontFamily: sans, fontWeight: 600, fontSize: 34, boxShadow: '0 8px 30px rgba(0,0,0,.35)'}}>
-        <Img src={staticFile('logo.png')} style={{width: 130, height: 'auto'}} />
-        <span>InvitaVideos.com</span>
-      </div>
-    </div>
-  );
-};
-
-const Outro: React.FC<{stagger: number}> = ({stagger}) => {
-  const card = useEase(stagger, 0.9);
-  return (
-    <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center', background: 'linear-gradient(145deg, #120D0B, #4A2E22 54%, #9A6544)', color: C.ivory, padding: 80}}>
-      <Caption text="Create your moment" color={C.ivory} />
-      <div style={{marginTop: 70, padding: '44px 60px', borderRadius: 48, background: C.ivory, opacity: card, transform: `scale(${0.85 + 0.15 * card})`, boxShadow: '0 0 90px rgba(255,214,137,.45)'}}>
-        <Img src={staticFile('logo.png')} style={{width: 540, height: 'auto', display: 'block'}} />
-      </div>
-      <KineticText text="InvitaVideos.com" motion="rise" start={stagger * 2} style={{fontFamily: sans, fontWeight: 600, fontSize: 64, marginTop: 70}} />
-      <KineticText text="Beautiful stories, made in minutes." motion="blur" start={stagger * 3} stagger={2} style={{fontFamily: serif, fontStyle: 'italic', fontSize: 52, color: C.muted, marginTop: 26}} />
-    </AbsoluteFill>
-  );
-};
-
 // ───────────────────────── composition ─────────────────────────
 
 export const GoldenHour: React.FC<WeddingProps> = (props) => {
@@ -299,13 +270,12 @@ export const GoldenHour: React.FC<WeddingProps> = (props) => {
   const name = props.couple.partnerOne?.trim() || 'Your';
   const seconds = durationInFrames / fps;
 
-  // [scene, share of the time before the outro].
+  // [scene, share of the runtime]. There is no branded outro: every video is paid.
   const short = seconds < 15;
   const plan: [React.FC<SceneProps>, number][] = short
     ? [[Hero, 2.3], [Moments, 2], [Invitation, 2.3], [Details, 3]]
     : [[Opening, 3], [Hero, 4.5], [Moments, 4.5], [Toast, 4.5], [Invitation, 4.5], [Details, 5.5]];
   const content = plan.reduce((sum, [, weight]) => sum + weight, 0);
-  const outroFrames = Math.round(Math.min(3, seconds * 0.13) * fps);
   // Cuts land on the nearest beat. Bar lines are too far apart here: snapping to
   // them can halve a scene in a 10 second video.
   const onBeat = (target: number) => {
@@ -313,12 +283,12 @@ export const GoldenHour: React.FC<WeddingProps> = (props) => {
     return Math.abs(near - target) <= beat.beat / 2 ? near : Math.round(target);
   };
   let share = 0;
-  const cuts = [0, ...plan.map(([, weight]) => {
+  // The last cut is the end of the video itself.
+  const cuts = [0, ...plan.slice(0, -1).map(([, weight]) => {
     share += weight;
-    return onBeat(((durationInFrames - outroFrames) * share) / content);
+    return onBeat((durationInFrames * share) / content);
   }), durationInFrames];
   const spans = cuts.slice(1).map((to, i) => ({from: cuts[i], duration: Math.max(1, to - cuts[i])}));
-  const end = spans[spans.length - 1];
   // Short videos bring their lines in faster so each can still be read.
   const pace = short ? Math.max(3, Math.round(stagger * 0.55)) : stagger;
 
@@ -328,16 +298,12 @@ export const GoldenHour: React.FC<WeddingProps> = (props) => {
       <FilmBackdrop pulse={pulse} />
       {plan.map(([Component], i) => (
         <Sequence key={i} from={spans[i].from} durationInFrames={spans[i].duration}>
-          <Scene duration={spans[i].duration} enter={i % 2 ? 'zoom' : 'fade'}>
+          <Scene duration={spans[i].duration} enter={i % 2 ? 'zoom' : 'fade'} last={i === plan.length - 1}>
             <Component props={props} photos={photos} name={name} duration={spans[i].duration} stagger={pace} />
           </Scene>
         </Sequence>
       ))}
       {spans.slice(1).map((span) => <LightLeak key={span.from} at={span.from} color="#FFD49A" strength={0.34} />)}
-      <Sequence from={end.from} durationInFrames={end.duration}>
-        <Scene duration={end.duration} enter="fade" last><Outro stagger={Math.min(stagger, Math.round(end.duration / 8))} /></Scene>
-      </Sequence>
-      <Sequence from={spans[1].from} durationInFrames={Math.max(1, end.from - spans[1].from)}><BrandFooter /></Sequence>
     </AbsoluteFill>
   );
 };

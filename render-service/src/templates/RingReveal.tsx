@@ -80,8 +80,9 @@ function Screen({look, index, props}: {look: Look; index: number; props: Wedding
         <Line size={caption.length > 90 ? 73 : 82} delay={.18}>{caption}</Line>
       </>}
     </div>
-    {index === 4 && <div style={{position: 'absolute', bottom: 55, alignSelf: 'center', padding: '10px 26px', borderRadius: 30,
-      font: '30px Arial', color: '#fff5df', background: '#26190ed9'}}>{props.closingBrand === 'dreamwedds' ? 'dreamwedds.com' : 'invitavideos.com'}</div>}
+    {/* Paid InvitaVideos videos end with the shared sign-off seal instead. */}
+    {index === 4 && props.closingBrand === 'dreamwedds' && <div style={{position: 'absolute', bottom: 55, alignSelf: 'center', padding: '10px 26px', borderRadius: 30,
+      font: '30px Arial', color: '#fff5df', background: '#26190ed9'}}>dreamwedds.com</div>}
   </AbsoluteFill>;
 }
 

@@ -569,6 +569,11 @@ export const RoyalBlushWedding: React.FC<DreamWeddsWeddingProps> = props => {
     [5, 5, ...portraitSlides.map(() => 4), 6, 4, 2];
   if (pageCount) weights[2 + portraitSlides.length] = Math.max(weights[2 + portraitSlides.length], pageCount * 4);
   if (closingPhoto) weights.splice(weights.length - 1, 0, 2.5);
+  // InvitaVideos videos are paid: no closing brand card. DreamWedds keeps it.
+  if (props.closingBrand !== 'dreamwedds') {
+    track.pop();
+    weights.pop();
+  }
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let elapsed = 0;
   const boundaries = [0, ...weights.map(weight => {

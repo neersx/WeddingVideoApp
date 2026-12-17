@@ -11,7 +11,6 @@ import {
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {loadFont as loadOutfit} from '@remotion/google-fonts/Outfit';
 import {WeddingProps, ResolvedCopy} from './types';
-import {BrandOutro} from './BrandOutro';
 import {planHeartfeltTiming} from './heartfeltTiming';
 
 const {fontFamily: serif} = loadCormorant();
@@ -224,19 +223,6 @@ const Scene: React.FC<SceneProps> = ({src, message, index, dur, trans, role, pla
   );
 };
 
-// The closing branding screen is shared across every template — see BrandOutro.tsx.
-
-// Subtle, non-intrusive branding shown across the photo scenes only.
-const BrandFooter: React.FC<{visibleUntil: number}> = ({visibleUntil}) => {
-  const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
-  const opacity = interpolate(frame, [fps, fps * 1.6, visibleUntil - fps, visibleUntil], [0, 0.6, 0.6, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-  return (
-    <div style={{position: 'absolute', bottom: 28, left: 0, right: 0, textAlign: 'center', opacity, zIndex: 30}}>
-      <span style={{fontFamily: sans, fontSize: 26, letterSpacing: 4, color: 'rgba(255,247,242,.9)', textShadow: '0 2px 14px rgba(0,0,0,.6)'}}>InvitaVideos.com</span>
-    </div>
-  );
-};
 
 export const ForeverSpecial: React.FC<WeddingProps> = (props) => {
   const {durationInFrames, fps} = useVideoConfig();
@@ -249,8 +235,7 @@ export const ForeverSpecial: React.FC<WeddingProps> = (props) => {
   // own message; the first and last are the opening and closing.
   const photoCount = Math.max(1, Math.min(photos.length || copy.photoMessages.length, maxSlides));
 
-  // Reserve a branded outro (~15% of runtime, 2–5s); the photo slides fill the
-  // rest. Opening/closing run ~4s (never under 3.5s while runtime allows), middle
+  // The photo slides fill the whole runtime. Opening/closing run ~4s (never under 3.5s while runtime allows), middle
   // slides 2.5–3.5s. See heartfeltTiming.ts.
   const trans = Math.round(fps * 0.4);
   const {slides, photoTotal} = planHeartfeltTiming({durationInFrames, fps, photoCount});
@@ -274,7 +259,8 @@ export const ForeverSpecial: React.FC<WeddingProps> = (props) => {
         // so the template keeps its signature rhythm.
         const placement: Placement = role === 'middle' && i % 2 === 1 ? 'panel' : 'center';
         const {from, dur: base} = slides[i];
-        const dur = base + trans;
+        // Overlap into the next scene by `trans`; the last slide fades out at the end instead.
+        const dur = isLast ? base : base + trans;
         const message = copy.photoMessages[i] || copy.photoMessages[copy.photoMessages.length - 1] || '';
         return (
           <Sequence key={i} from={from} durationInFrames={dur}>
@@ -293,11 +279,7 @@ export const ForeverSpecial: React.FC<WeddingProps> = (props) => {
         );
       })}
 
-      <BrandFooter visibleUntil={photoTotal} />
 
-      <Sequence from={photoTotal} durationInFrames={durationInFrames - photoTotal}>
-        <BrandOutro durationInFrames={durationInFrames - photoTotal} />
-      </Sequence>
     </AbsoluteFill>
   );
 };

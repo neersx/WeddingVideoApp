@@ -6,6 +6,7 @@ import React from 'react';
 import {AbsoluteFill, Sequence, useVideoConfig} from 'remotion';
 import {WeddingPhotoSequence} from './WeddingPhotoSequence';
 import {ClosingCard} from './ClosingCard';
+import {PHOTO_SEAL, SEAL_SECONDS, SignOffSeal, type SealStyle} from './SignOffSeal';
 import type {WeddingProps} from './types';
 
 const Mark: React.FC = () => (
@@ -23,18 +24,27 @@ const Mark: React.FC = () => (
   </AbsoluteFill>
 );
 
-export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds', weddingPhotos: boolean | 'showcase' | 'marigold' | 'pink-city' = false): React.FC<P> {
+// seal: how the InvitaVideos sign-off seal looks on this template's own final screen.
+export function withWatermark<P extends WeddingProps>(Component: React.FC<P>, nativeClosing?: 'both' | 'invitavideos' | 'dreamwedds', weddingPhotos: boolean | 'showcase' | 'marigold' | 'pink-city' = false, seal?: SealStyle): React.FC<P> {
   const Wrapped: React.FC<P> = (props) => {
     const {fps, durationInFrames} = useVideoConfig();
     const brand = props.closingBrand ?? 'invitavideos';
     const outroFrames = Math.min(Math.round(fps * 2.5), Math.round(durationInFrames * .12));
     const usePhotoSequence = weddingPhotos === 'marigold' || (weddingPhotos && Boolean(props.photos?.length));
     const finishWithFooter = weddingPhotos === 'showcase' && durationInFrames <= 20 * fps;
-    const showBrandCard = !finishWithFooter && (usePhotoSequence || (nativeClosing !== 'both' && nativeClosing !== brand));
+    // Every InvitaVideos video is paid, so none ends on a brand slide. DreamWedds keeps its closing card.
+    const sealFrames = Math.min(Math.round(fps * SEAL_SECONDS), durationInFrames);
+    // Photo templates with photos end on the full-bleed closing couple photo.
+    const endsOnPhoto = usePhotoSequence && weddingPhotos !== 'marigold' && weddingPhotos !== 'pink-city' && Boolean(props.photos?.length);
+    const showBrandCard = brand !== 'invitavideos' && !finishWithFooter && (usePhotoSequence || (nativeClosing !== 'both' && nativeClosing !== brand));
     return <AbsoluteFill>
-      {usePhotoSequence ? <WeddingPhotoSequence component={Component} props={props} endingFrames={showBrandCard ? outroFrames : 0} footer={finishWithFooter ? brand : undefined} mattePhotos={weddingPhotos === 'marigold' || weddingPhotos === 'pink-city' ? weddingPhotos : undefined} /> : <Component {...props} />}
+      {usePhotoSequence ? <WeddingPhotoSequence component={Component} props={props} endingFrames={showBrandCard ? outroFrames : 0} footer={finishWithFooter && brand !== 'invitavideos' ? brand : undefined} mattePhotos={weddingPhotos === 'marigold' || weddingPhotos === 'pink-city' ? weddingPhotos : undefined} /> : <Component {...props} />}
       {showBrandCard && <Sequence from={durationInFrames - outroFrames} durationInFrames={outroFrames}>
         <ClosingCard brand={brand} />
+      </Sequence>}
+      {/* Paid InvitaVideos videos sign off with a small seal over the last ~2 s; previews carry the watermark instead. */}
+      {brand === 'invitavideos' && !props.watermark && <Sequence from={durationInFrames - sealFrames} durationInFrames={sealFrames}>
+        <SignOffSeal seal={endsOnPhoto || !seal ? PHOTO_SEAL : props.photos?.length && seal.withPhotos ? {...seal, ...seal.withPhotos} : seal} />
       </Sequence>}
       {props.watermark ? <Mark /> : null}
     </AbsoluteFill>;

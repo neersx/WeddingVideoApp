@@ -1,7 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, useCurrentFrame} from 'remotion';
 import {WeddingProps} from './types';
-import {BrandOutro} from './BrandOutro';
 import {C, ClosingScreen, MomentScreen, OpeningScreen, useTimelinePlan} from './timelineScreens';
 
 // Cross-fades each screen in and out at its edges.
@@ -16,7 +15,7 @@ const ScreenFade: React.FC<{duration: number; children: React.ReactNode}> = ({du
 };
 
 export const Journey: React.FC<WeddingProps> = (props) => {
-  const {timeline, items, occasion, per, brandingStart, brandingDuration, musicVolume} = useTimelinePlan(props);
+  const {timeline, items, occasion, per, closingStart, closingDuration, musicVolume} = useTimelinePlan(props);
 
   return (
     <AbsoluteFill style={{backgroundColor: C.plum}}>
@@ -36,14 +35,10 @@ export const Journey: React.FC<WeddingProps> = (props) => {
         </Sequence>
       ))}
 
-      <Sequence from={(items.length + 1) * per} durationInFrames={per}>
-        <ScreenFade duration={per}>
-          <ClosingScreen screen={timeline.closing} duration={per} />
+      <Sequence from={closingStart} durationInFrames={closingDuration}>
+        <ScreenFade duration={closingDuration}>
+          <ClosingScreen screen={timeline.closing} duration={closingDuration} />
         </ScreenFade>
-      </Sequence>
-
-      <Sequence from={brandingStart} durationInFrames={brandingDuration}>
-        <BrandOutro durationInFrames={brandingDuration} />
       </Sequence>
     </AbsoluteFill>
   );

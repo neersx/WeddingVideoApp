@@ -1,6 +1,6 @@
 // Per-slide pacing for the Heartfelt templates (From My Heart, Forever Special).
 //
-// Layout is N photo slides then a branded outro — nothing else. The FIRST and
+// Layout is N photo slides — nothing else (there is no branded outro: every video is paid). The FIRST and
 // LAST slides are the opening and closing (their image message is the opening /
 // closing text), so they're pinned longer: a 4s target, never under 3.5s while
 // runtime allows. Middle slides take 2.5–3.5s, fewer photos breathing longer.
@@ -18,9 +18,8 @@ export type HeartfeltTiming = {
   // One entry per photo slide, in order. `dur` excludes the crossfade tail a
   // template adds when it builds the Sequence.
   slides: SlideTiming[];
-  // Total frames of photo slides == the frame the branded outro starts on.
+  // Total frames of photo slides (the whole composition).
   photoTotal: number;
-  outroFrames: number;
 };
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value));
@@ -122,9 +121,8 @@ const allocateSlideFrames = (budget: number, photoCount: number, fps: number): n
 };
 
 /**
- * Plan the Heartfelt timeline: photo slides then a branded outro, together
- * filling `durationInFrames` exactly. The photo slides consume everything the
- * outro doesn't, paced by allocateSlideFrames.
+ * Plan the Heartfelt timeline: photo slides filling `durationInFrames` exactly,
+ * paced by allocateSlideFrames.
  */
 export const planHeartfeltTiming = ({
   durationInFrames,
@@ -135,9 +133,8 @@ export const planHeartfeltTiming = ({
   fps: number;
   photoCount: number;
 }): HeartfeltTiming => {
-  const outroFrames = Math.min(Math.round(fps * 5), Math.max(Math.round(fps * 2), Math.round(durationInFrames * 0.15)));
-  // Never let the outro starve the slides of at least a frame each.
-  const slideBudget = Math.max(photoCount, durationInFrames - outroFrames);
+  // Never fewer frames than slides, so each slide gets at least one.
+  const slideBudget = Math.max(photoCount, durationInFrames);
 
   const lengths = allocateSlideFrames(slideBudget, photoCount, fps);
 
@@ -148,5 +145,5 @@ export const planHeartfeltTiming = ({
     cursor += dur;
   }
 
-  return {slides, photoTotal: cursor, outroFrames};
+  return {slides, photoTotal: cursor};
 };

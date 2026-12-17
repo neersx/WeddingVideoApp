@@ -1,11 +1,11 @@
 // Birthday Era — a warm film-tone birthday reel for one to four photos.
 //
-// Name → photos → invitation → date, venue and message → branded outro. Scenes
+// Name → photos → invitation → date, venue and message. Scenes
 // are weighted shares of the chosen length and cuts land on the beat, so the
 // date and venue show in 10, 20 and 30 second videos alike.
 // Text on the 1080×1920 frame is never smaller than 34 px.
 import React from 'react';
-import {AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Easing, Img, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {loadFont as loadOutfit} from '@remotion/google-fonts/Outfit';
 import {WeddingProps} from './types';
@@ -207,37 +207,6 @@ const SignOff: React.FC<{stagger: number}> = ({stagger}) => (
   </AbsoluteFill>
 );
 
-// ───────────────────────── brand ─────────────────────────
-
-/** The logo has dark lettering, so it sits on cream. */
-const BrandFooter: React.FC = () => {
-  const opacity = useEase(0, 0.8);
-  return (
-    <div style={{position: 'absolute', left: 0, right: 0, bottom: 72, display: 'flex', justifyContent: 'center', opacity}}>
-      <div style={{display: 'flex', alignItems: 'center', gap: 16, padding: '10px 30px', borderRadius: 60, background: 'rgba(255,247,234,.94)', color: C.ink, fontFamily: sans, fontWeight: 600, fontSize: 34, boxShadow: '0 8px 30px rgba(0,0,0,.35)'}}>
-        <Img src={staticFile('logo.png')} style={{width: 130, height: 'auto'}} />
-        <span>InvitaVideos.com</span>
-      </div>
-    </div>
-  );
-};
-
-const Outro: React.FC<{name: string; stagger: number}> = ({name, stagger}) => {
-  const card = useEase(stagger, 0.9);
-  return (
-    <AbsoluteFill style={{justifyContent: 'center', alignItems: 'center', textAlign: 'center', background: 'linear-gradient(145deg, #28191A, #6A4138 55%, #B87962)', color: C.cream, padding: 80}}>
-      <Eyebrow text="Love this reel?" color={C.cream} />
-      <KineticText text="Create yours in minutes" motion="rise" start={stagger} stagger={2} style={{fontFamily: serif, fontSize: 88, lineHeight: 1.15, marginTop: 30, textWrap: 'balance'}} />
-      <div style={{marginTop: 70, padding: '44px 60px', borderRadius: 48, background: C.cream, opacity: card, transform: `scale(${0.85 + 0.15 * card})`, boxShadow: '0 0 90px rgba(255,221,173,.4)'}}>
-        <Img src={staticFile('logo.png')} style={{width: 540, height: 'auto', display: 'block'}} />
-      </div>
-      <div style={{fontFamily: sans, fontWeight: 600, fontSize: 64, marginTop: 64}}>InvitaVideos.com</div>
-      <div style={{fontFamily: sans, fontSize: 36, letterSpacing: 4, marginTop: 22, color: C.muted}}>Create · Personalize · Share</div>
-      <div style={{position: 'absolute', bottom: 100, fontFamily: serif, fontStyle: 'italic', fontSize: 56}}>{possessive(name)} birthday</div>
-    </AbsoluteFill>
-  );
-};
-
 // ───────────────────────── composition ─────────────────────────
 
 export const BirthdayEra: React.FC<WeddingProps> = (props) => {
@@ -253,7 +222,7 @@ export const BirthdayEra: React.FC<WeddingProps> = (props) => {
   const name = props.couple.partnerOne?.trim() || 'Your';
 
   type Part = 'intro' | 'photos' | 'invitation' | 'details' | 'signoff';
-  // [scene, share of the time before the outro]. Short videos drop the intro
+  // [scene, share of the runtime]. Short videos drop the intro
   // (the name sits on the first photo instead); long ones add the sign-off.
   const all: [Part, number][] = [
     ['intro', short ? 0 : 3.2],
@@ -264,18 +233,17 @@ export const BirthdayEra: React.FC<WeddingProps> = (props) => {
   ];
   const plan = all.filter(([, weight]) => weight > 0);
   const content = plan.reduce((sum, [, weight]) => sum + weight, 0);
-  const outroFrames = Math.round(Math.min(3, seconds * 0.13) * fps);
   const onBeat = (target: number) => {
     const near = beat.beats.reduce((best, b) => (Math.abs(b - target) < Math.abs(best - target) ? b : best), Infinity);
     return Math.abs(near - target) <= beat.beat / 2 ? near : Math.round(target);
   };
   let share = 0;
-  const cuts = [0, ...plan.map(([, weight]) => {
+  // The last cut is the end of the video itself: there is no branded outro.
+  const cuts = [0, ...plan.slice(0, -1).map(([, weight]) => {
     share += weight;
-    return onBeat(((durationInFrames - outroFrames) * share) / content);
+    return onBeat((durationInFrames * share) / content);
   }), durationInFrames];
   const spans = cuts.slice(1).map((to, i) => ({from: cuts[i], duration: Math.max(1, to - cuts[i])}));
-  const end = spans[spans.length - 1];
 
   const scene = (part: Part, span: {from: number; duration: number}) => {
     if (part === 'intro') return <Intro name={name} stagger={stagger} />;
@@ -292,14 +260,10 @@ export const BirthdayEra: React.FC<WeddingProps> = (props) => {
       <WarmBackground pulse={pulse} />
       {plan.map(([part], i) => (
         <Sequence key={part} from={spans[i].from} durationInFrames={spans[i].duration}>
-          <Scene duration={spans[i].duration} enter={part === 'photos' ? 'fade' : 'zoom'}>{scene(part, spans[i])}</Scene>
+          <Scene duration={spans[i].duration} enter={part === 'photos' ? 'fade' : 'zoom'} last={i === plan.length - 1}>{scene(part, spans[i])}</Scene>
         </Sequence>
       ))}
       {spans.slice(1).map((span) => <LightLeak key={span.from} at={span.from} color="#FFCF9A" strength={0.32} />)}
-      <Sequence from={end.from} durationInFrames={end.duration}>
-        <Scene duration={end.duration} enter="fade" last><Outro name={name} stagger={Math.min(stagger, Math.round(end.duration / 8))} /></Scene>
-      </Sequence>
-      <Sequence from={spans[0].duration} durationInFrames={Math.max(1, end.from - spans[0].duration)}><BrandFooter /></Sequence>
     </AbsoluteFill>
   );
 };

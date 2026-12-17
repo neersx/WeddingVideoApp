@@ -178,8 +178,8 @@ export const ClosingScreen: React.FC<{screen: TimelineScreen; duration: number}>
 );
 
 // Resolves the timeline payload and the shared per-screen timing plan. Screens =
-// opening + each moment + closing + branding; content screens split the
-// composition evenly and branding takes the remainder.
+// opening + each moment + closing, splitting the composition evenly; the closing
+// screen takes any remainder. There is no branded outro: every video is paid.
 export const useTimelinePlan = (props: WeddingProps) => {
   const {durationInFrames, fps} = useVideoConfig();
   const frame = useCurrentFrame();
@@ -187,11 +187,10 @@ export const useTimelinePlan = (props: WeddingProps) => {
   const items = timeline.items || [];
   const occasion = props.resolved?.occasionLabel || props.resolved?.occasion || 'Our Story';
 
-  const totalScreens = items.length + 3;
-  const per = Math.max(1, Math.floor(durationInFrames / totalScreens));
   const contentScreens = items.length + 2; // opening + moments + closing
-  const brandingStart = contentScreens * per;
-  const brandingDuration = Math.max(1, durationInFrames - brandingStart);
+  const per = Math.max(1, Math.floor(durationInFrames / contentScreens));
+  const closingStart = (contentScreens - 1) * per;
+  const closingDuration = Math.max(1, durationInFrames - closingStart);
 
   const musicVolume = interpolate(
     frame,
@@ -200,5 +199,5 @@ export const useTimelinePlan = (props: WeddingProps) => {
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
 
-  return {timeline, items, occasion, per, contentScreens, brandingStart, brandingDuration, musicVolume};
+  return {timeline, items, occasion, per, contentScreens, closingStart, closingDuration, musicVolume};
 };

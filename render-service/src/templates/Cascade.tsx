@@ -1,7 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Audio, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {WeddingProps} from './types';
-import {BrandOutro} from './BrandOutro';
 import {C, ClosingScreen, MomentScreen, OpeningScreen, useTimelinePlan} from './timelineScreens';
 
 // Slides each screen in vertically from the top down to its resting place. No
@@ -26,7 +25,7 @@ const SlideDown: React.FC<{enter: number; children: React.ReactNode}> = ({enter,
 
 export const Cascade: React.FC<WeddingProps> = (props) => {
   const {durationInFrames} = useVideoConfig();
-  const {timeline, items, occasion, per, brandingStart, brandingDuration, musicVolume} = useTimelinePlan(props);
+  const {timeline, items, occasion, per, closingStart, closingDuration, musicVolume} = useTimelinePlan(props);
   // The slide/overlap window: each screen stays on screen `enter` frames past
   // its slot so the next can slide down over it without exposing the backdrop.
   const enter = Math.max(1, Math.min(26, Math.floor(per / 3)));
@@ -53,15 +52,9 @@ export const Cascade: React.FC<WeddingProps> = (props) => {
         );
       })}
 
-      <Sequence from={(items.length + 1) * per} durationInFrames={tail((items.length + 1) * per)}>
+      <Sequence from={closingStart} durationInFrames={closingDuration}>
         <SlideDown enter={enter}>
-          <ClosingScreen screen={timeline.closing} duration={per} />
-        </SlideDown>
-      </Sequence>
-
-      <Sequence from={brandingStart} durationInFrames={brandingDuration}>
-        <SlideDown enter={enter}>
-          <BrandOutro durationInFrames={brandingDuration} />
+          <ClosingScreen screen={timeline.closing} duration={closingDuration} />
         </SlideDown>
       </Sequence>
     </AbsoluteFill>

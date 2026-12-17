@@ -64,8 +64,9 @@ function CourtyardScene({scene, props, length, overlap}: {
           {message && <Line size={message.length > 90 ? 68 : 78} delay={.2}>{message}</Line>}
         </>}
       </div>
-      {scene.id === 'closing' && <div style={{position: 'absolute', bottom: 54, width: '100%', color: '#fff0d5', font: '32px Arial', textShadow: '0 1px 8px #000', textAlign: 'center'}}>
-        {props.closingBrand === 'dreamwedds' ? 'dreamwedds.com' : 'invitavideos.com'}
+      {/* Paid InvitaVideos videos end with the shared sign-off seal instead. */}
+      {scene.id === 'closing' && props.closingBrand === 'dreamwedds' && <div style={{position: 'absolute', bottom: 54, width: '100%', color: '#fff0d5', font: '32px Arial', textShadow: '0 1px 8px #000', textAlign: 'center'}}>
+        dreamwedds.com
       </div>}
     </ThemeScreen>
   </AbsoluteFill>;

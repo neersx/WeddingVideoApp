@@ -21,6 +21,7 @@ import {Cascade} from '../templates/Cascade';
 import {BrandOutro} from '../templates/BrandOutro';
 import {defaultProps, FPS, WeddingProps} from '../templates/types';
 import {withWatermark} from '../templates/Watermark';
+import type {SealStyle} from '../templates/SignOffSeal';
 import {RoyalBlushWedding} from '../templates/dreamwedds/indian/RoyalBlushWedding';
 import {EmeraldNikah} from '../templates/dreamwedds/muslim/EmeraldNikah';
 import {defaultDreamWeddsProps} from '../templates/dreamwedds/types';
@@ -51,6 +52,36 @@ const weddingPhotoTemplates = new Set(['Midnight', 'Heartbeat', 'Story', 'Poster
   'RoyalPalace', 'RoyalScroll', 'MoonlitGarden']);
 
 const nativeInvitaEndings = new Set(['GoldenHour', 'BirthdayEra', 'ForeverSpecial', 'FromMyHeart', 'Journey', 'Cascade']);
+
+// Sign-off seal per template: a colour that reads on the template's own final
+// screen, and a bottom offset that keeps it clear of that screen's artwork.
+const seals: Record<string, SealStyle> = {
+  Marigold: {color: '#7A2E1F', bottom: 300},
+  Midnight: {color: '#D4AF37'},
+  Heartbeat: {color: '#9C2F4E'},
+  Story: {color: '#7E5A22'},
+  Poster: {color: '#0A0A0A'},
+  Showcase: {color: '#D4B87A', bottom: 60},
+  EngagementGlow: {color: '#F6EAD2', halo: 'dark'},
+  RoyalPalace: {color: '#8A3B2E', bottom: 520, withPhotos: {color: '#8A3B2E', bottom: 70}},
+  RoyalScroll: {color: '#E9C77B'},
+  MoonlitGarden: {color: '#F6EAD2', halo: 'dark'},
+  RingReveal: {color: '#5A3E22', halo: 'light'},
+  VelvetRing: {color: '#F6EAD2', halo: 'dark'},
+  ConfettiPop: {color: '#F4D27A', bottom: 220},
+  BirthdayEra: {color: '#F3D9B1'},
+  GoldenHour: {color: '#E8C88A', bottom: 120},
+  FromMyHeart: {color: '#F2D3B3'},
+  ForeverSpecial: {color: '#F2D3B3'},
+  Journey: {color: '#D9C6A5'},
+  Cascade: {color: '#D9C6A5'},
+  ConceptTextInvite: {color: '#8A6A55'},
+  ConceptBoardingPass: {color: '#2E4A62'},
+  ConceptCalendarCircle: {color: '#6B5B4B', bottom: 60},
+  DreamWeddsRoyalBlush: {color: '#8E4A5A'},
+  DreamWeddsEmeraldNikah: {color: '#E3C77A'},
+  DreamWeddsAiStory: {color: '#E3C77A'},
+};
 
 const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'Marigold', component: Marigold},
@@ -83,7 +114,7 @@ export const Root: React.FC = () => (
       <Composition
         key={id}
         id={id}
-        component={withWatermark(component, ['Showcase', 'RingReveal', 'VelvetRing', 'EngagementGlow'].includes(id) ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : id === 'RoyalPalace' ? 'pink-city' : weddingPhotoTemplates.has(id))}
+        component={withWatermark(component, ['Showcase', 'RingReveal', 'VelvetRing', 'EngagementGlow'].includes(id) ? 'both' : nativeInvitaEndings.has(id) ? 'invitavideos' : undefined, id === 'Showcase' ? 'showcase' : id === 'Marigold' ? 'marigold' : id === 'RoyalPalace' ? 'pink-city' : weddingPhotoTemplates.has(id), seals[id])}
         width={1080}
         height={1920}
         fps={FPS}
@@ -94,7 +125,7 @@ export const Root: React.FC = () => (
     ))}
     <Composition
       id="DreamWeddsRoyalBlush"
-      component={withWatermark(RoyalBlushWedding, 'both')}
+      component={withWatermark(RoyalBlushWedding, 'both', false, seals.DreamWeddsRoyalBlush)}
       width={1080}
       height={1920}
       fps={FPS}
@@ -104,7 +135,7 @@ export const Root: React.FC = () => (
     />
     <Composition
       id="DreamWeddsEmeraldNikah"
-      component={withWatermark(EmeraldNikah, 'dreamwedds', true)}
+      component={withWatermark(EmeraldNikah, 'dreamwedds', true, seals.DreamWeddsEmeraldNikah)}
       width={1080}
       height={1920}
       fps={FPS}
@@ -115,7 +146,7 @@ export const Root: React.FC = () => (
     {/* AI Story: length comes from the facts (events and photos), not durationInSeconds. */}
     <Composition
       id="DreamWeddsAiStory"
-      component={withWatermark(AiStory)}
+      component={withWatermark(AiStory, undefined, false, seals.DreamWeddsAiStory)}
       width={1080}
       height={1920}
       fps={FPS}

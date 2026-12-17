@@ -23,11 +23,12 @@ const {fontFamily: cormorant} = loadCormorant();
 const DEFAULT_DISPLAY_MESSAGE =
   "The moment we've all been waiting for — {{brideFirstName}} & {{groomFirstName}} invite you to witness their wedding vows{{#weddingDate}} on {{weddingDate}}{{/weddingDate}}{{#location}} in {{location}}{{/location}}.";
 
-const plan = (df: number, shortCut: boolean) => {
+// noOutro: InvitaVideos videos are paid and end on the site, not a brand slide.
+const plan = (df: number, shortCut: boolean, noOutro = false) => {
   const intro = Math.round(df * 0.1);
   const site1 = Math.round(df * 0.23);
   const site2 = Math.round(df * 0.23);
-  const site3 = shortCut ? df - intro - site1 - site2 : Math.round(df * 0.23);
+  const site3 = shortCut || noOutro ? df - intro - site1 - site2 : Math.round(df * 0.23);
   const outro = df - intro - site1 - site2 - site3;
   return {intro, site1, site2, site3, outro};
 };
@@ -860,7 +861,7 @@ export const Showcase: React.FC<WeddingProps> = ({photos, ...wedding}) => {
   const props = {...wedding, photos: photos?.slice(0, 4)};
   const {durationInFrames, fps} = useVideoConfig();
   const shortCut = (props.durationInSeconds ?? durationInFrames / fps) <= 20;
-  const p = plan(durationInFrames, shortCut);
+  const p = plan(durationInFrames, shortCut, props.closingBrand !== 'dreamwedds');
   const frame = useCurrentFrame();
   const musicVolume = interpolate(
     frame,
@@ -910,12 +911,12 @@ export const Showcase: React.FC<WeddingProps> = ({photos, ...wedding}) => {
               </BrowserFrame>
             </Camera>
           </AbsoluteFill>
-          {shortCut && !props.managedPhotoEnding && <div style={{position: 'absolute', left: 80, right: 80, bottom: props.watermark ? 134 : 38,
+          {/* DreamWedds only: paid InvitaVideos videos end with the shared sign-off seal. */}
+          {shortCut && !props.managedPhotoEnding && props.closingBrand === 'dreamwedds' && <div style={{position: 'absolute', left: 80, right: 80, bottom: props.watermark ? 134 : 38,
             display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 22, padding: '17px 0',
             borderTop: '1px solid #B08D57', color: '#F5EFE2', fontSize: 30, fontWeight: 600}}>
-            <Img src={staticFile(props.closingBrand === 'dreamwedds' ? 'dreamwedds/logo.png' : 'invita-videos-mark.png')}
-              style={{width: props.closingBrand === 'dreamwedds' ? 160 : 52, height: 52, objectFit: 'contain'}} />
-            {props.closingBrand === 'dreamwedds' ? 'dreamwedds.com' : 'Create yours at invitavideos.com'}
+            <Img src={staticFile('dreamwedds/logo.png')} style={{width: 160, height: 52, objectFit: 'contain'}} />
+            dreamwedds.com
           </div>}
         </SectionFade>
       </Sequence>
