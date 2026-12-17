@@ -23,6 +23,8 @@ export const {fontFamily: devanagari} = loadDevanagari('normal', {subsets: ['dev
 
 export const PALETTE = {
   rust: '#C4561C',
+  /** Rust deep enough for small text on the ivory paper (5.6:1). */
+  rustText: '#A8431A',
   orange: '#D9681B',
   gold: '#C9962E',
   yellow: '#F6A91B',
@@ -169,7 +171,7 @@ export const Frame: React.FC<{hide?: number; strings?: boolean}> = ({hide = 0, s
 
 // ───────────────────────────── motion bits ─────────────────────────────
 
-/** Real petals: they fall, drift and flip as they spin. */
+/** Real petals: they fall, drift and flip as they spin, in the side margins so they never cross the text. */
 export const Petals: React.FC<{count?: number; seed?: string; fromY?: number}> = ({count = 14, seed = 'pt', fromY = 200}) => {
   const frame = useCurrentFrame();
   const colours = ['#F07A12', '#F6A91B', '#D8461B'];
@@ -179,7 +181,8 @@ export const Petals: React.FC<{count?: number; seed?: string; fromY?: number}> =
         const speed = 2.2 + random(`${seed}v${i}`) * 2.2;
         const span = H - fromY + 160;
         const y = fromY - 80 + ((frame * speed + random(`${seed}y${i}`) * span) % span);
-        const x = 90 + random(`${seed}x${i}`) * (W - 180) + Math.sin(frame / 22 + i * 2.1) * 46;
+        const lane = 50 + random(`${seed}x${i}`) * 110;
+        const x = (i % 2 ? W - lane : lane) + Math.sin(frame / 22 + i * 2.1) * 30;
         const size = 22 + random(`${seed}s${i}`) * 20;
         const flip = Math.cos(frame / 9 + i) * 0.8 + 0.2;
         return (
@@ -245,13 +248,20 @@ export const ARCH = {width: 732, height: 1080, left: 174, top: 240};
 export const ArchPhoto: React.FC<{src?: string; zoom?: number; top?: number; children?: React.ReactNode}> = ({src, zoom = 0, top = ARCH.top, children}) => {
   const aspect = useAspect(src);
   const wide = aspect !== null && aspect > 0.95;
+  // A wide photo is letterboxed inside the arch: fade its top and bottom edges into the blur instead of a hard seam.
+  const band = wide ? Math.min(1, (ARCH.width / ARCH.height) / aspect) * 100 : 100;
+  const edgeTop = (100 - band) / 2;
+  const feather = wide ? {
+    WebkitMaskImage: `linear-gradient(to bottom, transparent ${edgeTop}%, #000 ${edgeTop + 5}%, #000 ${100 - edgeTop - 5}%, transparent ${100 - edgeTop}%)`,
+    maskImage: `linear-gradient(to bottom, transparent ${edgeTop}%, #000 ${edgeTop + 5}%, #000 ${100 - edgeTop - 5}%, transparent ${100 - edgeTop}%)`,
+  } : {};
   return (
     <div style={{position: 'absolute', left: ARCH.left - 15, top: top - 15, width: ARCH.width + 30, height: ARCH.height + 30,
       clipPath: 'url(#mgArch)', background: 'linear-gradient(160deg,#E9C27A,#C9962E 45%,#A8741F)'}}>
       <div style={{position: 'absolute', inset: 15, clipPath: 'url(#mgArch)', background: '#F2E2D2', overflow: 'hidden'}}>
         <div style={{position: 'absolute', inset: 0, transform: `scale(${1 + zoom})`, transformOrigin: '50% 35%'}}>
           {src && wide && <Img src={src} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(26px) saturate(1.15)', transform: 'scale(1.15)'}} />}
-          {src ? <Img src={src} pauseWhenLoading style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: wide ? 'contain' : 'cover', objectPosition: wide ? '50% 50%' : '50% 30%'}} /> : children}
+          {src ? <Img src={src} pauseWhenLoading style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: wide ? 'contain' : 'cover', objectPosition: wide ? '50% 50%' : '50% 30%', ...feather}} /> : children}
         </div>
       </div>
     </div>
@@ -295,7 +305,7 @@ export const ArchPhotoScreen: React.FC<{src: string; name: string; role?: string
       </div>
       <div style={{position: 'absolute', left: 0, right: 0, top: 1400, textAlign: 'center', padding: '0 120px', opacity: enter}}>
         <div style={{fontFamily: playfair, fontStyle: 'italic', fontWeight: 600, fontSize: name.length > 28 ? 62 : 82, lineHeight: 1.1, color: PALETTE.ink, overflowWrap: 'anywhere'}}>{name}</div>
-        {role && <div style={{fontSize: 30, letterSpacing: 9, fontWeight: 600, color: PALETTE.rust, marginTop: 22}}>{role}</div>}
+        {role && <div style={{fontSize: 30, letterSpacing: 6, fontWeight: 600, color: PALETTE.rustText, marginTop: 22}}>{role}</div>}
       </div>
       <Frame strings={false} />
       <Petals count={8} seed="ap" fromY={900} />

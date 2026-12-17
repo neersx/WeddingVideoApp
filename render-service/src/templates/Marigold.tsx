@@ -13,9 +13,9 @@ const DEFAULT_BLESSING = '॥ शुभ विवाह ॥';
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
-/** "June 12, 2027", "2027-06-12" and "12 June 2027" parse; anything else is shown as typed. */
+/** "June 12, 2027", "2027-06-12" and "12 June 2027" parse, with or without a leading weekday; anything else is shown as typed. */
 export const parseDate = (date: string) => {
-  const d = date.trim();
+  const d = date.trim().replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/i, '');
   return /^(?:\d{4}-\d{2}-\d{2}|[A-Za-z]+ \d{1,2},? \d{4}|\d{1,2} [A-Za-z]+ \d{4})$/.test(d)
     ? parseEventDate(/^\d/.test(d) && d.includes('-') ? d : `${d} UTC`) : null;
 };
@@ -39,8 +39,8 @@ const SectionFade: React.FC<{duration: number; children: React.ReactNode}> = ({d
   return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
 };
 
-const Eyebrow: React.FC<{children: React.ReactNode; color?: string}> = ({children, color = PALETTE.rust}) => (
-  <div style={{fontFamily: montserrat, fontSize: 28, letterSpacing: 10, textTransform: 'uppercase', fontWeight: 700, color}}>{children}</div>
+const Eyebrow: React.FC<{children: React.ReactNode; color?: string}> = ({children, color = PALETTE.rustText}) => (
+  <div style={{fontFamily: montserrat, fontSize: 30, letterSpacing: 6, textTransform: 'uppercase', fontWeight: 700, color}}>{children}</div>
 );
 
 /** Opening: blessing line, names, date and place. */
@@ -56,13 +56,13 @@ const Names: React.FC<{one: string; two: string; date: string; place: string; bl
       </FadeUp>
       <div style={{marginTop: 70}}>
         <KineticText text={one} motion="rise" start={10} stagger={3} style={nameStyle} />
-        <FadeUp delay={22}><div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: Math.round(size * 0.62), color: PALETTE.orange, margin: '10px 0 6px'}}>&amp;</div></FadeUp>
+        <FadeUp delay={22}><div style={{fontFamily: playfair, fontStyle: 'italic', fontSize: Math.max(56, Math.round(size * 0.62)), color: PALETTE.orange, margin: '10px 0 6px'}}>&amp;</div></FadeUp>
         <KineticText text={two} motion="rise" start={26} stagger={3} style={nameStyle} />
       </div>
       <FadeUp delay={44} style={{marginTop: 64}}>
         <MarigoldDivider />
         {date && <div style={{fontFamily: montserrat, fontSize: 36, letterSpacing: 9, fontWeight: 600, color: PALETTE.warm, marginTop: 30, textTransform: 'uppercase'}}>{longDate(date)}</div>}
-        {place && <div style={{fontFamily: montserrat, fontSize: 33, color: '#8C6A55', marginTop: 18}}>{place}</div>}
+        {place && <div style={{fontFamily: montserrat, fontSize: 33, fontWeight: 500, color: PALETTE.warm, marginTop: 18}}>{place}</div>}
       </FadeUp>
     </AbsoluteFill>
   );
@@ -86,31 +86,33 @@ const Message: React.FC<{message: string}> = ({message}) => {
 /** Closing date card: big date, venue and a row of diyas that light one by one. */
 const SaveTheDate: React.FC<{date: string; time?: string; venue: WeddingProps['venue']}> = ({date, time, venue}) => {
   const frame = useCurrentFrame();
-  const {durationInFrames} = useVideoConfig();
-  const progress = frame / Math.max(1, durationInFrames - 1);
-  const reveal = (from: number, to: number) => interpolate(progress, [from, to], [0, 1], {...clamp, easing: t => 1 - (1 - t) ** 3});
+  const {durationInFrames, fps} = useVideoConfig();
+  // Timed in seconds (the whole reveal takes ~2s), squeezed only when the finale is shorter than that.
+  const pace = Math.min(1, (durationInFrames * 0.7) / (2 * fps));
+  const at = (seconds: number) => seconds * fps * pace;
+  const reveal = (from: number, to: number) => interpolate(frame, [at(from), at(to)], [0, 1], {...clamp, easing: t => 1 - (1 - t) ** 3});
   const rise = (value: number): React.CSSProperties => ({opacity: value, transform: `translateY(${(1 - value) * 35}px)`});
   const parsed = parseDate(date);
   const hasDetails = time || venue.name || venue.city;
   return (
     <AbsoluteFill style={{alignItems: 'center', justifyContent: 'flex-start', textAlign: 'center', padding: '330px 100px 0'}}>
-      <div style={rise(reveal(0.03, 0.22))}><Eyebrow>Save the date</Eyebrow></div>
+      <div style={rise(reveal(0.05, 0.6))}><Eyebrow>Save the date</Eyebrow></div>
       {parsed ? <>
-        <div style={{...rise(reveal(0.1, 0.32)), marginTop: 36, fontFamily: playfair, fontStyle: 'italic', fontSize: 102, color: PALETTE.ink, lineHeight: 1.1}}>
+        <div style={{...rise(reveal(0.25, 0.85)), marginTop: 36, fontFamily: playfair, fontStyle: 'italic', fontSize: 102, color: PALETTE.ink, lineHeight: 1.1}}>
           {parsed.toLocaleDateString('en-US', {month: 'long', timeZone: 'UTC'})}
         </div>
-        <div style={{...rise(reveal(0.18, 0.42)), fontFamily: playfair, fontWeight: 700, fontSize: 440, lineHeight: 1, color: PALETTE.rust}}>{parsed.getUTCDate()}</div>
-        <div style={{...rise(reveal(0.3, 0.5)), fontFamily: playfair, fontSize: 80, letterSpacing: 24, color: PALETTE.ink, marginTop: 4}}>{parsed.getUTCFullYear()}</div>
-      </> : <div style={{...rise(reveal(0.15, 0.46)), marginTop: 60, width: '100%', overflowWrap: 'anywhere', fontFamily: playfair, fontWeight: 700, fontSize: date.length > 27 ? 84 : 110, color: PALETTE.ink}}>{date}</div>}
-      {hasDetails && <div style={{...rise(reveal(0.42, 0.62)), marginTop: 60, maxWidth: '100%', overflowWrap: 'anywhere', fontFamily: montserrat, fontSize: 34, fontWeight: 600, lineHeight: 1.45, color: PALETTE.ink}}>
+        <div style={{...rise(reveal(0.45, 1.1)), fontFamily: playfair, fontWeight: 700, fontSize: 440, lineHeight: 1, color: PALETTE.rust}}>{parsed.getUTCDate()}</div>
+        <div style={{...rise(reveal(0.75, 1.3)), fontFamily: playfair, fontSize: 80, letterSpacing: 24, color: PALETTE.ink, marginTop: 4}}>{parsed.getUTCFullYear()}</div>
+      </> : <div style={{...rise(reveal(0.4, 1.1)), marginTop: 60, width: '100%', overflowWrap: 'anywhere', fontFamily: playfair, fontWeight: 700, fontSize: date.length > 27 ? 84 : 110, color: PALETTE.ink}}>{date}</div>}
+      {hasDetails && <div style={{...rise(reveal(1.2, 1.8)), marginTop: 60, maxWidth: '100%', overflowWrap: 'anywhere', fontFamily: montserrat, fontSize: 34, fontWeight: 600, lineHeight: 1.45, color: PALETTE.ink}}>
         {time && <div>{time}</div>}
         {venue.name && <div style={{color: PALETTE.warm}}>{venue.name}</div>}
-        {venue.city && <div style={{color: '#8C6A55', fontWeight: 500}}>{venue.city}</div>}
+        {venue.city && <div style={{color: PALETTE.warm, fontWeight: 500}}>{venue.city}</div>}
       </div>}
       <svg viewBox="0 0 1080 1920" width={1080} height={1920} style={{position: 'absolute', inset: 0}}>
         <rect y={1650} width={1080} height={270} fill="#F3DFBE" opacity={0.6} />
         {[180, 360, 540, 720, 900].map((x, i) => (
-          <Diya key={x} x={x} y={1790 + (i % 2) * 14} size={150} delay={Math.round(durationInFrames * (0.34 + i * 0.07))} />
+          <Diya key={x} x={x} y={1790 + (i % 2) * 14} size={150} delay={Math.round(at(1 + i * 0.2))} />
         ))}
       </svg>
     </AbsoluteFill>
@@ -141,9 +143,9 @@ const Celebrations: React.FC<{events: {name: string; time: string; venue?: strin
                 </svg>
                 <div style={{flex: 1, textAlign: 'left', minWidth: 0}}>
                   <div style={{fontFamily: playfair, fontWeight: 600, fontSize: 70 * scale, color: PALETTE.ink, lineHeight: 1.1, overflowWrap: 'anywhere'}}>{item.name}</div>
-                  {item.venue && <div style={{fontFamily: montserrat, fontSize: 28, letterSpacing: 4, textTransform: 'uppercase', color: '#9A6A50', marginTop: 6}}>{item.venue}</div>}
+                  {item.venue && <div style={{fontFamily: montserrat, fontSize: 28, letterSpacing: 4, textTransform: 'uppercase', fontWeight: 500, color: PALETTE.warm, marginTop: 6}}>{item.venue}</div>}
                 </div>
-                <div style={{fontFamily: montserrat, fontWeight: 600, fontSize: 38 * scale, color: PALETTE.rust, whiteSpace: 'nowrap'}}>{item.time}</div>
+                <div style={{fontFamily: montserrat, fontWeight: 600, fontSize: 38 * scale, color: PALETTE.rustText, whiteSpace: 'nowrap'}}>{item.time}</div>
               </div>
             </FadeUp>
           );
@@ -252,12 +254,14 @@ export const Marigold: React.FC<WeddingProps> = (props) => {
 
 const PhotoSlideshow: React.FC<{photos: {src: string; name: string}[]; duration: number; fallbackName: string; date: string}> = ({photos, duration, fallbackName, date}) => {
   const per = Math.floor(duration / photos.length);
+  // The couple's names already open and close the video: say them once here, not on every photo.
+  const firstUnnamed = photos.findIndex(photo => !photo.name);
   return (
     <AbsoluteFill>
       {photos.map(({src, name}, i) => {
         const length = i === photos.length - 1 ? duration - i * per : per;
         return <Sequence key={src} from={i * per} durationInFrames={length}>
-          <GalleryPhoto src={src} name={name || fallbackName} date={name ? '' : date} duration={length} index={i} />
+          <GalleryPhoto src={src} name={name || (i === firstUnnamed ? fallbackName : '')} date={!name && i === firstUnnamed ? date : ''} duration={length} index={i} />
         </Sequence>;
       })}
     </AbsoluteFill>
@@ -277,11 +281,11 @@ const GalleryPhoto: React.FC<{src: string; name: string; date: string; duration:
         <ArchGarland />
       </div>
       <div style={{position: 'absolute', left: 0, right: 0, top: 1400, textAlign: 'center', padding: '0 120px'}}>
-        <KineticText text={name} start={Math.round(Math.min(fps * 0.12, duration * 0.08))}
+        {name ? <KineticText text={name} start={Math.round(Math.min(fps * 0.12, duration * 0.08))}
           stagger={Math.round(Math.min(fps * 0.055, duration * 0.035))} motion="rise"
           style={{fontFamily: playfair, fontStyle: 'italic', fontWeight: 600, fontSize: name.length > 28 ? 62 : 82, lineHeight: 1.1, color: PALETTE.ink, overflowWrap: 'anywhere'}}
-          unitStyle={() => ({maxWidth: '100%'})} />
-        {date && <div style={{fontFamily: montserrat, fontSize: 30, letterSpacing: 9, fontWeight: 600, color: PALETTE.rust, marginTop: 22, textTransform: 'uppercase'}}>{longDate(date)}</div>}
+          unitStyle={() => ({maxWidth: '100%'})} /> : <FadeUp delay={8}><MarigoldDivider /></FadeUp>}
+        {date && <div style={{fontFamily: montserrat, fontSize: 30, letterSpacing: 6, fontWeight: 600, color: PALETTE.rustText, marginTop: 22, textTransform: 'uppercase'}}>{longDate(date)}</div>}
       </div>
     </AbsoluteFill>
   );
