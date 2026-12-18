@@ -61,49 +61,42 @@ const musicCategoryList = (categories) => Array.isArray(categories)
   : String(categories || "").split(",").map((item) => item.trim()).filter(Boolean);
 const AUTH_STORAGE_KEY = "invitavideos.googleUser";
 const AUTH_CREDENTIAL_STORAGE_KEY = "invitavideos.googleCredential";
-let recaptchaScriptPromise = null;
+const RECAPTCHA_LOAD_TIMEOUT_MS = 15000;
+let recaptchaReadyPromise = null;
 
-function loadRecaptchaScript() {
-  if (!RECAPTCHA_SITE_KEY) return Promise.resolve();
+// Resolves once grecaptcha.execute is usable. The script's own load event is
+// too early: api.js only defines grecaptcha.ready and then fetches the real
+// library, so the first caller has to wait for ready() to fire.
+function loadRecaptcha() {
   if (window.grecaptcha?.execute) return Promise.resolve();
-  if (recaptchaScriptPromise) return recaptchaScriptPromise;
+  if (recaptchaReadyPromise) return recaptchaReadyPromise;
 
-  recaptchaScriptPromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector("script[data-recaptcha-v3]");
-    if (existing) {
-      existing.addEventListener("load", resolve, { once: true });
-      existing.addEventListener("error", reject, { once: true });
-      return;
-    }
-
-    const script = document.createElement("script");
+  const script = document.createElement("script");
+  let timer;
+  recaptchaReadyPromise = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("reCAPTCHA timed out while loading")), RECAPTCHA_LOAD_TIMEOUT_MS);
     script.src = `https://www.google.com/recaptcha/api.js?render=${encodeURIComponent(RECAPTCHA_SITE_KEY)}`;
     script.async = true;
-    script.defer = true;
-    script.dataset.recaptchaV3 = "true";
-    script.onload = resolve;
-    script.onerror = reject;
+    script.onload = () => {
+      if (window.grecaptcha?.ready) window.grecaptcha.ready(resolve);
+      else reject(new Error("reCAPTCHA is not ready"));
+    };
+    script.onerror = () => reject(new Error("reCAPTCHA failed to load"));
     document.head.appendChild(script);
-  });
+  }).catch((error) => {
+    // Forget the failed attempt so the next click can load it again.
+    recaptchaReadyPromise = null;
+    script.remove();
+    throw error;
+  }).finally(() => clearTimeout(timer));
 
-  return recaptchaScriptPromise;
+  return recaptchaReadyPromise;
 }
 
 async function executeRecaptcha() {
   if (!RECAPTCHA_SITE_KEY) return "";
-  await loadRecaptchaScript();
-  if (!window.grecaptcha?.ready || !window.grecaptcha?.execute) {
-    throw new Error("reCAPTCHA is not ready");
-  }
-
-  return new Promise((resolve, reject) => {
-    window.grecaptcha.ready(() => {
-      window.grecaptcha
-        .execute(RECAPTCHA_SITE_KEY, { action: RECAPTCHA_ACTION })
-        .then(resolve)
-        .catch(reject);
-    });
-  });
+  await loadRecaptcha();
+  return window.grecaptcha.execute(RECAPTCHA_SITE_KEY, { action: RECAPTCHA_ACTION });
 }
 
 const AuthContext = createContext(null);
