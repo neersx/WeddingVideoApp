@@ -9,7 +9,7 @@ import { useTemplatePreviews } from "@/lib/templatePreviews";
 // Keep the first-paint copy in public/index.html in step with this file.
 
 export const HERO_EVENTS = [
-  { id: "wedding", label: "Wedding", create: "wedding", looks: [["marigold", "Marigold"], ["dreamwedds-royal-blush", "Royal Blush"], ["royal-palace", "Royal Palace"]] },
+  { id: "wedding", label: "Wedding", create: "wedding", looks: [["showcase", "Showcase"], ["paper-suite", "Paper Suite"], ["poster", "Poster"]] },
   { id: "engagement", label: "Engagement", create: "engagement", looks: [["velvet-ring", "Velvet Ring"], ["ring-reveal", "Ring Reveal"], ["engagement-glow", "Engagement Glow"]] },
   { id: "birthday", label: "Birthday", create: "birthday", looks: [["confetti-pop", "Confetti Pop"], ["birthday-era-v1", "Birthday Era"], ["golden-hour", "Golden Hour"]] },
   { id: "save-the-date", label: "Save the date", create: "wedding", looks: [["boarding-pass", "Boarding Pass"], ["circle-the-date", "Circle the Date"], ["text-message", "Text Message"]] },

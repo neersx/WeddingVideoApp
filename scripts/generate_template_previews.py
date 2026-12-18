@@ -27,7 +27,8 @@ Muslim audiences (facets.cultures) use Indian or Muslim names and ceremonies,
 never English names. Sample photos come from
 render-service/preview-assets/photos-us-uk: couple-*.jpg for weddings and
 engagements, person-*.jpg for birthdays, and bride.jpg + groom.jpg for Poster's
-starring cards and Paper Suite's captioned prints. Without them, templates that look
+starring cards Paper Suite's captioned prints and
+Showcase's portraits. Without them, templates that look
 complete with no photo are rendered without one, and the rest are skipped.
 Requires ffmpeg and cwebp.
 """
@@ -180,9 +181,10 @@ def main(only):
             form = request("GET", f"/api/templates/{template['id']}/form")
             sample = sample_for(template, form, couple_urls, person_urls)
             portraits = {role: PHOTOS_DIR / f"{role}.jpg" for role in ("bride", "groom")}
-            if template["id"] in {"poster", "paper-suite"} and sample["photos"] and all(p.exists() for p in portraits.values()):
+            if template["id"] in {"poster", "paper-suite", "showcase"} and sample["photos"] and all(p.exists() for p in portraits.values()):
                 named = [{"imageUrl": upload(p), "role": role} for role, p in portraits.items()]
-                sample["photos"] = [sample["photos"][0], *(photo["imageUrl"] for photo in named)]
+                couples = 2 if template["id"] == "showcase" else 1
+                sample["photos"] = [*sample["photos"][:couples], *(photo["imageUrl"] for photo in named)]
                 sample["fields"] = {"namedPhotos": named}
             if template["id"] in NEEDS_PHOTO and not sample["photos"]:
                 print(f"- {template['id']:<28} skipped: needs sample photos in {PHOTOS_DIR.name}")
