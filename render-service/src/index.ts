@@ -70,6 +70,7 @@ const buildInputProps = (body: any) => {
     heartbeat: 'Heartbeat',
     story: 'Story',
     poster: 'Poster',
+    'paper-suite': 'PaperSuite',
     showcase: 'Showcase',
     'engagement-glow': 'EngagementGlow',
     engagement: 'EngagementGlow',

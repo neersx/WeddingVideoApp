@@ -5,6 +5,7 @@ import {Midnight} from '../templates/Midnight';
 import {Heartbeat} from '../templates/Heartbeat';
 import {Story} from '../templates/Story';
 import {Poster} from '../templates/Poster';
+import {PaperSuite} from '../templates/PaperSuite';
 import {Showcase} from '../templates/Showcase';
 import {EngagementGlow} from '../templates/EngagementGlow';
 import {RoyalPalace} from '../templates/RoyalPalace';
@@ -61,6 +62,7 @@ const seals: Record<string, SealStyle> = {
   Heartbeat: {color: '#9C2F4E'},
   Story: {color: '#7E5A22'},
   Poster: {color: '#F6EBD8', bottom: 80, halo: 'dark'},
+  PaperSuite: {color: '#26303A', bottom: 62},
   Showcase: {color: '#D4B87A', bottom: 60},
   EngagementGlow: {color: '#F6EAD2', halo: 'dark'},
   RoyalPalace: {color: '#8A3B2E', bottom: 520, withPhotos: {color: '#8A3B2E', bottom: 70}},
@@ -89,6 +91,7 @@ const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'Heartbeat', component: Heartbeat},
   {id: 'Story', component: Story},
   {id: 'Poster', component: Poster},
+  {id: 'PaperSuite', component: PaperSuite},
   {id: 'Showcase', component: Showcase},
   {id: 'EngagementGlow', component: EngagementGlow},
   {id: 'RoyalPalace', component: RoyalPalace},

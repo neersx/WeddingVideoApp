@@ -3,15 +3,13 @@
 // the beat; the message as a title card; events as tickets; and a red curtain that
 // closes on the date. It places the couple's photos itself, so Root.tsx does not
 // wrap it in WeddingPhotoSequence.
-import React, {useEffect, useState} from 'react';
+import React from 'react';
 import {
   AbsoluteFill,
   Audio,
   Easing,
   Img,
   Sequence,
-  continueRender,
-  delayRender,
   interpolate,
   spring,
   useCurrentFrame,
@@ -20,6 +18,7 @@ import {
 import {loadFont as loadInstrument} from '@remotion/google-fonts/InstrumentSerif';
 import {loadFont as loadInter} from '@remotion/google-fonts/Inter';
 import {loadFont as loadSixCaps} from '@remotion/google-fonts/SixCaps';
+import {readDate, readTime, useAspect, useScenes} from './invite';
 import {KenBurns, KineticText, musicVolume, photoSlots, Scene} from './motion/kit';
 import {useBeat} from './motion/rhythm';
 import {namedPhotoSlides, ScheduleItem, WeddingProps} from './types';
@@ -47,52 +46,7 @@ const FadeUp: React.FC<{delay?: number; children: React.ReactNode; style?: React
   return <div style={{opacity: t, transform: `translateY(${(1 - t) * 30}px)`, ...style}}>{children}</div>;
 };
 
-// ───────────────────────── details ─────────────────────────
-
-// "Saturday, June 12, 2027" or "June 12, 2027" -> weekday, date lines and year.
-const readDate = (eventDate: string) => {
-  let rest = (eventDate ?? '').trim();
-  let weekday = '';
-  const named = rest.match(/^((?:mon|tues|wednes|thurs|fri|satur|sun)day),?\s+(.+)$/i);
-  if (named) [, weekday, rest] = named;
-  const dated = rest.match(/^(.*?),?\s+(\d{4})$/);
-  const main = dated ? dated[1] : rest;
-  const year = dated ? dated[2] : '';
-  if (!weekday && year) {
-    const parsed = new Date(`${main} ${year} 12:00`);
-    if (!Number.isNaN(parsed.getTime())) weekday = parsed.toLocaleDateString('en-US', {weekday: 'long'});
-  }
-  const words = main.split(/\s+/).filter(Boolean);
-  return {weekday, main, year, lines: words.length === 2 ? words : main ? [main] : []};
-};
-
-// "Sat, Jun 12 · 4:30 PM" -> clock "4:30", half "PM", day "Sat, Jun 12".
-const readTime = (time: string) => {
-  const text = (time ?? '').trim();
-  const match = text.match(/(\d{1,2}(?:[:.]\d{2})?)\s*([ap])\.?m\.?/i) ?? text.match(/(\d{1,2}:\d{2})()/);
-  if (!match) return {clock: '', half: '', day: text};
-  const day = text.replace(match[0], '').replace(/^[\s·,–-]+|[\s·,–-]+$/g, '');
-  return {clock: match[1], half: match[2] ? `${match[2].toUpperCase()}M` : '', day};
-};
-
 // ───────────────────────── photos ─────────────────────────
-
-// Width / height of a photo; the frame waits until it is known.
-const useAspect = (src: string) => {
-  const [aspect, setAspect] = useState<number | null>(null);
-  const [handle] = useState(() => delayRender(`Measuring ${src.slice(0, 80)}`));
-  useEffect(() => {
-    const image = new Image();
-    const done = (value: number) => {
-      setAspect(value);
-      continueRender(handle);
-    };
-    image.onload = () => done(image.naturalWidth / Math.max(1, image.naturalHeight));
-    image.onerror = () => done(0.66);
-    image.src = src;
-  }, [src, handle]);
-  return aspect;
-};
 
 // Fills the frame with a tall photo. A wide one would lose a person at the edges, so
 // it keeps most of its width in the upper part of the frame, over a blurred copy.
@@ -148,14 +102,7 @@ export const Poster: React.FC<WeddingProps> = (props) => {
   const message = props.message?.trim() ?? '';
   const card = message.length > 60; // a longer message gets its own title card
 
-  // DreamWedds videos end on a closing card over this template (Watermark.tsx): keep clear of it.
-  const outro = props.closingBrand === 'dreamwedds' ? Math.min(fps * 2.5, durationInFrames * 0.12) : 0;
-  const weights = [22, shots.length ? 12 + 6 * Math.min(4, shots.length) : 0, card ? 15 : 0, schedule.length ? 16 + schedule.length * 2 : 0, 27];
-  const total = weights.reduce((a, b) => a + b, 0);
-  const used = weights.filter(Boolean);
-  const laidOut = beat.scenes(outro ? [...used, (total * outro) / (durationInFrames - outro)] : used);
-  let next = 0;
-  const [open, reel, title, times, end] = weights.map((weight) => (weight ? laidOut[next++] : null));
+  const [open, reel, title, times, end] = useScenes(beat, props, [22, shots.length ? 12 + 6 * Math.min(4, shots.length) : 0, card ? 15 : 0, schedule.length ? 16 + schedule.length * 2 : 0, 27]);
 
   return (
     <AbsoluteFill style={{backgroundColor: C.night, fontFamily: inter, color: C.ivory}}>

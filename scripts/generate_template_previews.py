@@ -27,7 +27,7 @@ Muslim audiences (facets.cultures) use Indian or Muslim names and ceremonies,
 never English names. Sample photos come from
 render-service/preview-assets/photos-us-uk: couple-*.jpg for weddings and
 engagements, person-*.jpg for birthdays, and bride.jpg + groom.jpg for Poster's
-starring cards. Without them, templates that look
+starring cards and Paper Suite's captioned prints. Without them, templates that look
 complete with no photo are rendered without one, and the rest are skipped.
 Requires ffmpeg and cwebp.
 """
@@ -108,6 +108,8 @@ def sample_for(template, form, couple_urls, person_urls):
         sample.update(couple=couple, venue={"name": "The Stone Barn", "city": "Dorset"}, schedule=NIKAH_EVENTS if nikah else SOUTH_ASIAN_EVENTS)
     else:
         sample.update(couple={"partnerOne": "Emily", "partnerTwo": "Jack"}, venue={"name": "The Stone Barn", "city": "Dorset"}, schedule=US_EVENTS if category == "Wedding" else [])
+        if cultures == {"us"}:
+            sample["venue"] = {"name": "Rosewood Gardens", "city": "Austin, Texas"}
     return sample
 
 
@@ -178,7 +180,7 @@ def main(only):
             form = request("GET", f"/api/templates/{template['id']}/form")
             sample = sample_for(template, form, couple_urls, person_urls)
             portraits = {role: PHOTOS_DIR / f"{role}.jpg" for role in ("bride", "groom")}
-            if template["id"] == "poster" and sample["photos"] and all(p.exists() for p in portraits.values()):
+            if template["id"] in {"poster", "paper-suite"} and sample["photos"] and all(p.exists() for p in portraits.values()):
                 named = [{"imageUrl": upload(p), "role": role} for role, p in portraits.items()]
                 sample["photos"] = [sample["photos"][0], *(photo["imageUrl"] for photo in named)]
                 sample["fields"] = {"namedPhotos": named}
