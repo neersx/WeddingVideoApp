@@ -8,6 +8,9 @@ music) and a WebP thumbnail. Output:
     frontend/public/previews/<template>.<hash>.webm / .webp
     frontend/src/templatePreviews.json   (template id -> file URLs; bundled)
 
+The static pages (frontend/public/index.html, frontend/landing-pages/*.html)
+link to these files by name, so their links are updated too.
+
 File names carry a content hash because nginx caches media for a year.
 
 Run against a local backend with auth disabled (nothing touches your data):
@@ -31,6 +34,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -46,6 +50,7 @@ PHOTOS_DIR = ROOT / "render-service" / "preview-assets" / "photos-us-uk"
 NEEDS_PHOTO = {"poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"}
 OUT_DIR = ROOT / "frontend" / "public" / "previews"
 MANIFEST = ROOT / "frontend" / "src" / "templatePreviews.json"
+STATIC_PAGES = [ROOT / "frontend" / "public" / "index.html", *sorted((ROOT / "frontend" / "landing-pages").glob("*.html"))]
 CATEGORIES = {"Wedding", "DreamWedds", "Engagement", "Birthday"}
 AUTH = {"Authorization": "Bearer preview"}
 
@@ -144,6 +149,20 @@ def encode(mp4: bytes, template_id: str, duration: int):
         return {key: f"/previews/{name}" for key, name in names.items()}
 
 
+def update_static_pages(manifest):
+    """Point preview links in the static HTML pages at the current files."""
+    def current(match):
+        entry = manifest.get(match[1])
+        return entry["video" if match[2] == "webm" else "poster"] if entry else match[0]
+
+    for page in STATIC_PAGES:
+        html = page.read_text(encoding="utf-8")
+        updated = re.sub(r"/previews/([a-z0-9-]+)\.[0-9a-f]{8}\.(webm|webp)", current, html)
+        if updated != html:
+            page.write_text(updated, encoding="utf-8")
+            print(f"updated preview links in {page.relative_to(ROOT)}")
+
+
 def main(only):
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
@@ -167,6 +186,7 @@ def main(only):
         except Exception as exc:  # keep going; report at the end
             print(f"✗ {template['id']:<28} {exc}")
     MANIFEST.write_text(json.dumps(dict(sorted(manifest.items())), indent=2) + "\n")
+    update_static_pages(manifest)
     print(f"wrote {MANIFEST.relative_to(ROOT)} ({len(manifest)} templates)")
 
 

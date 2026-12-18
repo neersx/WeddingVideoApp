@@ -7,6 +7,24 @@ const landingPages = fs.readdirSync(landingPagesDir)
   .filter((file) => file.endsWith(".html"))
   .map((file) => ({ file, slug: path.basename(file, ".html") }));
 
+// Preview file names carry a content hash, so a static page that still links to
+// an old one shows a broken video. Fail the build (warn in dev) when that happens.
+function checkPreviewLinks() {
+  const publicDir = path.resolve(__dirname, "public");
+  const pages = [path.join(publicDir, "index.html"), ...landingPages.map(({ file }) => path.join(landingPagesDir, file))];
+  const missing = pages.flatMap((page) => {
+    const links = fs.readFileSync(page, "utf8").match(/\/previews\/[\w.-]+\.(?:webm|webp)/g) || [];
+    return [...new Set(links)]
+      .filter((link) => !fs.existsSync(path.join(publicDir, link)))
+      .map((link) => `  ${path.relative(__dirname, page)}: ${link}`);
+  });
+  if (!missing.length) return;
+  const message = `Static pages link to preview files that don't exist:\n${missing.join("\n")}`;
+  if (process.env.NODE_ENV === "production") throw new Error(message);
+  console.warn(message);
+}
+checkPreviewLinks();
+
 // App routes that also get their own prebuilt HTML (title, description,
 // structured data and a static copy of the page) for search engines and link
 // previews. Each is public/index.html with that route's head and <main>.

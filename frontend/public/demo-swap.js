@@ -17,7 +17,11 @@
         if (!demo) return;
         if (el.tagName === "VIDEO") {
           el.setAttribute("src", abs(demo.video));
-          if (demo.poster) el.setAttribute("poster", abs(demo.poster)); else el.removeAttribute("poster");
+          if (demo.poster) el.setAttribute("poster", abs(demo.poster)); else {
+            // No poster: load enough of the video to show its first frame.
+            el.removeAttribute("poster");
+            el.preload = "metadata";
+          }
           el.load();
         } else if (demo.poster) {
           el.setAttribute("src", abs(demo.poster));
