@@ -48,7 +48,7 @@ const aiStoryMeta = ({props}: {props: AiStoryProps}) => {
   return {fps, durationInFrames: Math.round(planStory(facts).totalSeconds * fps)};
 };
 
-const weddingPhotoTemplates = new Set(['Midnight', 'Heartbeat', 'Story', 'Poster', 'Showcase',
+const weddingPhotoTemplates = new Set(['Midnight', 'Heartbeat', 'Story', 'Showcase',
   'RoyalPalace', 'RoyalScroll', 'MoonlitGarden']);
 
 const nativeInvitaEndings = new Set(['GoldenHour', 'BirthdayEra', 'ForeverSpecial', 'FromMyHeart', 'Journey', 'Cascade']);
@@ -60,7 +60,7 @@ const seals: Record<string, SealStyle> = {
   Midnight: {color: '#D4AF37'},
   Heartbeat: {color: '#9C2F4E'},
   Story: {color: '#7E5A22'},
-  Poster: {color: '#0A0A0A'},
+  Poster: {color: '#F6EBD8', bottom: 80, halo: 'dark'},
   Showcase: {color: '#D4B87A', bottom: 60},
   EngagementGlow: {color: '#F6EAD2', halo: 'dark'},
   RoyalPalace: {color: '#8A3B2E', bottom: 520, withPhotos: {color: '#8A3B2E', bottom: 70}},

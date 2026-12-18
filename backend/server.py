@@ -411,12 +411,12 @@ DEFAULT_TEMPLATE_DOCUMENTS = [
         "_id": "poster",
         "id": "poster",
         "name": "Poster",
-        "desc": "Bauhaus-modern. Bold monogram, geometric mosaic, red/yellow accents, editorial punch.",
+        "desc": "Your wedding as a film poster: names as the title, starring cards, events as showtime tickets and a red curtain that closes on the date.",
         "category": "Wedding",
-        "swatch": ["#E63946", "#F4C542", "#264653", "#F2EEE5"],
-        "bg": "#F2EEE5",
-        "text": "#0A0A0A",
-        "font": "'Archivo Black', sans-serif",
+        "swatch": ["#15130F", "#B3202A", "#F6EBD8", "#FF6B5E"],
+        "bg": "#B3202A",
+        "text": "#F6EBD8",
+        "font": "'Instrument Serif', serif",
         "isActive": True,
         "sortOrder": 50,
     },
@@ -2426,6 +2426,7 @@ REPLACED_TEMPLATE_DESCRIPTIONS = {
     "ring-reveal": ("Luxury engagement announcement with interlocking gold rings, diamond light and an elegant portrait reveal.",),
     "circle-the-date": ("Save-the-date: the wedding month builds in, the date is circled by hand, then bold editorial type lands on the beat.",),
     "confetti-pop": ("Bright birthday invitation with balloons, falling confetti, bold party typography and a playful photo stack.",),
+    "poster": ("Bauhaus-modern. Bold monogram, geometric mosaic, red/yellow accents, editorial punch.",),
     "royal-palace": (
         "Regal emerald and antique-gold wedding invitation with palace arches, a couple crest and ceremonial details.",
         "Carved emerald-and-gold palace doors open on the beat onto a palace at dusk: gold-foil names, photos in arched windows, one arch per event and fireworks.",
@@ -2487,6 +2488,12 @@ async def seed_default_templates():
                     updates["settings"] = {**current_settings, "age": True}
                 if existing.get("font") == "'Outfit', sans-serif":
                     updates["font"] = template["font"]
+            if template["_id"] == "poster":
+                # Redesigned from a Bauhaus look to a film poster ("Now Showing").
+                old_palette = {"bg": "#F2EEE5", "text": "#0A0A0A", "swatch": ["#E63946", "#F4C542", "#264653", "#F2EEE5"], "font": "'Archivo Black', sans-serif"}
+                for key, old_value in old_palette.items():
+                    if existing.get(key) == old_value:
+                        updates[key] = template[key]
             if template["_id"] == "royal-palace":
                 # Redesigned from an emerald (Mughal) look to a Hindu Pink City one.
                 old_palette = {"bg": "#0D3028", "text": "#FFF4D6", "swatch": ["#0D3028", "#741E35", "#D6B56D", "#FFF4D6"], "font": "'Cormorant Garamond', serif"}

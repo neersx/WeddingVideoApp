@@ -16,7 +16,7 @@ File names carry a content hash because nginx caches media for a year.
 Run against a local backend with auth disabled (nothing touches your data):
 
     cd render-service && PORT=4011 npx tsx src/index.ts
-    cd backend && STORAGE_BACKEND=memory DISABLE_GOOGLE_AUTH=true \\
+    cd backend && STORAGE_BACKEND=memory DISABLE_GOOGLE_AUTH=true CREDITS_PER_SECOND=0 \\
         RENDER_SERVICE_URL=http://localhost:4011 INTERNAL_BASE_URL=http://localhost:8011 \\
         .venv/bin/python -m uvicorn server:app --port 8011
     python3 scripts/generate_template_previews.py            # all templates
@@ -26,7 +26,8 @@ Demos use US/UK people, venues and wording. Templates tagged for Indian or
 Muslim audiences (facets.cultures) use Indian or Muslim names and ceremonies,
 never English names. Sample photos come from
 render-service/preview-assets/photos-us-uk: couple-*.jpg for weddings and
-engagements, person-*.jpg for birthdays. Without them, templates that look
+engagements, person-*.jpg for birthdays, and bride.jpg + groom.jpg for Poster's
+starring cards. Without them, templates that look
 complete with no photo are rendered without one, and the rest are skipped.
 Requires ffmpeg and cwebp.
 """
@@ -176,6 +177,11 @@ def main(only):
         try:
             form = request("GET", f"/api/templates/{template['id']}/form")
             sample = sample_for(template, form, couple_urls, person_urls)
+            portraits = {role: PHOTOS_DIR / f"{role}.jpg" for role in ("bride", "groom")}
+            if template["id"] == "poster" and sample["photos"] and all(p.exists() for p in portraits.values()):
+                named = [{"imageUrl": upload(p), "role": role} for role, p in portraits.items()]
+                sample["photos"] = [sample["photos"][0], *(photo["imageUrl"] for photo in named)]
+                sample["fields"] = {"namedPhotos": named}
             if template["id"] in NEEDS_PHOTO and not sample["photos"]:
                 print(f"- {template['id']:<28} skipped: needs sample photos in {PHOTOS_DIR.name}")
                 continue
