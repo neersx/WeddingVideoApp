@@ -58,6 +58,8 @@ const EVENTS = [
     categories: ["Wedding", "DreamWedds"],
     musicCategory: "Wedding",
     defaultLook: "royal-palace",
+    // The picture on the occasion card; the pre-selected look still comes from defaultLookFor.
+    cardLook: "circle-the-date",
     eyebrow: "Together with their families",
     nameLabels: ["Partner one", "Partner two"],
     namePlaceholders: ["Aisha", "Rohan"],
@@ -278,7 +280,9 @@ function useCreateFlow() {
   const steps = stepsFor(event);
   const rendering = jobStatus === "queued" || jobStatus === "rendering";
 
-  // Looks for this event: no-photo-friendly ones first, the default at the front.
+  // Looks for this event: the default at the front, then the admin's sequence
+  // (sortOrder, set in Admin → Audiences & defaults). Ties go to looks made for
+  // this visitor's audience, then to looks that work without photos.
   const looks = useMemo(() => {
     if (!templates || !event) return [];
     return templates
@@ -287,11 +291,9 @@ function useCreateFlow() {
         const preferred = defaultLookFor(event, AUDIENCE, lookDefaults);
         if (a.id === preferred) return -1;
         if (b.id === preferred) return 1;
-        const audienceOrder = audienceRank(a) - audienceRank(b);
-        if (audienceOrder) return audienceOrder;
         const needA = NEEDS_PHOTO.has(a.id) ? 1 : 0;
         const needB = NEEDS_PHOTO.has(b.id) ? 1 : 0;
-        return needA - needB || (a.sortOrder || 100) - (b.sortOrder || 100);
+        return (a.sortOrder || 100) - (b.sortOrder || 100) || audienceRank(a) - audienceRank(b) || needA - needB;
       });
   }, [templates, event, lookDefaults]);
   const look = looks.find((item) => item.id === template) || null;
@@ -800,7 +802,7 @@ function OccasionCards({ f }) {
       {EVENTS.map((item, index) => {
         const Icon = item.icon;
         const selected = f.eventId === item.id;
-        const poster = previews[defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
+        const poster = previews[item.cardLook || defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
         const big = index === 0;
         return (
           <button
@@ -810,13 +812,15 @@ function OccasionCards({ f }) {
             aria-checked={selected}
             onClick={() => { f.chooseEvent(item.id); f.goToStep(1); }}
             className={`group relative overflow-hidden rounded-[1.6rem] text-left transition hover:-translate-y-0.5 ${big ? "col-span-2 h-[230px] lg:h-[260px]" : "h-[170px]"} ${selected ? "ring-[3px] ring-[#C80A76] ring-offset-2 ring-offset-[#FBF6EF]" : ""}`}
-            style={{ background: "linear-gradient(160deg,#4A1635,#8D1B63 60%,#E66B24 140%)" }}
+            style={{ background: big ? "radial-gradient(circle at 80% 30%, #8D1B63 0%, #4A1635 45%, #1E0B22 100%)" : "linear-gradient(160deg,#4A1635,#8D1B63 60%,#E66B24 140%)" }}
             data-testid={`event-${item.id}`}
           >
-            {poster && <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />}
-            <span className={`absolute inset-0 bg-gradient-to-t from-[#1E0B22] ${big ? "via-[#1E0B22]/40 to-transparent" : "via-[#1E0B22]/80 to-[#1E0B22]/25"}`} aria-hidden="true" />
+            {/* The big card shows its poster whole, upright on the right; the small ones use it as a darkened backdrop. */}
+            {poster && big && <img src={poster} alt="" loading="lazy" className="absolute bottom-4 right-4 top-4 aspect-[9/16] h-[calc(100%-2rem)] rotate-[4deg] rounded-xl object-cover shadow-[0_14px_30px_rgba(0,0,0,0.4)] transition duration-500 group-hover:rotate-[2deg] group-hover:scale-[1.03]" />}
+            {poster && !big && <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]" />}
+            {!big && <span className="absolute inset-0 bg-gradient-to-t from-[#1E0B22] via-[#1E0B22]/80 to-[#1E0B22]/25" aria-hidden="true" />}
             {!poster && <Icon className="absolute left-4 top-4 h-8 w-8 text-white/80" aria-hidden="true" />}
-            <span className="absolute inset-x-0 bottom-0 p-4">
+            <span className={`absolute bottom-0 left-0 p-4 ${big && poster ? "right-[140px] lg:right-[160px]" : "right-0"}`}>
               <span className={`block font-semibold leading-none text-white ${big ? "text-[2.1rem]" : "text-[1.6rem]"}`} style={SERIF}>{item.label}</span>
               <span className={`mt-1.5 block text-[13px] leading-5 text-white/90 ${big ? "" : "line-clamp-2"}`}>{item.blurb}</span>
             </span>
@@ -1295,7 +1299,7 @@ function Stage({ f, name }) {
       {name === "event" ? (
         <div className="mt-4 grid grid-cols-3 gap-2" aria-hidden="true">
           {EVENTS.map((item) => {
-            const poster = previews[defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
+            const poster = previews[item.cardLook || defaultLookFor(item, AUDIENCE, f.lookDefaults)]?.poster;
             return (
               <div key={item.id} className={`relative aspect-[9/16] overflow-hidden rounded-xl bg-white/10 transition ${f.eventId && f.eventId !== item.id ? "opacity-50" : ""}`}>
                 {poster && <img src={poster} alt="" className="h-full w-full object-cover" />}

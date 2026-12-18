@@ -3,7 +3,7 @@
 // Shared helpers come from App.js; that circular import is safe because this
 // chunk only loads after App.js has fully evaluated.
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Copy, KeyRound, Music, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, Copy, KeyRound, Music, Users } from "lucide-react";
 import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -717,9 +717,74 @@ function AdminErrorLogsPage() {
   </AdminPageFrame>;
 }
 
-// Audience tags (facets.cultures) and the default look per event and audience.
-// The create flow shows looks tagged for the visitor's audience first, then
-// "Universal" ones; the default look is what's pre-selected for them.
+// The order looks appear in the create wizard, per event. Saved as sortOrder
+// 10, 20, 30… for the event's templates; other events are untouched.
+function LookSequence({ events, templates, setTemplates, authHeader }) {
+  const [eventId, setEventId] = useState(events[0]?.id);
+  const [drafts, setDrafts] = useState({});
+  const [saving, setSaving] = useState(false);
+  const event = events.find((e) => e.id === eventId) || events[0];
+  if (!event) return null;
+  const saved = templates.filter((t) => event.categories.includes(t.category)).sort((a, b) => (a.sortOrder || 100) - (b.sortOrder || 100) || a.name.localeCompare(b.name));
+  const ids = drafts[event.id] || saved.map((t) => t.id);
+  const rows = ids.map((id) => templates.find((t) => t.id === id)).filter(Boolean);
+  const dirty = Boolean(drafts[event.id]) && drafts[event.id].join() !== saved.map((t) => t.id).join();
+  const move = (index, step) => {
+    const next = [...ids];
+    const to = index + step;
+    if (to < 0 || to >= next.length) return;
+    [next[index], next[to]] = [next[to], next[index]];
+    setDrafts((d) => ({ ...d, [event.id]: next }));
+  };
+  const save = async () => {
+    setSaving(true);
+    try {
+      const { data } = await axios.put(`${API}/admin/templates/order`, { ids }, authHeader);
+      const orders = Object.fromEntries(data.order.map((row) => [row.id, row.sortOrder]));
+      setTemplates((list) => list.map((t) => (orders[t.id] ? { ...t, sortOrder: orders[t.id] } : t)));
+      setDrafts((d) => { const next = { ...d }; delete next[event.id]; return next; });
+      toast.success(`${event.label} order saved`);
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || "Could not save the order");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section className="mt-6 rounded-3xl border border-[#ECD5E2] bg-white p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Order in the create wizard</h2>
+          <p className="mt-1 max-w-2xl text-sm text-neutral-500">Looks appear in this order when people choose a style. The default look for their audience always comes first; the rest follow this list.</p>
+        </div>
+        <div className="flex gap-2">
+          {dirty && <button type="button" onClick={() => setDrafts((d) => { const next = { ...d }; delete next[event.id]; return next; })} disabled={saving} className="rounded-xl border border-[#ECD5E2] px-4 py-2.5 text-sm font-semibold text-neutral-600">Discard</button>}
+          <button type="button" onClick={save} disabled={!dirty || saving} className="rounded-xl bg-[#32113A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40" data-testid="save-order-btn">{saving ? "Saving…" : "Save order"}</button>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {events.map((e) => <button key={e.id} type="button" onClick={() => setEventId(e.id)} className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${event.id === e.id ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] text-neutral-600"}`}>{e.label}{drafts[e.id] ? " •" : ""}</button>)}
+      </div>
+      <ol className="mt-4 divide-y divide-[#F1E3EC] rounded-2xl border border-[#F1E3EC]">
+        {rows.map((t, index) => (
+          <li key={t.id} className="flex items-center gap-3 px-3 py-2.5" data-testid={`order-row-${t.id}`}>
+            <span className="w-6 text-right text-sm font-bold text-neutral-400">{index + 1}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold text-[#32113A]">{t.name}</span>
+              <span className="block text-xs text-neutral-500">{t.category}{t.isActive === false ? " · hidden from users" : ""}</span>
+            </span>
+            <button type="button" onClick={() => move(index, -1)} disabled={index === 0} className="grid h-8 w-8 place-items-center rounded-lg border border-[#ECD5E2] text-[#32113A] disabled:opacity-30" aria-label={`Move ${t.name} up`}><ArrowUp className="h-4 w-4" /></button>
+            <button type="button" onClick={() => move(index, 1)} disabled={index === rows.length - 1} className="grid h-8 w-8 place-items-center rounded-lg border border-[#ECD5E2] text-[#32113A] disabled:opacity-30" aria-label={`Move ${t.name} down`}><ArrowDown className="h-4 w-4" /></button>
+          </li>
+        ))}
+        {!rows.length && <li className="px-3 py-6 text-center text-sm text-neutral-500">No templates for this event.</li>}
+      </ol>
+    </section>
+  );
+}
+
+// Audience tags (facets.cultures), the default look per event and audience, and
+// the order looks appear in the create wizard (default first, then that order).
 function AdminAudiencesPage() {
   const { credential } = useAuth();
   const authHeader = useMemo(() => ({ headers: { Authorization: `Bearer ${credential}` } }), [credential]);
@@ -786,7 +851,7 @@ function AdminAudiencesPage() {
   const tagRows = (filterEvent.id === "other" ? templates.filter((t) => !eventCategories.includes(t.category)) : looksFor(filterEvent));
 
   return (
-    <AdminPageFrame eyebrow="Audiences" title="Audiences & defaults" description="Tag templates for the audiences they suit, and choose which look is pre-selected for each event. Visitors are matched to an audience from their browser's time zone and language; they see looks tagged for them first, then Universal ones, then the rest.">
+    <AdminPageFrame eyebrow="Audiences" title="Audiences & defaults" description="Tag templates for the audiences they suit, and choose which look is pre-selected for each event. Visitors are matched to an audience from their browser's time zone and language; their default look comes first, then the order you set below.">
       <section className="mt-6 rounded-3xl border border-[#ECD5E2] bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -821,6 +886,8 @@ function AdminAudiencesPage() {
         </div>
         <p className="mt-3 text-xs text-neutral-500">★ marks looks already tagged for that audience. Defaults that rely on photos (Poster, Story, Birthday Era, Golden Hour, Royal Blush, Emerald Nikah) ask the visitor for a photo.</p>
       </section>
+
+      <LookSequence events={config.events} templates={templates} setTemplates={setTemplates} authHeader={authHeader} />
 
       <section className="mt-6 rounded-3xl border border-[#ECD5E2] bg-white p-6">
         <h2 className="font-heading text-2xl font-extrabold text-[#32113A]">Audience tags</h2>

@@ -1402,6 +1402,10 @@ class TemplateAudiencesRequest(BaseModel):
     audiences: List[str]
 
 
+class TemplateOrderRequest(BaseModel):
+    ids: List[str]
+
+
 class CategoryFormRequest(BaseModel):
     name: str
     type: str = DEFAULT_CATEGORY_TYPE
@@ -3442,6 +3446,26 @@ async def admin_update_create_flow_config(req: CreateFlowConfigRequest, _: Googl
     else:
         await db.app_config.insert_one({"_id": "create_flow", "defaults": cleaned, "updated_at": now})
     return {"audiences": AUDIENCES, "events": CREATE_FLOW_EVENTS, "defaults": await load_create_flow_defaults()}
+
+
+@api_router.put("/admin/templates/order")
+async def admin_set_template_order(req: TemplateOrderRequest, _: GoogleUser = Depends(require_admin_user)):
+    """Set the display sequence: the listed templates get sortOrder 10, 20, 30… in that order.
+
+    Templates not listed keep their sortOrder, so one event's looks can be
+    reordered without touching another's.
+    """
+    ids = list(dict.fromkeys(i.strip() for i in req.ids if i and i.strip()))
+    if not ids:
+        raise HTTPException(status_code=400, detail="Give at least one template")
+    found = {doc["_id"] for doc in await db.templates.find({"_id": {"$in": ids}}).to_list(500)}
+    missing = [i for i in ids if i not in found]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Unknown template: {', '.join(missing)}")
+    now = datetime.now(timezone.utc).isoformat()
+    for index, template_id in enumerate(ids):
+        await db.templates.update_one({"_id": template_id}, {"$set": {"sortOrder": (index + 1) * 10, "updated_at": now}})
+    return {"order": [{"id": i, "sortOrder": (n + 1) * 10} for n, i in enumerate(ids)]}
 
 
 @api_router.put("/admin/templates/{template_id}/audiences")
