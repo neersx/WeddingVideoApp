@@ -567,6 +567,7 @@ function SiteFooter({ reloadDocument }) {
           <div className="mt-4 grid gap-2 text-sm text-white/70">
             <a href="/wedding-invitation-video-maker/" className="hover:text-white">Wedding invitation video maker</a>
             <a href="/wedding-invitation-video-templates/" className="hover:text-white">Wedding invitation video templates</a>
+            <a href="/ai-invitation-video-maker/" className="hover:text-white">AI invitation video maker</a>
             <a href="/engagement-invitation-video-maker/" className="hover:text-white">Engagement invitation video maker</a>
             <a href="/birthday-invitation-video-maker/" className="hover:text-white">Birthday invitation video maker</a>
             <a href="/save-the-date-video/" className="hover:text-white">Save the date video</a>

@@ -34,7 +34,7 @@ which was pulled for India and, for a shortlist, the US.
 | how to make wedding invitation video | 2,400 | needs a guide page (not built) |
 | 3D wedding invitation video templates free download | 2,400 | we have no true 3D, do not claim it |
 | engagement invitation video | 1,900 | KD 23, best easy win, page exists |
-| ai invitation video maker free | 1,600 | later: AI page |
+| ai invitation video maker free | 1,600 | KD 26, AI page built 2026-12-27 (see below) |
 | muslim wedding invitation video | 590 | KD 25, retarget the Nikah page here ("nikah" alone is 20) |
 
 Skip as standalone pages: haldi, mehndi, sangeet (about 20 a month or no data),
@@ -59,6 +59,36 @@ Actions, in order:
 6. Off-page: Pinterest ranks for these terms. Pin the template previews, and
    publish a few on YouTube with the page link. Links to the templates page
    matter more than more on-page changes here.
+
+## AI invitation video topic (Semrush topic opportunity, 2026-12-27, India)
+
+| Keyword | Searches/mo | KD | Owner page |
+|---|---|---|---|
+| ai invitation video maker free | 1,600 | 26 | /ai-invitation-video-maker/ |
+| ai wedding invitation video | 1,300 | 39 | /ai-invitation-video-maker/ |
+| ai wedding invitation video maker free | 720 | 27 | /ai-invitation-video-maker/ |
+| engagement invitation video with name editing free | 1,000 | 22 | engagement page, #names section |
+| free engagement invitation video template free download | 880 | 24 | engagement page |
+| engagement invitation card video | 170 | 23 | engagement page, ring section |
+| save the date template video | 390 | 27 | /save-the-date-video/ templates H2 |
+| save the date wedding video maker | 110 | 23 | /save-the-date-video/ intro |
+| e wedding invitation video | 170 | 29 | maker page |
+| wedding video creator online / online maker | 140 each | 42-46 | maker page copy only (intent is partly wedding films) |
+
+SERP (India top 10, pulled 2026-12-27) for both AI head terms: tool landing
+pages only (Canva, invideo, HeyGen, Higgsfield, PicLumen, Pictory, Morphic,
+Adobe, Simplified) plus Pinterest, Instagram, Play Store. Every competitor says
+"free" but none states the limits or the watermark; only Simplified is
+Indian-specific; Higgsfield and Morphic admit generated text can misspell
+names. The AI page leans on exactly those three gaps: honest free terms,
+Indian/Muslim multi-event weddings, names set as real text.
+
+Rules: the maker page keeps only a short "Or let AI make it" section linking to
+the AI page, so the two do not compete. The AI flow is wedding-only: do not
+claim standalone AI engagement or birthday videos, and do not claim Hindi or
+other non-Latin scripts until the video fonts support them. Prices on the AI
+page (Quick 60, Full 100 credits, 1 free watermarked video a day) come from
+/api/ai-videos/pricing; update the page if admin changes them.
 
 ## US is a different market
 
