@@ -2,7 +2,7 @@
 // The form needs JavaScript, so the static copy shows the email address only.
 // The help section comes from src/content/contact.json, shared with React.
 const { simplePage, esc, h1, h2, eyebrow, lede } = require("./simple-page");
-const { include, faq } = require("../src/content/contact.json");
+const { intro, include, faq } = require("../src/content/contact.json");
 
 module.exports = simplePage({
   path: "/contact",
@@ -22,6 +22,7 @@ module.exports = simplePage({
   </section>
   <section class="mx-auto max-w-7xl px-6 pb-20 lg:px-10">
     <h2 class="${h2}">${esc(include.title)}</h2>
+    <p class="mt-3 max-w-2xl text-neutral-600">${esc(intro)}</p>
     <ul class="mt-4 list-disc space-y-3 pl-5 text-neutral-600">${include.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     <h2 class="mt-12 ${h2}">${esc(faq.title)}</h2>
     ${faq.items.map(([q, a]) => `<details class="border-b border-[#ECD5E2] py-4"><summary class="font-semibold text-[#32113A]">${esc(q)}</summary><p class="mt-2 text-neutral-600">${esc(a)}</p></details>`).join("")}

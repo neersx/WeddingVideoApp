@@ -1133,6 +1133,7 @@ function ContactPage() {
         <section className="mx-auto grid max-w-7xl gap-10 px-6 pb-20 lg:grid-cols-2 lg:px-10">
           <div>
             <h2 className="font-heading text-3xl font-extrabold text-[#32113A]">{contactContent.include.title}</h2>
+            <p className="mt-3 leading-7 text-neutral-600">{contactContent.intro}</p>
             <ul className="mt-4 list-disc space-y-3 pl-5 leading-7 text-neutral-600">
               {contactContent.include.items.map((item) => <li key={item}>{item}</li>)}
             </ul>
