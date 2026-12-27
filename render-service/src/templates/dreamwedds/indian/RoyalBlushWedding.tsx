@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AbsoluteFill, Audio, Easing, Img, Sequence, continueRender, delayRender, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, cancelRender } from 'remotion';
-import { DreamWeddsWeddingProps, resolveDreamWeddsDetails } from '../types';
+import { DreamWeddsWeddingProps, mainEventWhen, resolveDreamWeddsDetails } from '../types';
 import {ClosingCard} from '../../ClosingCard';
 import {EventSchedule, schedulePageCount} from '../../EventSchedule';
 import {namedPhotoSlides} from '../../types';
@@ -518,7 +518,7 @@ function Invite() {
   const {props, data} = useWedding();
   const {colors, copy, fontFamily} = useStyle();
   const website = field(props, 'websiteUrl');
-  const when = props.schedule?.find(event => event.isMain)?.time || data.event.formattedDate || data.formattedDate || props.eventDate;
+  const when = mainEventWhen(props) || data.event.formattedDate || data.formattedDate || props.eventDate;
   const reveal = ease(useMotionFrame());
   return <AbsoluteFill style={{overflow: 'hidden', color: colors.text, fontFamily,
     background: `radial-gradient(ellipse at 12% 24%, ${colors.glow}55, transparent 62%), linear-gradient(145deg, ${colors.bg} 25%, ${colors.deep} 94%)`}}>

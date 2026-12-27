@@ -61,7 +61,19 @@ const formatWeddingDate = (value: string) => {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime())
     ? value
-    : new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(parsed);
+    : new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}/.test(value) ? 'UTC' : undefined}).format(parsed);
+};
+
+const HAS_DATE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d{4}|\d[/-]\d/i;
+
+/**
+ * The main event's date with its start time, or '' when no row is the main event.
+ * The create form sends only a clock time ("4:00 PM") for it; AI schedules send the date too.
+ */
+export const mainEventWhen = (props: WeddingProps): string => {
+  const time = props.schedule?.find(event => event.isMain)?.time?.trim();
+  if (!time) return '';
+  return HAS_DATE.test(time) ? time : [formatWeddingDate(props.eventDate), time].filter(Boolean).join(' · ');
 };
 
 export const defaultDreamWeddsProps: DreamWeddsWeddingProps = {
@@ -91,7 +103,8 @@ export const resolveDreamWeddsDetails = (props: DreamWeddsWeddingProps): DreamWe
         ...fallbackDetails.event,
         title: eventTitle,
         date: props.eventDate,
-        formattedDate: props.schedule?.[0]?.time || formatWeddingDate(props.eventDate),
+        // Never another function's row: a Mehndi date must not pass for the wedding date.
+        formattedDate: mainEventWhen(props) || formatWeddingDate(props.eventDate),
         imageUrl: photos[3] || photos[0],
         venue: props.venue.name,
         city: props.venue.city,

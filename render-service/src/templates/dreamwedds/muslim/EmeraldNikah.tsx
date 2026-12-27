@@ -3,6 +3,7 @@ import {AbsoluteFill, Audio, Img, Sequence, interpolate, random, spring, staticF
 import {loadFont as loadCormorant} from '@remotion/google-fonts/CormorantGaramond';
 import {loadFont as loadMontserrat} from '@remotion/google-fonts/Montserrat';
 import {DreamWeddsWeddingProps, resolveDreamWeddsDetails} from '../types';
+import {emeraldTimeline} from './emeraldTimeline';
 
 const {fontFamily: serif} = loadCormorant();
 const {fontFamily: sans} = loadMontserrat();
@@ -114,7 +115,9 @@ const CouplePhotoScene: React.FC<DreamWeddsWeddingProps & {photo?: string}> = ({
 
 const EventScene: React.FC<DreamWeddsWeddingProps> = (props) => {
   const data = resolveDreamWeddsDetails(props);
-  const title = data.event.title || 'Nikah Ceremony';
+  // Videos made on InvitaVideos carry no event title, only DreamWedds ones do.
+  const named = Boolean(props.dreamwedds || props.fields?.dreamwedds || props.fields?.eventTitle);
+  const title = (named && data.event.title) || 'Nikah Ceremony';
   const date = data.event.formattedDate || data.formattedDate || props.eventDate;
   const venue = data.event.venue || props.venue.name || 'Venue to be announced';
   const city = data.event.city || props.venue.city;
@@ -160,26 +163,22 @@ export const EmeraldNikah: React.FC<DreamWeddsWeddingProps> = (props) => {
   const {durationInFrames, fps} = useVideoConfig();
   const frame = useCurrentFrame();
   const photos = uniquePhotos(props);
-  const couplePhoto = photos[0];
-  const maxGalleryScreens = Math.max(0, Math.floor((durationInFrames / fps - 30) / 4));
-  const galleryPhotos = photos.slice(1, 1 + maxGalleryScreens);
-  const openingDuration = Math.round(6 * fps);
-  const coupleDuration = Math.round(8 * fps);
-  const eventDuration = Math.round(8 * fps);
-  const galleryDuration = Math.round(4 * fps);
-  const galleryTotal = galleryPhotos.length * galleryDuration;
-  const closingFrom = openingDuration + coupleDuration + eventDuration + galleryTotal;
-  const closingDuration = Math.max(Math.round(4 * fps), durationInFrames - closingFrom);
+  // The first photo is on the couple screen and the last on the closing one.
+  const middle = photos.slice(1, -1);
+  const plan = emeraldTimeline(durationInFrames, fps, middle.length);
+  const galleryPhotos = middle.slice(0, plan.galleryCount);
+  const eventFrom = plan.opening + plan.couple;
+  const galleryFrom = eventFrom + plan.event;
+  const closingFrom = galleryFrom + plan.gallery * galleryPhotos.length;
   const volume = interpolate(frame, [0, fps, durationInFrames - fps * 2, durationInFrames], [0, .82, .82, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return <AbsoluteFill style={{background: C.deep}}>
     {props.musicUrl ? <Audio src={props.musicUrl} volume={volume} /> : null}
-    <Sequence from={0} durationInFrames={openingDuration}><FadeScene duration={openingDuration}><OpeningScene {...props} /></FadeScene></Sequence>
-    <Sequence from={openingDuration} durationInFrames={coupleDuration}><FadeScene duration={coupleDuration}><CouplePhotoScene {...props} photo={couplePhoto} /></FadeScene></Sequence>
-    <Sequence from={openingDuration + coupleDuration} durationInFrames={eventDuration}><FadeScene duration={eventDuration}><EventScene {...props} /></FadeScene></Sequence>
-    {galleryPhotos.map((src, index) => {
-      const from = openingDuration + coupleDuration + eventDuration + index * galleryDuration;
-      return <Sequence key={`${src}-${index}`} from={from} durationInFrames={galleryDuration}><FadeScene duration={galleryDuration}><GalleryScene src={src} index={index} /></FadeScene></Sequence>;
-    })}
-    <Sequence from={closingFrom} durationInFrames={closingDuration}><FadeScene duration={closingDuration}><ClosingScene {...props} photo={photos.at(-1)} /></FadeScene></Sequence>
+    <Sequence from={0} durationInFrames={plan.opening}><FadeScene duration={plan.opening}><OpeningScene {...props} /></FadeScene></Sequence>
+    <Sequence from={plan.opening} durationInFrames={plan.couple}><FadeScene duration={plan.couple}><CouplePhotoScene {...props} photo={photos[0]} /></FadeScene></Sequence>
+    <Sequence from={eventFrom} durationInFrames={plan.event}><FadeScene duration={plan.event}><EventScene {...props} /></FadeScene></Sequence>
+    {galleryPhotos.map((src, index) => (
+      <Sequence key={`${src}-${index}`} from={galleryFrom + index * plan.gallery} durationInFrames={plan.gallery}><FadeScene duration={plan.gallery}><GalleryScene src={src} index={index} /></FadeScene></Sequence>
+    ))}
+    {plan.closing > 0 ? <Sequence from={closingFrom} durationInFrames={plan.closing}><FadeScene duration={plan.closing}><ClosingScene {...props} photo={photos.at(-1)} /></FadeScene></Sequence> : null}
   </AbsoluteFill>;
 };
