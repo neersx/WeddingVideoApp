@@ -1,12 +1,7 @@
 User-agent: *
 Disallow: /admin
-# App screens, not content: they all serve the same app shell, so crawlers that
-# don't run JavaScript see them as duplicates of the homepage. /create-video
-# also covers every ?template= and ?event= link from the landing pages.
-Disallow: /login
-Disallow: /create-video
-Disallow: /create/
-Disallow: /my-downloads
-Disallow: /my-orders
+# App screens (/login, /create-video, /create/ai, /my-downloads, /my-orders)
+# stay crawlable on purpose: nginx sends them "X-Robots-Tag: noindex", and a
+# crawler blocked here could never read that header.
 
 Sitemap: https://invitavideos.com/sitemap.xml
