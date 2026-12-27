@@ -32,6 +32,7 @@ import axios from "axios";
 import { guessCountry } from "@/lib/country";
 import { HomePricingSection } from "@/components/Pricing";
 import HomeHero from "@/components/HomeHero";
+import privacyContent from "@/content/privacy.json";
 import "@/App.css";
 import {
   Dialog,
@@ -1100,69 +1101,8 @@ function ContactPage() {
   );
 }
 
-const privacySections = [
-  {
-    title: "Information we collect",
-    body: [
-      "Account details — when you sign in with Google, we receive your name, email address and profile picture from your Google account. We never see or store your Google password.",
-      "Event details you provide — names, event dates, venue, city, event schedule and personal messages you enter while creating an invitation video.",
-      "Photos you upload — the photos you choose to include in your invitation video are uploaded to our servers so they can be rendered into your video.",
-      "Rendered videos — the finished invitation videos created from your details and photos.",
-      "Basic usage information — such as render job status and timestamps, used to operate the service and diagnose problems.",
-    ],
-  },
-  {
-    title: "How we use your information",
-    body: [
-      "To create your invitation videos — your details, photos and music selection are used solely to render the video you requested.",
-      "To operate your account — your Google email identifies your account and the videos you have created.",
-      "To support you — if you contact us, we use your message and email address to respond.",
-      "We do not sell your personal information, and we do not use your photos or event details for advertising.",
-    ],
-  },
-  {
-    title: "Photos and videos",
-    body: [
-      "Photos are uploaded only when you choose them for a video, and they are used only to render that video.",
-      "Your rendered videos are stored so you can preview, download and share them.",
-      "You may request deletion of your uploaded photos and rendered videos at any time by contacting us.",
-    ],
-  },
-  {
-    title: "Sharing",
-    body: [
-      "We do not share your personal information with third parties for their own marketing.",
-      "Google Sign-In is provided by Google and is subject to Google's own privacy policy.",
-      "Videos are shared only when you choose to share them — through the share options on our website or mobile apps.",
-    ],
-  },
-  {
-    title: "Data retention and deletion",
-    body: [
-      "We keep your account details, photos and videos while your account is active so your creations remain available to you.",
-      "To delete your data — including your account, uploaded photos and rendered videos — email us at info@invitavideos.com and we will remove it within 30 days.",
-    ],
-  },
-  {
-    title: "Security",
-    body: [
-      "All communication between your device and our servers is encrypted using HTTPS.",
-      "Access to stored data is limited to what is needed to operate the service.",
-    ],
-  },
-  {
-    title: "Children's privacy",
-    body: [
-      "Invita Videos is not directed at children under 13, and we do not knowingly collect personal information from children. If you believe a child has provided us information, contact us and we will delete it.",
-    ],
-  },
-  {
-    title: "Changes to this policy",
-    body: [
-      "If we make meaningful changes to this policy, we will update this page and revise the date shown above. Continued use of the service after changes take effect means you accept the updated policy.",
-    ],
-  },
-];
+// Shared with the prebuilt static page (route-pages/privacy.js).
+const privacySections = privacyContent.sections;
 
 function PrivacyPage() {
   return (
@@ -1180,7 +1120,7 @@ function PrivacyPage() {
             <p className="mt-6 max-w-2xl text-lg leading-8 text-neutral-600">
               This policy explains what information Invita Videos collects, how we use it, and the choices you have. It applies to our website at invitavideos.com and our iOS and Android apps.
             </p>
-            <p className="mt-4 text-sm font-semibold text-neutral-400">Last updated: 16 July 2026</p>
+            <p className="mt-4 text-sm font-semibold text-neutral-400">Last updated: {privacyContent.lastUpdated}</p>
           </div>
         </section>
 

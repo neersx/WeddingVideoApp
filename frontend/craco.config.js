@@ -28,7 +28,7 @@ checkPreviewLinks();
 // App routes that also get their own prebuilt HTML (title, description,
 // structured data and a static copy of the page) for search engines and link
 // previews. Each is public/index.html with that route's head and <main>.
-const routePages = [require("./route-pages/pricing")];
+const routePages = ["pricing", "about", "contact", "privacy"].map((name) => require(`./route-pages/${name}`));
 
 function renderRoutePage(spec) {
   const canonical = `https://invitavideos.com${spec.path}`;

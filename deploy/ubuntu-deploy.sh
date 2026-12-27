@@ -239,9 +239,11 @@ server {
         try_files \$uri =404;
     }
 
-    # Public React routes.
-    location ~ ^/(about|contact|privacy)/?\$ {
-        try_files \$uri /index.html;
+    # Public React routes with their own prebuilt HTML (title, canonical,
+    # structured data and a static copy of the page; see frontend/route-pages).
+    # Without it, crawlers get the homepage's HTML here and flag duplicates.
+    location ~ ^/(pricing|about|contact|privacy)/?\$ {
+        try_files /\$1/index.html /index.html;
     }
 
     # Sign-in-gated, account and admin React routes: served, but kept out of search.
