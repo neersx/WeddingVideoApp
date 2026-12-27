@@ -464,6 +464,8 @@ function PageMeta() {
     } else if (canonical) {
       canonical.remove();
     }
+    // public/index.html carries the homepage's country versions; no other route has them.
+    if (normalizedPath !== "/") document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((link) => link.remove());
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [pathname]);
 
@@ -586,7 +588,11 @@ function SiteFooter({ reloadDocument }) {
           </a>
         </div>
       </div>
-      <div className="border-t border-white/10 px-6 py-5 text-center text-xs text-white/45">
+      <nav aria-label="Country" className="flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-white/10 px-6 pt-5 text-sm text-white/70">
+        <a href="/" className="hover:text-white">India</a>
+        <a href="/us/" className="hover:text-white">United States</a>
+      </nav>
+      <div className="px-6 py-5 text-center text-xs text-white/45">
         © {new Date().getFullYear()} Invita Videos. Made for celebrations worth remembering.
       </div>
     </footer>

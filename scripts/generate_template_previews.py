@@ -52,7 +52,7 @@ PHOTOS_DIR = ROOT / "render-service" / "preview-assets" / "photos-us-uk"
 NEEDS_PHOTO = {"poster", "story", "birthday-era-v1", "golden-hour", "dreamwedds-royal-blush", "dreamwedds-emerald-nikah"}
 OUT_DIR = ROOT / "frontend" / "public" / "previews"
 MANIFEST = ROOT / "frontend" / "src" / "templatePreviews.json"
-STATIC_PAGES = [ROOT / "frontend" / "public" / "index.html", *sorted((ROOT / "frontend" / "landing-pages").glob("*.html"))]
+STATIC_PAGES = [ROOT / "frontend" / "public" / "index.html", *sorted((ROOT / "frontend" / "landing-pages").rglob("*.html"))]
 CATEGORIES = {"Wedding", "DreamWedds", "Engagement", "Birthday"}
 AUTH = {"Authorization": "Bearer preview"}
 

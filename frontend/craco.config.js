@@ -3,9 +3,13 @@ const path = require("path");
 const fs = require("fs");
 require("dotenv").config();
 const landingPagesDir = path.resolve(__dirname, "landing-pages");
-const landingPages = fs.readdirSync(landingPagesDir)
+// Includes the country folders: us/index.html is served at /us/ and
+// us/indian-wedding-invitations.html at /us/indian-wedding-invitations/.
+const listFiles = (dir, prefix = "") => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap((entry) => (entry.isDirectory() ? listFiles(path.join(dir, entry.name), `${prefix}${entry.name}/`) : [`${prefix}${entry.name}`]));
+const landingPages = listFiles(landingPagesDir)
   .filter((file) => file.endsWith(".html"))
-  .map((file) => ({ file, slug: path.basename(file, ".html") }));
+  .map((file) => ({ file, slug: file.replace(/(\/index)?\.html$/, "") }));
 
 // Preview file names carry a content hash, so a static page that still links to
 // an old one shows a broken video. Fail the build (warn in dev) when that happens.
@@ -24,6 +28,35 @@ function checkPreviewLinks() {
   console.warn(message);
 }
 checkPreviewLinks();
+
+// hreflang only counts when every page in a group lists the same set of
+// versions, itself included. Fail the build (warn in dev) when they drift apart.
+function checkHreflang() {
+  const site = "https://invitavideos.com";
+  const alternates = (file) => {
+    const html = fs.readFileSync(file, "utf8");
+    return Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => [m[1], m[2]]));
+  };
+  const pages = new Map([[`${site}/`, alternates(path.resolve(__dirname, "public/index.html"))]]);
+  for (const { file, slug } of landingPages) pages.set(`${site}/${slug}/`, alternates(path.join(landingPagesDir, file)));
+  const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+  const problems = [];
+  for (const [url, langs] of pages) {
+    const targets = Object.values(langs);
+    if (!targets.length) continue;
+    if (!targets.includes(url)) problems.push(`  ${url} does not list itself`);
+    if (!langs["x-default"]) problems.push(`  ${url} has no x-default`);
+    for (const target of new Set(targets)) {
+      if (!pages.has(target)) problems.push(`  ${url} points to a missing page: ${target}`);
+      else if (!same(langs, pages.get(target))) problems.push(`  ${url} and ${target} list different versions`);
+    }
+  }
+  if (!problems.length) return;
+  const message = `hreflang tags are inconsistent:\n${problems.join("\n")}`;
+  if (process.env.NODE_ENV === "production") throw new Error(message);
+  console.warn(message);
+}
+checkHreflang();
 
 // App routes that also get their own prebuilt HTML (title, description,
 // structured data and a static copy of the page) for search engines and link
@@ -45,6 +78,8 @@ function renderRoutePage(spec) {
   html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "");
   html = html.replace("</head>", () => `  <link rel="canonical" href="${canonical}" />\n    <script type="application/ld+json" data-static-route="${spec.path}">${JSON.stringify(spec.jsonLd)}</script>\n  </head>`);
   html = html.replace(/<main>[\s\S]*<\/main>/, () => spec.main);
+  // The hreflang tags are the homepage's too; these routes have one version.
+  html = html.replace(/\s*<link rel="alternate" hreflang=[^>]*>/g, "");
   // Highlight the route's own link in the static header instead of Home.
   html = html.replace('<a href="/" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">', '<a href="/" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">');
   html = html.replace(`<a href="${spec.path}" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">`, `<a href="${spec.path}" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">`);

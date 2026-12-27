@@ -158,6 +158,35 @@ it is winnable. Realistic plan:
 4. High CPCs mean paid search is also an option for "digital save the date".
    Test with a small budget before relying on organic.
 
+## International setup (2026-12-27): India and US
+
+One domain. Existing URLs did not move: they are the India/default versions.
+/us/ holds only pages with US demand, written for US couples. Do not clone India
+pages into it.
+
+| Group | en-IN and x-default | en-US |
+|---|---|---|
+| Home | / | /us/ |
+| Wedding invitations | /wedding-invitation-video-maker/ | /us/digital-wedding-invitations/ |
+| Indian weddings | /indian-wedding-invitation-video/ | /us/indian-wedding-invitations/ |
+
+/save-the-date-video/ is the US save-the-date page. It has one version, so no
+hreflang tags.
+
+US demand (Semrush, 2026-12-27, searches/mo and KD): digital wedding invitations
+3,600 (33), digital save the dates 2,400 (26), digital save the date 1,900 (18),
+Indian wedding invitations 1,300 (26). Next candidate: engagement party
+invitations 2,900 (27).
+
+UK: skipped on 2026-12-27 to focus on the US and India. If it is picked up later,
+the best openings were evening wedding invitations 590 (8), digital save the
+date 590 (18) and digital wedding invitations 1,300 (33). It would also need GBP
+checkout and day-first dates.
+
+Rules: every page in a group carries the same hreflang tags (the build fails if
+not). No redirects by IP: Google crawls mostly from the US and would miss the
+India pages.
+
 ## Measurement
 
 - Google Analytics events are in place (view_item_list, select_item,
