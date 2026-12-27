@@ -90,39 +90,18 @@
     }, { once: true });
     </script>
     <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
       {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Organization",
-            "name": "Invita Videos",
-            "url": "https://invitavideos.com/",
-            "logo": "https://invitavideos.com/images/ivlogo-header.webp"
-          },
-          {
-            "@type": "WebApplication",
-            "name": "Invita Videos",
-            "url": "https://invitavideos.com/",
-            "applicationCategory": "MultimediaApplication",
-            "operatingSystem": "Web",
-            "offers": {
-              "@type": "AggregateOffer",
-              "lowPrice": "100",
-              "highPrice": "1000",
-              "priceCurrency": "INR",
-              "offerCount": "3",
-              "url": "https://invitavideos.com/pricing",
-              "description": "Start with 100 free credits. Credit packs from ₹100; a 10-second video costs 20 credits."
-            },
-            "description": "Make video invitations for weddings, engagements, and birthdays with customizable templates, or create one with AI. Start with 100 free credits.",
-            "publisher": {
-              "@type": "Organization",
-              "name": "Invita Videos"
-            }
-          }
-        ]
+        "@type": "Organization",
+        "name": "Invita Videos",
+        "url": "https://invitavideos.com/",
+        "logo": "https://invitavideos.com/images/ivlogo-header.webp"
       }
-    </script>
+    ]
+  }
+  </script>
 
     <title>Video Invitation Maker | Invita Videos</title>
   </head>
@@ -179,6 +158,32 @@
               </div>
             </div>
           </section>
+          <!-- Static copy of the rest of LandingPage in src/App.js (serviceCards, how it
+               works, mission and vision) for crawlers that skip JavaScript. Keep in step. -->
+          <section class="mx-auto max-w-7xl px-6 py-12 lg:px-10">
+            <h2 class="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Everything you need to invite with feeling.</h2>
+            <p class="mt-2 text-neutral-600">Invita Videos turns the practical details of your celebration into an invitation people will want to watch twice.</p>
+            <div class="mt-6 grid gap-6 md:grid-cols-3">
+              <article><h3 class="font-semibold text-[#32113A]">Beautiful templates</h3><p class="mt-2 text-neutral-600">Choose from modern, traditional, floral, royal and culturally inspired invitation video designs.</p></article>
+              <article><h3 class="font-semibold text-[#32113A]">Easy personalisation</h3><p class="mt-2 text-neutral-600">Add the couple's names, wedding dates, venues, event schedules, messages and photographs.</p></article>
+              <article><h3 class="font-semibold text-[#32113A]">Videos created in minutes</h3><p class="mt-2 text-neutral-600">No complicated editing tools or technical skills are required to create your invitation.</p></article>
+              <article><h3 class="font-semibold text-[#32113A]">Music included</h3><p class="mt-2 text-neutral-600">Each invitation video includes music selected to complement the design you choose.</p></article>
+              <article><h3 class="font-semibold text-[#32113A]">Perfect for every celebration</h3><p class="mt-2 text-neutral-600">Create videos for weddings, engagements, save-the-dates, receptions and other ceremonies.</p></article>
+              <article><h3 class="font-semibold text-[#32113A]">Start free</h3><p class="mt-2 text-neutral-600">New accounts get 100 free credits, and you only pay for the videos you make. No subscription.</p></article>
+            </div>
+          </section>
+          <section class="mx-auto max-w-7xl px-6 py-12 lg:px-10">
+            <h2 class="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">From your details to their screens.</h2>
+            <ol class="mt-6 grid gap-6 md:grid-cols-3">
+              <li><h3 class="font-semibold text-[#32113A]">Choose your style</h3><p class="mt-2 text-neutral-600">Start with a wedding video template that feels like your celebration.</p></li>
+              <li><h3 class="font-semibold text-[#32113A]">Make it yours</h3><p class="mt-2 text-neutral-600">Add your names, date, venue, schedule, message, photos and music.</p></li>
+              <li><h3 class="font-semibold text-[#32113A]">Create and share</h3><p class="mt-2 text-neutral-600">Render your invitation and share the finished video with family and friends.</p></li>
+            </ol>
+          </section>
+          <section class="mx-auto grid max-w-7xl gap-6 px-6 py-12 md:grid-cols-2 lg:px-10">
+            <article><h2 class="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Our mission</h2><p class="mt-2 text-neutral-600">To make beautiful digital wedding invitations accessible to every couple. We simplify the entire process so you can create elegant invitation videos quickly and share them instantly with friends and family.</p></article>
+            <article><h2 class="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Our vision</h2><p class="mt-2 text-neutral-600">To become the easiest and most loved platform for creating digital invitations. We keep adding new templates, regional styles, languages, music and personalisation options so every couple can create an invitation that feels uniquely theirs.</p></article>
+          </section>
           <nav class="mx-auto flex max-w-7xl flex-wrap justify-center gap-x-6 gap-y-2 px-6 pb-8 text-sm text-[#852453]" aria-label="Invitation video makers">
             <a href="/wedding-invitation-video-maker/">Wedding invitation video maker</a>
             <a href="/wedding-invitation-video-templates/">Wedding invitation video templates</a>
@@ -186,6 +191,13 @@
             <a href="/save-the-date-video/">Save the date video</a>
             <a href="/engagement-invitation-video-maker/">Engagement invitation video maker</a>
             <a href="/birthday-invitation-video-maker/">Birthday invitation video maker</a>
+            <a href="/free-save-the-date-video/">Free save the date video</a>
+            <a href="/indian-wedding-invitation-video/">Indian wedding invitation video</a>
+            <a href="/nikah-invitation-video/">Nikah invitation video</a>
+            <a href="/pricing">Pricing</a>
+            <a href="/about">About us</a>
+            <a href="/contact">Contact us</a>
+            <a href="/privacy">Privacy policy</a>
           </nav>
         </main>
       </div>

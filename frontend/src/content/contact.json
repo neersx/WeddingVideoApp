@@ -1,0 +1,20 @@
+{
+  "include": {
+    "title": "To help us answer faster",
+    "items": [
+      "The Google email address you sign in with.",
+      "The template you used, or say if you made the video with AI.",
+      "For a video that failed or looks wrong: roughly when you made it, and what you expected to see.",
+      "For a payment question: the date and the credit pack you bought, from My Orders."
+    ]
+  },
+  "faq": {
+    "title": "Quick answers",
+    "items": [
+      ["How long can I download my video?", "The file is kept for 10 days after it’s made. Save it to your phone or computer to keep it."],
+      ["A video failed. Did I lose my credits?", "No. If a video fails, its credits are returned to your account automatically."],
+      ["How do I delete my data?", "Email us from the address you sign in with. We remove your account, photos and videos within 30 days."],
+      ["What does a video cost?", "New accounts get 100 free credits, and each video costs credits by its length. See the pricing page for the full list."]
+    ]
+  }
+}

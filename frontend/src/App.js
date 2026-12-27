@@ -33,6 +33,8 @@ import { guessCountry } from "@/lib/country";
 import { HomePricingSection } from "@/components/Pricing";
 import HomeHero from "@/components/HomeHero";
 import privacyContent from "@/content/privacy.json";
+import aboutContent from "@/content/about.json";
+import contactContent from "@/content/contact.json";
 import "@/App.css";
 import {
   Dialog,
@@ -789,6 +791,37 @@ function AboutPage() {
           </div>
         </section>
 
+        {/* Shared with the prebuilt static page (route-pages/about.js). */}
+        <section className="px-6 py-16 lg:px-10 lg:py-24">
+          <div className="mx-auto max-w-7xl">
+            <div className="max-w-2xl">
+              <div className="section-label text-[#9B256D]">{aboutContent.makes.label}</div>
+              <h2 className="mt-3 font-heading text-4xl font-extrabold text-[#32113A]">{aboutContent.makes.title}</h2>
+            </div>
+            <div className="mt-10 grid gap-5 md:grid-cols-3">
+              {aboutContent.makes.items.map(([title, copy, href]) => (
+                <article key={title} className="rounded-3xl border border-[#ECD5E2] bg-white p-7">
+                  {/* Plain <a>: these are static pages served by nginx, not React routes. */}
+                  <h3 className="font-heading text-2xl font-extrabold text-[#32113A]"><a href={href} className="hover:text-[#AE1A70]">{title}</a></h3>
+                  <p className="mt-3 leading-7 text-neutral-600">{copy}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-14 grid gap-10 md:grid-cols-2">
+              <div>
+                <h2 className="font-heading text-3xl font-extrabold text-[#32113A]">{aboutContent.how.title}</h2>
+                <ol className="mt-4 list-decimal space-y-3 pl-5 leading-7 text-neutral-600">
+                  {aboutContent.how.steps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+              </div>
+              <div>
+                <h2 className="font-heading text-3xl font-extrabold text-[#32113A]">{aboutContent.cost.title}</h2>
+                <p className="mt-4 leading-7 text-neutral-600">{aboutContent.cost.copy} <Link to="/pricing" className="font-semibold text-[#AE1A70] underline">See pricing</Link></p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="px-6 py-16 text-center lg:px-10 lg:py-24">
           <h2 className="font-heading text-4xl font-extrabold text-[#32113A]">Ready to tell your story?</h2>
           <Link to="/create-video" className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#32113A] px-6 py-3.5 font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#52184D]">
@@ -1096,6 +1129,25 @@ function ContactPage() {
             </button>
           </form>
         </div>
+        {/* Shared with the prebuilt static page (route-pages/contact.js). */}
+        <section className="mx-auto grid max-w-7xl gap-10 px-6 pb-20 lg:grid-cols-2 lg:px-10">
+          <div>
+            <h2 className="font-heading text-3xl font-extrabold text-[#32113A]">{contactContent.include.title}</h2>
+            <ul className="mt-4 list-disc space-y-3 pl-5 leading-7 text-neutral-600">
+              {contactContent.include.items.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+          <div>
+            <h2 className="font-heading text-3xl font-extrabold text-[#32113A]">{contactContent.faq.title}</h2>
+            {contactContent.faq.items.map(([q, a]) => (
+              <details key={q} className="border-b border-[#ECD5E2] py-4">
+                <summary className="cursor-pointer font-semibold text-[#32113A]">{q}</summary>
+                <p className="mt-2 leading-7 text-neutral-600">{a}</p>
+              </details>
+            ))}
+            <p className="mt-4 text-neutral-600"><Link to="/pricing" className="font-semibold text-[#AE1A70] underline">See pricing</Link> · <Link to="/privacy" className="font-semibold text-[#AE1A70] underline">Privacy policy</Link></p>
+          </div>
+        </section>
       </main>
     </MarketingLayout>
   );

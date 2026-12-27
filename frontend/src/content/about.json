@@ -1,0 +1,26 @@
+{
+  "makes": {
+    "label": "What you can make",
+    "title": "Invitation videos for every part of the celebration.",
+    "items": [
+      ["Wedding invitations", "Animated wedding invitation videos with your names, date, venue, event schedule, photos and music.", "/wedding-invitation-video-maker/"],
+      ["Save the dates", "Boarding pass, text message and newspaper save the dates that work without photos.", "/save-the-date-video/"],
+      ["Engagements and ring ceremonies", "Ring Reveal, Velvet Ring and Engagement Glow, for a ring ceremony, sagai, roka or engagement party.", "/engagement-invitation-video-maker/"],
+      ["Indian and Nikah weddings", "Designs for Haldi, Mehndi, Sangeet, Nikah, Walima and reception, with every event in one video.", "/indian-wedding-invitation-video/"],
+      ["Birthday parties", "Birthday invitation videos with the party date, time, venue and your photos.", "/birthday-invitation-video-maker/"],
+      ["Made with AI", "Type your names, date and venue, and AI picks the design, music and wording. Your names stay exactly as typed.", "/ai-invitation-video-maker/"]
+    ]
+  },
+  "how": {
+    "title": "How it works",
+    "steps": [
+      "Pick a template, or let AI choose one for you.",
+      "Add your names, date, venue, photos and music. Nothing to install and no video editing.",
+      "We render the video on our servers. Download a vertical 1080 × 1920 MP4 and send it on WhatsApp, by text or on Instagram."
+    ]
+  },
+  "cost": {
+    "title": "What it costs",
+    "copy": "New accounts get 100 free credits. After that you pay per video by its length, with credit packs from ₹100. There is no subscription, credits never expire, and you can make one video a day for free with a watermark."
+  }
+}

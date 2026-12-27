@@ -19,7 +19,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,800&amp;display=swap" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="/landing.css?v=20261203-chrome">
+  <link rel="stylesheet" href="/landing.css?v=20261227">
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-PRGR261S06"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -41,33 +41,105 @@
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "WebApplication",
-        "name": "Invita Videos AI Invitation Video Maker",
-        "url": "https://invitavideos.com/ai-invitation-video-maker/",
-        "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Web",
-        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR", "url": "https://invitavideos.com/pricing", "description": "One free watermarked AI video a day. New accounts get 100 free credits: a Quick AI video costs 60 credits and a Full AI video 100."}
-      },
-      {
         "@type": "BreadcrumbList",
         "itemListElement": [
-          {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://invitavideos.com/"},
-          {"@type": "ListItem", "position": 2, "name": "AI Invitation Video Maker", "item": "https://invitavideos.com/ai-invitation-video-maker/"}
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://invitavideos.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "AI Invitation Video Maker",
+            "item": "https://invitavideos.com/ai-invitation-video-maker/"
+          }
         ]
       },
       {
         "@type": "FAQPage",
         "mainEntity": [
-          {"@type": "Question", "name": "Is the AI invitation video maker free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, in two ways. You can make one Quick AI video a day for free with a watermark. New accounts also get 100 free credits, enough for one Quick AI video (60 credits) or one Full AI video (100 credits) with no watermark. The price is always shown before you create."}},
-          {"@type": "Question", "name": "Does the free AI video have a watermark?", "acceptedAnswer": {"@type": "Answer", "text": "The free daily video does. You can watch it, and remove the watermark later for the Quick video price of 60 credits. A video made with credits never has a watermark."}},
-          {"@type": "Question", "name": "Will the AI change or misspell our names?", "acceptedAnswer": {"@type": "Answer", "text": "No. The AI chooses the design, music and invitation wording, but your names, dates and venues are placed into the video exactly as you type them. They are never generated as part of the picture, so they come out spelled correctly."}},
-          {"@type": "Question", "name": "Can I edit the video after the AI makes it?", "acceptedAnswer": {"@type": "Answer", "text": "You can't edit an AI video scene by scene. Change your details or your note to the AI and make another one; each new video costs its usual credits. For full control over every field, start from a template instead."}},
-          {"@type": "Question", "name": "Can I use my own photos?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. A Quick video takes one photo. A Full video takes up to four couple photos and one photo for each event. Photos are optional: without them, the AI uses a designed background for each event."}},
-          {"@type": "Question", "name": "Does it work for Indian and Muslim weddings?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Choose your culture, such as Hindu, Sikh, Muslim, Punjabi, Gujarati, Tamil, Telugu, Bengali or Marathi, and add events such as Haldi, Mehndi, Sangeet, Nikah, Walima and Reception. The AI uses this to choose the look, music and wording."}},
-          {"@type": "Question", "name": "Can I make an engagement invitation video with AI?", "acceptedAnswer": {"@type": "Answer", "text": "The AI maker is built for weddings. You can add an engagement or ring ceremony as one of your events in a Full video. For an engagement-only invitation, use an engagement template, where you edit the names, date and venue yourself."}},
-          {"@type": "Question", "name": "Which languages can the invitation be in?", "acceptedAnswer": {"@type": "Answer", "text": "English, Spanish, French, Portuguese, German or Italian. Hindi, Urdu and other non-Latin scripts are not supported yet."}},
-          {"@type": "Question", "name": "Does it collect RSVPs?", "acceptedAnswer": {"@type": "Answer", "text": "No. Send your RSVP link or phone number in the WhatsApp message alongside the video."}},
-          {"@type": "Question", "name": "How long does it take?", "acceptedAnswer": {"@type": "Answer", "text": "A Quick video is usually ready in about a minute. A Full video takes longer because it has more scenes. You download a vertical MP4 when it is ready."}}
+          {
+            "@type": "Question",
+            "name": "Is the AI invitation video maker free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes, in two ways. You can make one Quick AI video a day for free with a watermark. New accounts also get 100 free credits, enough for one Quick AI video (60 credits) or one Full AI video (100 credits) with no watermark. The price is always shown before you create."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does the free AI video have a watermark?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The free daily video does. You can watch it, and remove the watermark later for the Quick video price of 60 credits. A video made with credits never has a watermark."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Will the AI change or misspell our names?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The AI chooses the design, music and invitation wording, but your names, dates and venues are placed into the video exactly as you type them. They are never generated as part of the picture, so they come out spelled correctly."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I edit the video after the AI makes it?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "You can't edit an AI video scene by scene. Change your details or your note to the AI and make another one; each new video costs its usual credits. For full control over every field, start from a template instead."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use my own photos?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. A Quick video takes one photo. A Full video takes up to four couple photos and one photo for each event. Photos are optional: without them, the AI uses a designed background for each event."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work for Indian and Muslim weddings?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Choose your culture, such as Hindu, Sikh, Muslim, Punjabi, Gujarati, Tamil, Telugu, Bengali or Marathi, and add events such as Haldi, Mehndi, Sangeet, Nikah, Walima and Reception. The AI uses this to choose the look, music and wording."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I make an engagement invitation video with AI?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The AI maker is built for weddings. You can add an engagement or ring ceremony as one of your events in a Full video. For an engagement-only invitation, use an engagement template, where you edit the names, date and venue yourself."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which languages can the invitation be in?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "English, Spanish, French, Portuguese, German or Italian. Hindi, Urdu and other non-Latin scripts are not supported yet."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it collect RSVPs?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Send your RSVP link or phone number in the WhatsApp message alongside the video."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How long does it take?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A Quick video is usually ready in about a minute. A Full video takes longer because it has more scenes. You download a vertical MP4 when it is ready."
+            }
+          }
         ]
       }
     ]
@@ -176,7 +248,10 @@
       <a class="button" href="/create/ai" data-create="ai">Create my AI invitation video</a>
     </section>
   </main>
-  <div id="landing-footer"></div>
+  <div id="landing-footer">
+    <!-- Plain links for crawlers that skip JavaScript; src/index.js clears this before the app footer renders. -->
+    <nav class="static-footer" aria-label="Site pages"><a href="/">Home</a><a href="/wedding-invitation-video-maker/">Wedding invitation video maker</a><a href="/wedding-invitation-video-templates/">Wedding invitation video templates</a><a href="/ai-invitation-video-maker/">AI invitation video maker</a><a href="/engagement-invitation-video-maker/">Engagement invitation video maker</a><a href="/birthday-invitation-video-maker/">Birthday invitation video maker</a><a href="/save-the-date-video/">Save the date video</a><a href="/free-save-the-date-video/">Free save the date video</a><a href="/indian-wedding-invitation-video/">Indian wedding invitation video</a><a href="/nikah-invitation-video/">Nikah invitation video</a><a href="/pricing">Pricing</a><a href="/about">About us</a><a href="/contact">Contact us</a><a href="/privacy">Privacy policy</a></nav>
+  </div>
   <script>window.__API_ORIGIN__ = "%REACT_APP_BACKEND_URL%";</script>
   <script src="/demo-swap.js" defer></script>
 </body>

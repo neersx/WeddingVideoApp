@@ -1,5 +1,7 @@
 // Static copy of AboutPage in src/App.js; keep the wording in step with it.
-const { simplePage, h1, h2, eyebrow, lede } = require("./simple-page");
+// The "what you can make" section comes from src/content/about.json, shared with React.
+const { simplePage, esc, h1, h2, eyebrow, lede } = require("./simple-page");
+const { makes, how, cost } = require("../src/content/about.json");
 
 const values = [
   ["Easy for everyone", "A clear, approachable experience—no professional editing knowledge required."],
@@ -32,6 +34,17 @@ module.exports = simplePage({
     <div class="mt-8 grid gap-6 md:grid-cols-3">
       ${values.map(([t, c]) => `<article class="rounded-[1.6rem] border border-[#ECD5E2] bg-white p-6"><h3 class="font-heading text-xl font-extrabold text-[#32113A]">${t}</h3><p class="mt-3 text-neutral-600">${c}</p></article>`).join("")}
     </div>
+  </section>
+  <section class="mx-auto max-w-7xl px-6 py-10 lg:px-10">
+    <p class="${eyebrow}">${esc(makes.label)}</p>
+    <h2 class="mt-3 ${h2}">${esc(makes.title)}</h2>
+    <div class="mt-8 grid gap-6 md:grid-cols-3">
+      ${makes.items.map(([t, c, href]) => `<article class="rounded-[1.6rem] border border-[#ECD5E2] bg-white p-6"><h3 class="font-heading text-xl font-extrabold text-[#32113A]"><a href="${href}">${esc(t)}</a></h3><p class="mt-3 text-neutral-600">${esc(c)}</p></article>`).join("")}
+    </div>
+    <h2 class="mt-12 ${h2}">${esc(how.title)}</h2>
+    <ol class="mt-4 list-decimal space-y-3 pl-5 text-neutral-600">${how.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    <h2 class="mt-12 ${h2}">${esc(cost.title)}</h2>
+    <p class="mt-4 max-w-2xl text-neutral-600">${esc(cost.copy)} <a href="/pricing">See pricing</a></p>
   </section>
   <section class="mx-auto max-w-7xl px-6 pb-20 pt-10 lg:px-10">
     <h2 class="${h2}">Ready to tell your story?</h2>

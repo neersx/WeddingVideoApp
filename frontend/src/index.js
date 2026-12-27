@@ -15,12 +15,15 @@ const queryClient = new QueryClient({
 });
 
 const landingHeader = document.getElementById("landing-header");
+const landingFooter = document.getElementById("landing-footer");
+// Landing pages ship plain footer links for crawlers; the app footer replaces them.
+if (landingFooter) landingFooter.textContent = "";
 const root = ReactDOM.createRoot(landingHeader || document.getElementById("root"));
 root.render(
   <React.StrictMode>
     <BrowserRouter>
       {landingHeader ? (
-        <LandingPageChrome footer={document.getElementById("landing-footer")} />
+        <LandingPageChrome footer={landingFooter} />
       ) : (
         <QueryClientProvider client={queryClient}>
           <App />
