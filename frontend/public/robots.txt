@@ -1,5 +1,4 @@
 User-agent: *
-Allow: /
 Disallow: /admin
 # App screens, not content: they all serve the same app shell, so crawlers that
 # don't run JavaScript see them as duplicates of the homepage. /create-video
