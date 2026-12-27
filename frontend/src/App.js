@@ -576,6 +576,7 @@ function SiteFooter({ reloadDocument }) {
             <a href="/save-the-date-video/" className="hover:text-white">Save the date video</a>
             <a href="/indian-wedding-invitation-video/" className="hover:text-white">Indian wedding invitation video</a>
             <a href="/nikah-invitation-video/" className="hover:text-white">Nikah invitation video</a>
+            <a href="/how-to-make-wedding-invitation-video/" className="hover:text-white">How to make a wedding invitation video</a>
           </div>
         </div>
         <div>

@@ -31,7 +31,7 @@ which was pulled for India and, for a shortlist, the US.
 | wedding invitation video maker online free | 3,600 | maker page owns it, templates page supports |
 | wedding invitation video maker | 3,600 | KD 41 |
 | free wedding invitation video maker | 2,400 | KD 34, maker page |
-| how to make wedding invitation video | 2,400 | needs a guide page (not built) |
+| how to make wedding invitation video | 2,400 | guide page, built 2026-12-27 |
 | 3D wedding invitation video templates free download | 2,400 | we have no true 3D, do not claim it |
 | engagement invitation video | 1,900 | KD 23, best easy win, page exists |
 | ai invitation video maker free | 1,600 | KD 26, AI page built 2026-12-27 (see below) |
@@ -55,10 +55,32 @@ Actions, in order:
    video 1,900 (KD 23), engagement video invitation 880 (KD 17), maker 590
    (KD 28), maker online free 480 (KD 28), ring ceremony invitation video 390
    (KD 27), templates free download 320 (KD 24). Roka, sagai, Marathi are tiny.
-5. Write one guide: "How to make a wedding invitation video" (2,400).
+5. Guide (done 2026-12-27): /how-to-make-wedding-invitation-video/.
 6. Off-page: Pinterest ranks for these terms. Pin the template previews, and
    publish a few on YouTube with the page link. Links to the templates page
    matter more than more on-page changes here.
+
+## Position tracking review (2026-12-27, India desktop, 100 keywords)
+
+22 of 100 tracked keywords ranked, up from 18 a week earlier. "wedding
+invitation video" fell from 39 to outside the top 100; Google had been ranking
+the Indian page for it, not the maker page. Authority Score is 2 and the
+strongest referring domains are nearly all spam, so real links are the main gap.
+
+Page ownership after the rework (keep the pages from competing):
+- Maker page: "wedding invitation video", "... maker (online free)", "marriage
+  invitation video", "wedding card video". Its how-to section is short and links
+  to the guide.
+- Indian page: "indian" and "hindu wedding invitation video", functions and
+  family wording. Links to the maker page with the anchor "wedding invitation
+  video".
+- Guide: every "how to make/create ... wedding/marriage invitation video" term.
+
+Facts the copy must keep right: the free daily video can be watched but not
+downloaded until its watermark is removed; Hindi script cannot be typed; photo
+and function limits differ by template (see /api/templates and each template).
+
+Leave these pages alone for 4 to 6 weeks, then judge by Search Console clicks.
 
 ## AI invitation video topic (Semrush topic opportunity, 2026-12-27, India)
 
