@@ -316,7 +316,7 @@ export default function NewYearPage() {
         </section>
         <label className="flex cursor-pointer items-start gap-3 text-sm leading-5 text-[#5E465C]">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#C80A76]" data-testid="new-year-consent" />
-          <span>The person in this photo is 18 or over and agreed to this. The photo will be sent to our AI provider, Runway, to make the video. <Link to="/privacy" className="font-semibold text-[#C80A76]">Privacy</Link></span>
+          <span>The person in this photo is 18 or over and agreed to this. The photo will be sent to our AI provider, Runway, to make the video. Runway may also use the photo and the results to train its AI. <Link to="/privacy" className="font-semibold text-[#C80A76]">Privacy</Link></span>
         </label>
         <div>
           <PrimaryButton onClick={createPictures} disabled={busy || uploading} data-testid="new-year-create">{busy ? <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Sparkles className="h-5 w-5" aria-hidden="true" />} Preview my pictures</PrimaryButton>
