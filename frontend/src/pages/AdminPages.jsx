@@ -22,6 +22,7 @@ import PricingHub from "./admin/PricingHub";
 import UserCreditsDialog from "./admin/UserCredits";
 import TemplateStudio from "./admin/TemplateStudio";
 import AiStoryTestsPage from "./admin/AiStoryTests";
+import NewYearCosts from "./admin/NewYearCosts";
 
 function AdminPageFrame({ eyebrow, title, description, children }) {
   return <AdminShell crumb={eyebrow}><div className="mx-auto max-w-7xl"><h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">{title}</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-neutral-500">{description}</p>{children}</div></AdminShell>;
@@ -1054,6 +1055,8 @@ function AdminAIPage() {
           )}
         </section>
       )}
+
+      <NewYearCosts />
 
       {form && meta && (
         <section className={`mt-6 ${card}`}>

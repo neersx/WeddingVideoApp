@@ -30,14 +30,14 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from billing import wallet
 from billing.db import get_db
 from server import (
     INTERNAL_BASE_URL, PAID_VIDEO_FPS, UPLOADS_DIR, Couple, GoogleUser, RenderRequest,
-    _create_render, _verify_human_pass, log_error, require_registered_user,
+    _create_render, _verify_human_pass, log_error, require_admin_user, require_registered_user,
 )
 
 router = APIRouter(prefix="/api/new-year-videos", tags=["New Year videos"])
@@ -488,6 +488,41 @@ async def info():
         {"id": key, "credits": tier["credits"], "seconds": tier["clipSeconds"] + HOLD_SECONDS, "resolution": tier["resolution"]}
         for key, tier in TIERS.items()
     ]}
+
+
+@router.get("/admin/costs", summary="What these videos cost in AI (admin)", tags=["Admin"])
+async def admin_costs(month: str = Query("", pattern=r"^(\d{4}-\d{2})?$"), limit: int = Query(25, ge=1, le=200), offset: int = Query(0, ge=0), _: GoogleUser = Depends(require_admin_user)):
+    """Costs are our own count at Runway's list prices, by the month a video was started (UTC)."""
+    db = get_db()
+    month = month or _now()[:7]
+    rows = await db.new_year_videos.find({"created_at": {"$gte": month}}).sort("created_at", -1).to_list(100_000)
+    rows = [row for row in rows if row["created_at"].startswith(month)]
+    cost = lambda some: round(sum(float(row.get("costUsd") or 0) for row in some), 4)  # noqa: E731
+    credits = lambda some: sum(TIERS[row["tier"]]["credits"] for row in some if row["status"] == "done")  # noqa: E731
+    done = [row for row in rows if row["status"] == "done"]
+    alive = (datetime.now(timezone.utc) - STALE_AFTER).isoformat()
+
+    items = []
+    for row in rows[offset:offset + limit]:
+        user = await db.users.find_one({"_id": row["userId"]}) or {}
+        lost = row["status"] in ("pictures", "animating", "finishing") and row["updated_at"] < alive
+        items.append({
+            "id": row["_id"], "created_at": row["created_at"], "user": user.get("email") or row["userId"], "tier": row["tier"],
+            "status": "interrupted" if lost else row["status"], "error": row.get("error"), "pictureTries": row["pictureTries"],
+            "costUsd": cost([row]), "credits": credits([row]), "renderId": row.get("renderId"),
+        })
+    balance = (await runway_limits()).get("creditBalance") if _key() else None
+    return {
+        "enabled": _enabled(), "month": month, "budgetUsd": _budget(), "spendUsd": cost(rows),
+        "started": len(rows), "finished": len(done), "credits": credits(rows),
+        "unfinishedUsd": cost([row for row in rows if row["status"] != "done"]),
+        "runwayBalanceUsd": None if balance is None else balance / 100,  # 1 Runway credit is $0.01
+        "tiers": [
+            {"id": key, "started": sum(row["tier"] == key for row in rows), "finished": len(mine), "avgCostUsd": round(cost(mine) / len(mine), 4) if mine else None}
+            for key in TIERS for mine in [[row for row in done if row["tier"] == key]]
+        ],
+        "total": len(rows), "items": items,
+    }
 
 
 @router.post("", summary="Make the start and end pictures from a photo")

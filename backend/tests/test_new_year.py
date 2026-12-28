@@ -106,6 +106,25 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
             for side in (1080, 1920):
                 self.assertAlmostEqual(side * tier["renderScale"] / 2 % 1, 0)
 
+    async def test_admin_costs(self):
+        await self.db.users.insert_one({"_id": "u1", "email": "u1@example.test"})
+        self.limits.return_value = {"creditBalance": 1470}
+        first = await self.start(tier="premium")
+        await self.animate(first["id"])
+        await self.start()  # pictures only, never approved
+        await self.db.new_year_videos.insert_one({"_id": "old", "userId": "gone", "tier": "standard", "status": "animating", "pictureTries": 1, "costUsd": 0.5, "created_at": "2026-01-31T23:59:00+00:00", "updated_at": "2026-01-31T23:59:00+00:00"})
+        costs = await new_year.admin_costs("", 25, 0, self.user)
+        self.assertEqual((costs["started"], costs["finished"], costs["credits"], costs["runwayBalanceUsd"]), (2, 1, 15, 14.7))
+        self.assertAlmostEqual(costs["spendUsd"], 0.88 + 0.08)
+        self.assertAlmostEqual(costs["unfinishedUsd"], 0.08)
+        self.assertEqual([t["avgCostUsd"] for t in costs["tiers"]], [None, 0.88])
+        self.assertEqual({(i["user"], i["credits"]) for i in costs["items"]}, {("u1@example.test", 15), ("u1@example.test", 0)})
+        self.assertEqual(len((await new_year.admin_costs("", 1, 1, self.user))["items"]), 1)
+        old = await new_year.admin_costs("2026-01", 25, 0, self.user)
+        self.assertEqual((old["spendUsd"], old["items"][0]["status"], old["items"][0]["user"]), (0.5, "interrupted", "gone"))
+        route = next(r for r in new_year.router.routes if r.path.endswith("/admin/costs"))
+        self.assertIn(server.require_admin_user, [d.call for d in route.dependant.dependencies])
+
     async def test_welcome_credits_cannot_pay(self):
         self.user = server.GoogleUser(sub="u2", email="u2@example.test")
         await wallet.grant(self.db, "u2", 100, "welcome", "u2", "w")
