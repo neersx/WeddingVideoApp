@@ -70,6 +70,7 @@ RUNWAY_URL = "https://api.dev.runwayml.com/v1"
 RUNWAY_TIMEOUT_SECONDS = 15 * 60  # once Runway has started the task
 QUEUE_TIMEOUT_SECONDS = 2 * 60 * 60  # including the wait for its turn
 POLL_SECONDS = 6
+# Every render needs a library track, but this template plays its own (new-year/celebration.mp3).
 DEFAULT_MUSIC = "romantic-adventure"
 HOLD_PREFIX = "new-year-"  # wallet holds made by this feature
 

@@ -12,6 +12,7 @@ const {fontFamily: sans} = loadMontserrat('normal', {weights: ['500'], subsets: 
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const CROSSFADE_SECONDS = 0.5;
+const MUSIC_DROP = 7.5; // seconds into celebration.mp3 where the beat drops (scripts/new-year-music.py)
 const EMBERS = Array.from({length: 26}, (_, i) => ({
   x: random(`x${i}`) * 1080,
   size: 3 + random(`s${i}`) * 6,
@@ -34,7 +35,7 @@ const Embers: React.FC<{seconds: number}> = ({seconds}) => (
   </>
 );
 
-export const NewYear2027: React.FC<WeddingProps> = ({fields, musicUrl}) => {
+export const NewYear2027: React.FC<WeddingProps> = ({fields}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
   const seconds = frame / fps;
@@ -53,6 +54,14 @@ export const NewYear2027: React.FC<WeddingProps> = ({fields, musicUrl}) => {
   const reveal = interpolate(seconds, [greetingAt, greetingAt + 0.8], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
   const nameReveal = interpolate(seconds, [greetingAt + 0.5, greetingAt + 1.2], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
   const total = durationInFrames / fps;
+  // The build-up plays while the spark flies, and the beat drops on the explosion.
+  const dropAt = blastAt || clipSeconds * 0.4;
+  const musicFrom = Math.max(0, Math.round((dropAt - MUSIC_DROP) * fps));
+  const musicVolume = (f: number) => {
+    const t = (musicFrom + f) / fps;
+    const fade = interpolate(t, [0, 0.2, total - 1.2, total], [0, 0.55, 0.55, 0], clamp);
+    return blastAt ? fade * interpolate(t, [blastAt - 0.05, blastAt, blastAt + 0.35, blastAt + 0.9], [1, 0.65, 0.65, 1], clamp) : fade;
+  };
   const greetingSize = greeting.length <= 18 ? 104 : greeting.length <= 34 ? 84 : 66;
 
   return (
@@ -83,8 +92,9 @@ export const NewYear2027: React.FC<WeddingProps> = ({fields, musicUrl}) => {
         ) : null}
       </AbsoluteFill>
       <AbsoluteFill style={{backgroundColor: '#000', opacity: interpolate(seconds, [0, 0.25], [1, 0], clamp)}} />
-      {/* The music dips under the blast. */}
-      {musicUrl ? <Audio src={musicUrl} volume={(f) => interpolate(f / fps, [0, 0.3, total - 1.2, total], [0, 0.8, 0.8, 0], clamp) * (blastAt ? interpolate(f / fps, [blastAt - 0.1, blastAt, blastAt + 0.9, blastAt + 2.2], [1, 0.35, 0.35, 1], clamp) : 1)} /> : null}
+      <Sequence from={musicFrom}>
+        <Audio src={staticFile('new-year/celebration.mp3')} startFrom={Math.max(0, Math.round((MUSIC_DROP - dropAt) * fps))} volume={musicVolume} />
+      </Sequence>
       {blastAt ? (
         <Sequence from={Math.round(blastAt * fps)}>
           <Audio src={staticFile('new-year/explosion.mp3')} volume={(f) => (landingAt > blastAt ? interpolate(blastAt + f / fps, [landingAt - 0.12, landingAt], [0.75, 0.35], clamp) : 0.75)} />
