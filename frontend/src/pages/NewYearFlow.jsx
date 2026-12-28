@@ -18,6 +18,7 @@ const OUTFITS = [
   { id: "indian", label: "Festive Indian" },
   { id: "western", label: "Formal evening" },
 ];
+const GREETINGS = ["Happy New Year", "2027 Is My Year", "Watch Me Rise", "My Legend Begins", "No Looking Back", "So Proud of You"];
 const TIER_COPY = {
   standard: { name: "Standard", extra: "Quick and punchy" },
   premium: { name: "Premium", extra: "Longer and sharper" },
@@ -298,6 +299,11 @@ export default function NewYearPage() {
           <SectionTitle n={3} title="Your greeting" />
           <div className="space-y-3">
             <Field label="Greeting"><input className={inputClass} value={greeting} maxLength={60} onChange={(e) => setGreeting(e.target.value)} /></Field>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Greeting ideas">
+              {GREETINGS.map((g) => (
+                <button key={g} type="button" aria-pressed={greeting.trim() === g} onClick={() => setGreeting(g)} className={`min-h-[44px] rounded-full border-[1.5px] px-4 text-sm font-semibold transition ${greeting.trim() === g ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] bg-white text-[#5E465C]"}`}>{g}</button>
+              ))}
+            </div>
             <Field label="From" optional><input className={inputClass} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Emma & James" autoComplete="off" /></Field>
           </div>
         </section>
