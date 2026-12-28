@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "16 July 2026",
+  "lastUpdated": "28 December 2026",
   "sections": [
     {
       "title": "Information we collect",
@@ -14,7 +14,7 @@
     {
       "title": "How we use your information",
       "body": [
-        "To create your invitation videos — your details, photos and music selection are used solely to render the video you requested.",
+        "To create your invitation videos — your details, photos and music selection are used to make the video you requested.",
         "To operate your account — your Google email identifies your account and the videos you have created.",
         "To support you — if you contact us, we use your message and email address to respond.",
         "We do not sell your personal information, and we do not use your photos or event details for advertising."
@@ -23,14 +23,25 @@
     {
       "title": "Photos and videos",
       "body": [
-        "Photos are uploaded only when you choose them for a video, and they are used only to render that video.",
+        "Photos are uploaded only when you choose them for a video, and we use them only to make that video.",
+        "New Year AI videos also use an outside AI provider, Runway. See \"AI videos made with Runway\" below.",
         "Your rendered videos are stored so you can preview, download and share them.",
         "You may request deletion of your uploaded photos and rendered videos at any time by contacting us."
       ]
     },
     {
+      "title": "AI videos made with Runway",
+      "body": [
+        "This applies only when you make a New Year AI video. We send the photo you choose, and the pictures made from it, to Runway, an AI company based in the United States, which creates the pictures and the animation. We do not send Runway your name, email address or greeting.",
+        "Runway handles these files under its own terms and privacy policy (runway.com/terms-of-use and runway.com/privacy-policy). Its terms allow it to use submitted photos and the results to train and improve its AI models.",
+        "Use only a photo of an adult who has agreed to this. If you do not want a photo sent to Runway, do not use it for a New Year AI video.",
+        "When you ask us to delete your data, we delete the copies we hold. Copies held by Runway are covered by Runway's own policy."
+      ]
+    },
+    {
       "title": "Sharing",
       "body": [
+        "We share photos with Runway only to make New Year AI videos, as described above.",
         "We do not share your personal information with third parties for their own marketing.",
         "Google Sign-In is provided by Google and is subject to Google's own privacy policy.",
         "Videos are shared only when you choose to share them — through the share options on our website or mobile apps."

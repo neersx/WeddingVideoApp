@@ -47,6 +47,7 @@ import {
 // The create flow is the heaviest page; it loads only when someone opens it.
 const CreateFlowPage = lazy(() => import("@/pages/CreateFlow"));
 const AIVideoPage = lazy(() => import("@/pages/AIVideoFlow"));
+const NewYearPage = lazy(() => import("@/pages/NewYearFlow"));
 const PricingPage = lazy(() => import("@/pages/PricingPage"));
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8001";
@@ -399,6 +400,10 @@ const pageMeta = {
     title: "AI Wedding Invitation Video Maker | Invita Videos",
     description: "Add your names, wedding date, and optional photos to create an AI wedding invitation video.",
   },
+  "/create/new-year": {
+    title: "New Year 2027 AI Video Maker | Invita Videos",
+    description: "Add a photo and a greeting to make a vertical New Year 2027 video with AI.",
+  },
   "/login": {
     title: "Sign In | Invita Videos",
     description: "Sign in to create and manage your personalized invitation videos.",
@@ -652,10 +657,36 @@ const serviceCards = [
   },
 ];
 
+// Seasonal link to the New Year AI video. Hidden once the season is over, and
+// whenever the server has the feature switched off.
+const NEW_YEAR_ENDS = new Date(2027, 0, 11);
+
+function NewYearBanner() {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (new Date() >= NEW_YEAR_ENDS) return;
+    axios.get(`${API}/new-year-videos/info`).then((r) => setEnabled(Boolean(r.data?.enabled))).catch(() => {});
+  }, []);
+  if (!enabled) return null;
+  return (
+    <Link
+      to="/create/new-year"
+      onClick={() => window.gtag?.("event", "new_year_banner_click", { landing_page: "/" })}
+      className="group flex items-center justify-center gap-3 bg-[#32113A] px-4 py-2.5 text-white"
+      data-testid="new-year-banner"
+    >
+      <img src="/samples/new-year/standard.jpg" alt="" width="36" height="48" className="h-12 w-9 shrink-0 rounded-lg object-cover object-top" />
+      <span className="text-sm leading-5"><strong className="font-semibold">Star in your own New Year 2027 video.</strong> <span className="text-white/80">Made with AI from one photo.</span></span>
+      <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-1" aria-hidden="true" />
+    </Link>
+  );
+}
+
 function LandingPage() {
   return (
     <MarketingLayout>
       <main>
+        <NewYearBanner />
         <HomeHero />
 
         <section className="border-y border-[#EFDDE7] bg-[#FFF7FB] px-6 py-16 lg:px-10 lg:py-24">
@@ -1253,6 +1284,14 @@ function App() {
             element={
               <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
                 <AIVideoPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/create/new-year"
+            element={
+              <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
+                <NewYearPage />
               </Suspense>
             }
           />

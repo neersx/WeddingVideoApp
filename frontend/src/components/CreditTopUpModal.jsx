@@ -121,7 +121,7 @@ export async function checkoutPack({ pack, currency, credential, userEmail, onSu
  * money -> credits bridge: it knows nothing about templates or renders —
  * the caller decides when insufficient credits should trigger this.
  */
-export const CreditTopUpModal = ({ open, onClose, credential, userEmail, requiredCredits, onSuccess }) => {
+export const CreditTopUpModal = ({ open, onClose, credential, userEmail, requiredCredits, onSuccess, offer, note }) => {
   const [packs, setPacks] = useState(null);
   const [currency, setCurrency] = useState(preferredCurrency);
   const [payingPackId, setPayingPackId] = useState(null);
@@ -131,8 +131,11 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
   const activeCurrency = availableCurrencies.includes(currency) ? currency : availableCurrencies[0] || currency;
   useEffect(() => {
     if (!open) return;
-    axios.get(`${API}/credit-packs`).then((r) => setPacks(r.data)).catch(() => setPacks([]));
-  }, [open]);
+    // An offer adds its own packs; only packs that cover the video are useful there.
+    axios.get(`${API}/credit-packs`, { params: offer ? { offer } : {} })
+      .then((r) => setPacks(offer ? r.data.filter((p) => p.credits + (p.bonusCredits || 0) >= (requiredCredits || 0)) : r.data))
+      .catch(() => setPacks([]));
+  }, [open, offer, requiredCredits]);
 
   const pay = (pack) => {
     setPayingPackId(pack.id);
@@ -151,6 +154,7 @@ export const CreditTopUpModal = ({ open, onClose, credential, userEmail, require
               {requiredCredits
                 ? `This video needs ${requiredCredits} credits. Choose a pack below to continue.`
                 : "Choose a credit pack to purchase via RazorPay."}
+              {note ? ` ${note}` : null}
             </DialogDescription>
           </DialogHeader>
         </div>

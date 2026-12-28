@@ -56,6 +56,9 @@ BILLING_USD_ENABLED="${BILLING_USD_ENABLED:-}"
 # without ANTHROPIC_API_KEY, AI videos are planned by built-in rules; without
 # Cloudinary, "Save video" is unavailable. Values are saved to the env file.
 ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY:-}"
+# New Year AI video: stays off unless the Runway API key is set.
+RUNWAYML_API_SECRET="${RUNWAYML_API_SECRET:-}"
+NEW_YEAR_MONTHLY_BUDGET_USD="${NEW_YEAR_MONTHLY_BUDGET_USD:-}"
 CLOUDINARY_URL="${CLOUDINARY_URL:-}"
 CLOUDINARY_CLOUD_NAME="${CLOUDINARY_CLOUD_NAME:-}"
 CLOUDINARY_API_KEY="${CLOUDINARY_API_KEY:-}"
@@ -188,6 +191,8 @@ if [[ -f "$ENV_FILE" ]]; then
     upsert_env_value BILLING_USD_ENABLED true
   fi
   upsert_env_value ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"
+  upsert_env_value RUNWAYML_API_SECRET "$RUNWAYML_API_SECRET"
+  upsert_env_value NEW_YEAR_MONTHLY_BUDGET_USD "$NEW_YEAR_MONTHLY_BUDGET_USD"
   upsert_env_value CLOUDINARY_URL "$CLOUDINARY_URL"
   upsert_env_value CLOUDINARY_CLOUD_NAME "$CLOUDINARY_CLOUD_NAME"
   upsert_env_value CLOUDINARY_API_KEY "$CLOUDINARY_API_KEY"

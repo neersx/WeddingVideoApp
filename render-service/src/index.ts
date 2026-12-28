@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {rhythmForVideo} from './rhythm/analyze';
+import {findClipMoments} from './clipMoments';
 import {DREAMWEDDS_COMPOSITION_BY_TEMPLATE} from './templates/dreamwedds/catalog';
 import {checkStory, materializeFor, planFor, storyExamples, storySpec} from './templates/dreamwedds/ai/spec';
 import {OVERLAP_SECONDS} from './templates/dreamwedds/ai/story';
@@ -91,6 +92,7 @@ const buildInputProps = (body: any) => {
     'circle-the-date': 'ConceptCalendarCircle',
     'text-message': 'ConceptTextInvite',
     'boarding-pass': 'ConceptBoardingPass',
+    'new-year-2027': 'NewYear2027',
   };
   const compositionId = compMap[template] || 'Marigold';
   const inputProps = {
@@ -151,9 +153,17 @@ const runRender = async (job: Job, body: any) => {
     // templates use a steady grid.
     inputProps.rhythm = await rhythmForVideo(inputProps.musicUrl, inputProps.durationInSeconds).catch(() => undefined);
     if (inputProps.rhythm) logEvent('render.rhythm', {jobId: job.id, bpm: inputProps.rhythm.bpm, offsetSeconds: inputProps.rhythm.offsetSeconds, beats: inputProps.rhythm.beats.length});
+    if (compositionId === 'NewYear2027') {
+      // The timing differs per AI clip. A moment that isn't found just gets no sound.
+      const moments = await findClipMoments(inputProps.fields.clipUrl);
+      inputProps.fields = {...inputProps.fields, ...moments};
+      logEvent('render.clip_moments', {jobId: job.id, ...moments});
+    }
     const requestedPreset = String(inputProps.qualityProfile?.x264Preset || '');
     const renderPreset = (X264_PRESETS.has(requestedPreset) ? requestedPreset : X264_PRESET) as any;
     const requestedCrf = Number(inputProps.qualityProfile?.crf);
+    // Below 1 for a smaller file, e.g. 720/1080 for a 720x1280 video.
+    const requestedScale = Number(inputProps.qualityProfile?.scale);
     const requestedJpegQuality = Number(inputProps.qualityProfile?.jpegQuality);
     console.log(`[job ${job.id}] ${compositionId} for ${inputProps.couple.partnerOne} & ${inputProps.couple.partnerTwo} (concurrency=${RENDER_CONCURRENCY ?? 'auto'}, preset=${renderPreset}, theme=v${inputProps.templateVersion})`);
     job.status = 'rendering';
@@ -171,6 +181,7 @@ const runRender = async (job: Job, body: any) => {
       x264Preset: renderPreset,
       ...(Number.isFinite(requestedCrf) && requestedCrf >= 0 && requestedCrf <= 51 ? {crf: requestedCrf} : {}),
       ...(Number.isFinite(requestedJpegQuality) && requestedJpegQuality >= 0 && requestedJpegQuality <= 100 ? {jpegQuality: requestedJpegQuality} : {}),
+      ...(requestedScale > 0 && requestedScale < 1 ? {scale: requestedScale} : {}),
       ...(RENDER_CONCURRENCY ? {concurrency: RENDER_CONCURRENCY} : {}),
       timeoutInMilliseconds: 120000,
       onProgress: ({progress}) => {

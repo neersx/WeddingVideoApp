@@ -125,9 +125,9 @@ async def admin_wallet_transactions(user_id: str, _: GoogleUser = Depends(requir
 
 
 @router.get("/credit-packs")
-async def list_credit_packs():
+async def list_credit_packs(offer: str = ""):
     db = get_db()
-    packs = await catalog.list_active_packs(db)
+    packs = await catalog.list_active_packs(db, offer)
     # Only advertise prices the checkout will accept, so a currency that's
     # switched off (e.g. USD without BILLING_USD_ENABLED) never shows a price
     # that fails at payment time. The admin listing still shows every price.

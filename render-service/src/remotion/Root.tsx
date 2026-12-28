@@ -32,6 +32,7 @@ import {planStory} from '../templates/dreamwedds/ai/story';
 // Save-the-date templates (template ids circle-the-date, text-message, boarding-pass).
 import {ConceptTextInvite} from '../templates/concepts/TextInvite';
 import {ConceptBoardingPass} from '../templates/concepts/BoardingPass';
+import {NewYear2027} from '../templates/NewYear2027';
 import {ConceptCalendarCircle} from '../templates/concepts/CalendarCircle';
 
 const meta = ({props}: {props: WeddingProps}) => {
@@ -80,6 +81,7 @@ const seals: Record<string, SealStyle> = {
   ConceptTextInvite: {color: '#8A6A55'},
   ConceptBoardingPass: {color: '#2E4A62'},
   ConceptCalendarCircle: {color: '#6B5B4B', bottom: 60},
+  NewYear2027: {color: '#FFE2B0', bottom: 90, halo: 'dark'},
   DreamWeddsRoyalBlush: {color: '#8E4A5A'},
   DreamWeddsEmeraldNikah: {color: '#E3C77A'},
   DreamWeddsAiStory: {color: '#E3C77A'},
@@ -109,6 +111,7 @@ const compositions: {id: string; component: React.FC<WeddingProps>}[] = [
   {id: 'ConceptTextInvite', component: ConceptTextInvite},
   {id: 'ConceptBoardingPass', component: ConceptBoardingPass},
   {id: 'ConceptCalendarCircle', component: ConceptCalendarCircle},
+  {id: 'NewYear2027', component: NewYear2027},
 ];
 
 export const Root: React.FC = () => (

@@ -10,6 +10,11 @@ DEFAULT_CREDIT_PACKS = [
      "prices": {"INR": 50000, "USD": 1000}, "isActive": True, "sortOrder": 20},
     {"_id": "pro", "name": "Pro", "credits": 100, "bonusCredits": 20,
      "prices": {"INR": 100000, "USD": 2000}, "isActive": True, "sortOrder": 30},
+    # Sold only in the New Year video flow (GET /credit-packs?offer=new-year).
+    {"_id": "new-year", "name": "New Year Standard", "credits": 5, "bonusCredits": 0,
+     "prices": {"INR": 5000, "USD": 100}, "isActive": True, "sortOrder": 1, "offer": "new-year"},
+    {"_id": "new-year-premium", "name": "New Year Premium", "credits": 15, "bonusCredits": 0,
+     "prices": {"INR": 15000, "USD": 300}, "isActive": True, "sortOrder": 2, "offer": "new-year"},
 ]
 
 
@@ -28,9 +33,10 @@ async def seed_default_packs(db):
         await db.credit_packs.insert_one(doc)
 
 
-async def list_active_packs(db) -> list:
+async def list_active_packs(db, offer: str = "") -> list:
+    """The regular packs, plus those of one special offer when it's named."""
     cursor = db.credit_packs.find({"isActive": True}).sort("sortOrder", 1)
-    return await cursor.to_list(100)
+    return [pack for pack in await cursor.to_list(100) if not pack.get("offer") or pack["offer"] == offer]
 
 
 async def list_all_packs(db) -> list:

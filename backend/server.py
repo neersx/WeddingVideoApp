@@ -1207,6 +1207,7 @@ class _InMemoryCollection:
 class _InMemoryDB:
     def __init__(self):
         self.renders = _InMemoryCollection()
+        self.new_year_videos = _InMemoryCollection()
         self.users = _InMemoryCollection()
         self.templates = _InMemoryCollection()
         self.media_assets = _InMemoryCollection()
@@ -4579,6 +4580,7 @@ async def _create_render(
     *,
     credit_override: Optional[int] = None,
     skip_human_check: bool = False,
+    any_duration: bool = False,
     extra_doc: Optional[Dict[str, Any]] = None,
     extra_payload: Optional[Dict[str, Any]] = None,
 ):
@@ -4586,7 +4588,8 @@ async def _create_render(
     DreamWedds flows. The keyword-only overrides are for server-side callers:
     `credit_override` replaces the template's credit price (partners stay free),
     `skip_human_check` is for re-renders the server starts itself (e.g. an AI
-    preview unlock), and `extra_doc` / `extra_payload` add fields to the render
+    preview unlock), `any_duration` skips the template's list of lengths (the
+    caller sets the length itself), and `extra_doc` / `extra_payload` add fields to the render
     record and the render-service payload (e.g. `ai` metadata, `watermark`)."""
     # Kept untouched (the validation below rewrites req in place) so a watermarked
     # preview can be re-rendered clean from exactly what the user submitted.
@@ -4662,7 +4665,7 @@ async def _create_render(
         req.durationInSeconds = int(round(min(60, max(5, total_screens * seconds_per_screen))))
     else:
         allowed_durations = form_manifest["steps"]["details"]["durations"]
-        if allowed_durations and req.durationInSeconds not in allowed_durations:
+        if allowed_durations and not any_duration and req.durationInSeconds not in allowed_durations:
             raise HTTPException(status_code=400, detail=f"Duration must be one of {allowed_durations} seconds for this template")
     # The native app and partner API keep their own (free) rules, and
     # server-started renders (AI, unlock) set their own price.
@@ -5199,6 +5202,11 @@ app.include_router(billing_router)
 from ai.routes import router as ai_router  # noqa: E402
 
 app.include_router(ai_router)
+
+# New Year AI video (website; off until its API keys are set).
+from ai.new_year import router as new_year_router  # noqa: E402
+
+app.include_router(new_year_router)
 
 # Admin dashboard analytics (same late-import reason as billing).
 from admin_analytics import router as analytics_router  # noqa: E402
