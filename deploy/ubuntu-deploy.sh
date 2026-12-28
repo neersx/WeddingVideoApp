@@ -247,11 +247,12 @@ server {
     }
 
     # Sign-in-gated, account and admin React routes: served, but kept out of search.
-    location ~ ^/(login|create-video|create/ai|my-downloads|my-orders|admin(/[a-z-]+)?)/?\$ {
+    location ~ ^/(login|create-video|create/ai|create/new-year|my-downloads|my-orders|admin(/[a-z-]+)?)/?\$ {
         add_header X-Robots-Tag "noindex, follow" always;
         # Not "try_files \$uri /index.html": a last argument is an internal
         # redirect to another location, which drops this add_header.
-        try_files /index.html =404;
+        # /create/new-year has its own prebuilt HTML; the rest use the app shell.
+        try_files /\$1/index.html /index.html =404;
     }
 
     # Everything else is a real file/directory or a real 404. The 404 response

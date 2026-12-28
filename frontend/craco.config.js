@@ -61,7 +61,7 @@ checkHreflang();
 // App routes that also get their own prebuilt HTML (title, description,
 // structured data and a static copy of the page) for search engines and link
 // previews. Each is public/index.html with that route's head and <main>.
-const routePages = ["pricing", "about", "contact", "privacy"].map((name) => require(`./route-pages/${name}`));
+const routePages = ["pricing", "about", "contact", "privacy", "new-year"].map((name) => require(`./route-pages/${name}`));
 
 function renderRoutePage(spec) {
   const canonical = `https://invitavideos.com${spec.path}`;
@@ -74,9 +74,15 @@ function renderRoutePage(spec) {
   html = attr(html, 'property="og:description"', spec.description);
   html = attr(html, 'name="twitter:title"', spec.title);
   html = attr(html, 'name="twitter:description"', spec.description);
+  if (spec.image) {
+    for (const name of ['property="og:image"', 'property="og:image:secure_url"', 'name="twitter:image"']) html = attr(html, name, spec.image.url);
+    for (const name of ['property="og:image:alt"', 'name="twitter:image:alt"']) html = attr(html, name, spec.image.alt);
+    html = attr(html, 'property="og:image:type"', spec.image.type);
+  }
+  if (spec.noindex) html = attr(html, 'name="robots"', "noindex,follow");
   // The homepage's structured data describes the homepage; swap in the route's own.
   html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, "");
-  html = html.replace("</head>", () => `  <link rel="canonical" href="${canonical}" />\n    <script type="application/ld+json" data-static-route="${spec.path}">${JSON.stringify(spec.jsonLd)}</script>\n  </head>`);
+  if (!spec.noindex) html = html.replace("</head>", () => `  <link rel="canonical" href="${canonical}" />\n    <script type="application/ld+json" data-static-route="${spec.path}">${JSON.stringify(spec.jsonLd)}</script>\n  </head>`);
   html = html.replace(/<main>[\s\S]*<\/main>/, () => spec.main);
   // The hreflang tags are the homepage's too; these routes have one version.
   html = html.replace(/\s*<link rel="alternate" hreflang=[^>]*>/g, "");
@@ -84,7 +90,7 @@ function renderRoutePage(spec) {
   html = html.replace('<a href="/" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">', '<a href="/" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">');
   html = html.replace(`<a href="${spec.path}" class="rounded-full px-3 py-2 text-sm font-medium text-neutral-600">`, `<a href="${spec.path}" class="rounded-full bg-[#F3E8F5] px-3 py-2 text-sm font-medium text-[#6B145E]">`);
   // index.html clears its static copy on every route but "/"; keep this one on its own route.
-  html = html.replace("if (location.pathname !== '/')", () => `if (!/^\\${spec.path}\\/?$/.test(location.pathname))`);
+  html = html.replace("if (location.pathname !== '/')", () => `if (!/^${spec.path.replace(/\//g, "\\/")}\\/?$/.test(location.pathname))`);
   return html;
 }
 

@@ -11,4 +11,18 @@ Disallow: /create/
 Disallow: /my-downloads
 Disallow: /my-orders
 
+# Link previews only: these bots may read the New Year page, which has its own
+# preview. A bot follows only its own group, so the other lines are repeated.
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: Twitterbot
+User-agent: LinkedInBot
+Allow: /create/new-year
+Disallow: /admin
+Disallow: /login
+Disallow: /create-video
+Disallow: /create/
+Disallow: /my-downloads
+Disallow: /my-orders
+
 Sitemap: https://invitavideos.com/sitemap.xml

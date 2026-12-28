@@ -401,8 +401,9 @@ const pageMeta = {
     description: "Add your names, wedding date, and optional photos to create an AI wedding invitation video.",
   },
   "/create/new-year": {
-    title: "New Year 2027 AI Video Maker | Invita Videos",
-    description: "Add a photo and a greeting to make a vertical New Year 2027 video with AI.",
+    // Same as route-pages/new-year.js, which link previews read.
+    title: "Star in Your Own New Year 2027 Video",
+    description: "Add one photo and AI puts you in front of a blazing 2027, with your own greeting and music. Ready for WhatsApp, Reels and Stories.",
   },
   "/login": {
     title: "Sign In | Invita Videos",
