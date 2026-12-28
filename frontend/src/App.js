@@ -675,7 +675,7 @@ function NewYearBanner() {
       className="group flex items-center justify-center gap-3 bg-[#32113A] px-4 py-2.5 text-white"
       data-testid="new-year-banner"
     >
-      <img src="/samples/new-year/standard.jpg" alt="" width="36" height="48" className="h-12 w-9 shrink-0 rounded-lg object-cover object-top" />
+      <img src="/samples/new-year/banner.jpg" alt="" width="36" height="48" className="h-12 w-9 shrink-0 rounded-lg object-cover object-top" />
       <span className="text-sm leading-5"><strong className="font-semibold">Star in your own New Year 2027 video.</strong> <span className="text-white/80">Made with AI from one photo.</span></span>
       <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-1" aria-hidden="true" />
     </Link>
