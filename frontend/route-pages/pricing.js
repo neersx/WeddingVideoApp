@@ -32,7 +32,7 @@ const inr = (n) => `₹${n.toLocaleString("en-IN")}`;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const title = "Pricing: Video Invitation Credits from ₹100 | Invita Videos";
-const description = "Start with 100 free credits. A 10-second invitation video costs 20 credits; credit packs start at ₹100. No subscription, and credits never expire.";
+const description = "Start with 100 free credits. A 10-second invitation video costs 20 credits; credit packs start at ₹100 or $5. No subscription, and credits never expire.";
 
 const jsonLd = {
   "@context": "https://schema.org",
