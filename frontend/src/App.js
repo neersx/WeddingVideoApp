@@ -872,6 +872,12 @@ function AboutPage() {
   );
 }
 
+// The link people share (its preview is in route-pages/new-year.js). Keeps ?utm_… tags.
+function NewYearShortLink() {
+  const { search } = useLocation();
+  return <Navigate to={`/create/new-year${search}`} replace />;
+}
+
 function AdminGate({ children }) {
   const { user, credential } = useAuth();
   const location = useLocation();
@@ -1288,6 +1294,7 @@ function App() {
               </Suspense>
             }
           />
+          <Route path="/new-year" element={<NewYearShortLink />} />
           <Route
             path="/create/new-year"
             element={

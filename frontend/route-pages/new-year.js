@@ -3,9 +3,7 @@
 // screens. The page itself is src/pages/NewYearFlow.jsx.
 const { h1, lede } = require("./simple-page");
 
-module.exports = {
-  path: "/create/new-year",
-  slug: "create/new-year",
+const page = {
   noindex: true,
   title: "Star in Your Own New Year 2027 Video",
   description: "Add one photo and AI puts you in front of a blazing 2027, with your own greeting and music. Ready for WhatsApp, Reels and Stories.",
@@ -23,3 +21,11 @@ module.exports = {
   </section>
 </main>`,
 };
+
+module.exports = [
+  { ...page, path: "/create/new-year", slug: "create/new-year" },
+  // The short link to share. nginx serves it as a plain folder and React sends
+  // visitors on to /create/new-year (App.js). The slash matters: without it
+  // nginx redirects, and Facebook would follow og:url round in a circle.
+  { ...page, path: "/new-year/", slug: "new-year" },
+];
