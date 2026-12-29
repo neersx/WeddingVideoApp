@@ -1,0 +1,22 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: radial-gradient(circle at 50% 48%, #5a2608 0%, #1a0b08 48%, #07060a 78%); font-family: "Playfair Display", serif; overflow: hidden; }
+    #result-h { position: absolute; left: 40px; width: 1000px; top: 212px; text-align: center; color: #fff3dc; font-weight: 700; font-size: 96px; line-height: 1.1; }
+    #result-frame { position: absolute; left: 210px; top: 352px; width: 660px; height: 1173px; border-radius: 44px; overflow: hidden; box-shadow: 0 0 0 5px rgba(255, 194, 94, 0.9), 0 0 110px rgba(255, 130, 30, 0.5); }
+    #result-video { position: absolute; left: 0; top: 0; width: 660px; height: 1173px; object-fit: cover; }
+  </style>
+  <div id="root" data-composition-id="result" data-width="1080" data-height="1920">
+    <h2 id="result-h">You’re the star</h2>
+    <div id="result-frame"><video id="result-video" class="clip" src="assets/result.mp4" muted playsinline data-start="0" data-duration="3.75"></video></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#result-frame", { scale: 0.12, x: -90, y: 230 }, { scale: 1, x: 0, y: 0, duration: 0.5, ease: "expo.out" }, 0);
+      tl.fromTo("#result-h", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18 }, 0.3);
+      tl.fromTo("#result-h", { color: "#fff3dc" }, { color: "#fff3dc", duration: 3.2, immediateRender: false }, 0.5);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["result"] = tl;
+    })();
+  </script>
+</template>

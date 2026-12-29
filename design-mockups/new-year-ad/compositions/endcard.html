@@ -1,0 +1,24 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; }
+    #end-shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(5, 4, 3, 0.86) 50%, rgba(5, 4, 3, 0.96) 100%); }
+    #end-h { position: absolute; left: 50px; width: 980px; top: 800px; text-align: center; color: #fff3dc; font: 700 92px/1.12 "Playfair Display", serif; font-variant-numeric: lining-nums; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8); }
+    #end-h b { color: #ffc25e; }
+    #end-link { position: absolute; left: 0; width: 1080px; top: 1218px; display: flex; align-items: center; justify-content: center; gap: 18px; color: #fff; font: 700 48px/1.2 Montserrat, sans-serif; }
+    #end-link img { width: 74px; height: 74px; }
+  </style>
+  <div id="root" data-composition-id="endcard" data-width="1080" data-height="1920">
+    <div id="end-shade"></div>
+    <h2 id="end-h">Make your own<br /><b>New Year 2027</b> video</h2>
+    <div id="end-link"><img src="assets/invita-videos-mark.png" alt="" /><span>invitavideos.com/new-year</span></div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#end-h", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, 0.05);
+      tl.fromTo("#end-link", { clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0 0% 0 0%)", duration: 0.45, ease: "power3.out" }, 0.8);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["endcard"] = tl;
+    })();
+  </script>
+</template>

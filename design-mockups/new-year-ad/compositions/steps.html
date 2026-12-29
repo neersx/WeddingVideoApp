@@ -1,0 +1,35 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #fff9fc; font-family: Montserrat, sans-serif; overflow: hidden; }
+    .steps-h { position: absolute; left: 60px; width: 960px; text-align: center; color: #32113a; font-weight: 800; font-size: 104px; line-height: 1.05; letter-spacing: -0.02em; }
+    .steps-h em { font-style: normal; color: #c80a76; }
+    .steps-ui { position: absolute; display: block; }
+    #steps-cursor { position: absolute; left: 0; top: 0; width: 84px; height: 84px; }
+  </style>
+  <div id="root" data-composition-id="steps" data-width="1080" data-height="1920">
+    <div id="steps-1" class="clip" data-start="0" data-duration="1.40625" style="position: absolute; inset: 0">
+      <h2 id="steps-h1" class="steps-h" style="top: 560px">Add <em>1 photo</em></h2>
+      <img id="steps-photo" class="steps-ui" src="assets/ui-photo.png" alt="" style="left: 75px; top: 740px; width: 930px" />
+    </div>
+    <div id="steps-2" class="clip" data-start="1.40625" data-duration="1.40625" style="position: absolute; inset: 0">
+      <h2 id="steps-h2" class="steps-h" style="top: 260px">Pick <em>your words</em></h2>
+      <img id="steps-msg" class="steps-ui" src="assets/ui-msg.png" alt="" style="left: 110px; top: 420px; width: 860px" />
+      <img id="steps-msg2" class="steps-ui" src="assets/ui-msg2.png" alt="" style="left: 110px; top: 420px; width: 860px" />
+      <svg id="steps-cursor" viewBox="0 0 24 24" data-layout-ignore><path d="M5 2l14 11-6.5.8L9 20z" fill="#32113a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" /></svg>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#steps-h1", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16 }, 0.02);
+      tl.fromTo("#steps-photo", { y: 700, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: "expo.out" }, 0.1);
+      tl.fromTo("#steps-msg", { x: 1000 }, { x: 0, duration: 0.45, ease: "expo.out" }, 1.41);
+      tl.fromTo("#steps-msg2", { opacity: 0 }, { opacity: 1, duration: 0.01 }, 2.25);
+      tl.fromTo("#steps-cursor", { x: 900, y: 1500 }, { x: 415, y: 1160, duration: 0.6, ease: "power3.out" }, 1.6);
+      tl.to("#steps-cursor", { scale: 0.8, duration: 0.05 }, 2.22);
+      tl.to("#steps-cursor", { scale: 1, duration: 0.15 }, 2.28);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["steps"] = tl;
+    })();
+  </script>
+</template>
