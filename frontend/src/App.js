@@ -1,4 +1,5 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import newYear from "@/content/newYear.json";
 import { createPortal } from "react-dom";
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -400,11 +401,9 @@ const pageMeta = {
     title: "AI Wedding Invitation Video Maker | Invita Videos",
     description: "Add your names, wedding date, and optional photos to create an AI wedding invitation video.",
   },
-  "/create/new-year": {
-    // Same as route-pages/new-year.js, which link previews read.
-    title: "Star in Your Own New Year 2027 Video",
-    description: "Add one photo and AI puts you in front of a blazing 2027, with your own greeting and music. Ready for WhatsApp, Reels and Stories.",
-  },
+  // Prebuilt as a folder, so its address ends in a slash.
+  "/new-year": { title: newYear.title, description: newYear.description, canonicalPath: "/new-year/" },
+  "/create/new-year": { title: newYear.title, description: newYear.description },
   "/login": {
     title: "Sign In | Invita Videos",
     description: "Sign in to create and manage your personalized invitation videos.",
@@ -432,7 +431,7 @@ const pageMeta = {
 
 // Only public marketing pages should appear in search. Sign-in-gated, account and
 // admin routes (and unknown paths, which render the 404 page) are marked noindex.
-const INDEXABLE_PATHS = new Set(["/", "/pricing", "/about", "/contact", "/privacy"]);
+const INDEXABLE_PATHS = new Set(["/", "/pricing", "/about", "/contact", "/privacy", "/new-year"]);
 const INDEX_ROBOTS = "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1";
 
 function PageMeta() {
@@ -441,7 +440,7 @@ function PageMeta() {
   useEffect(() => {
     const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
     const meta = pageMeta[normalizedPath] || pageMeta["/"];
-    const canonicalUrl = `https://invitavideos.com${normalizedPath}`;
+    const canonicalUrl = `https://invitavideos.com${meta.canonicalPath || normalizedPath}`;
     const indexable = INDEXABLE_PATHS.has(normalizedPath);
     document.title = meta.title;
 
@@ -671,13 +670,13 @@ function NewYearBanner() {
   if (!enabled) return null;
   return (
     <Link
-      to="/create/new-year"
+      to="/new-year/"
       onClick={() => window.gtag?.("event", "new_year_banner_click", { landing_page: "/" })}
       className="group flex items-center justify-center gap-3 bg-[#32113A] px-4 py-2.5 text-white"
       data-testid="new-year-banner"
     >
       <img src="/samples/new-year/banner.jpg" alt="" width="36" height="48" className="h-12 w-9 shrink-0 rounded-lg object-cover object-top" />
-      <span className="text-sm leading-5"><strong className="font-semibold">Star in your own New Year 2027 video.</strong> <span className="text-white/80">Made with AI from one photo.</span></span>
+      <span className="text-sm leading-5"><strong className="font-semibold">Star in your own New Year 2027 video.</strong> <span className="text-white/80">Made with AI from one photo, from ₹70 / $1.40.</span></span>
       <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-1" aria-hidden="true" />
     </Link>
   );
@@ -870,12 +869,6 @@ function AboutPage() {
       </main>
     </MarketingLayout>
   );
-}
-
-// The link people share (its preview is in route-pages/new-year.js). Keeps ?utm_… tags.
-function NewYearShortLink() {
-  const { search } = useLocation();
-  return <Navigate to={`/create/new-year${search}`} replace />;
 }
 
 function AdminGate({ children }) {
@@ -1294,15 +1287,17 @@ function App() {
               </Suspense>
             }
           />
-          <Route path="/new-year" element={<NewYearShortLink />} />
-          <Route
-            path="/create/new-year"
-            element={
-              <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
-                <NewYearPage />
-              </Suspense>
-            }
-          />
+          {["/new-year", "/create/new-year"].map((path) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <Suspense fallback={<MarketingLayout><main className="px-6 py-24 text-center text-sm text-neutral-500">Loading…</main></MarketingLayout>}>
+                  <NewYearPage />
+                </Suspense>
+              }
+            />
+          ))}
           <Route
             path="/pricing"
             element={

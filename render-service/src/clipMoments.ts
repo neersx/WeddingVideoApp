@@ -2,7 +2,7 @@
 // them. Every clip differs a little. Measured on tiny grey frames:
 //  - the blast: the sharpest rise in brightness of the sky (top of the frame);
 //  - the "7" landing: when the outlines where the last digit stands suddenly
-//    start to match how they look at the end of the clip.
+//    start to match how they look over the next second: it has stopped moving.
 import {spawn} from 'child_process';
 
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
@@ -11,7 +11,7 @@ const W = 54;
 const H = 96;
 const TIMEOUT_MS = 20000;
 // Where the prompt puts the last digit.
-const DIGIT = {x0: Math.floor(W * 0.76), x1: Math.floor(W * 0.99), y0: Math.floor(H * 0.23), y1: Math.floor(H * 0.47)};
+const DIGIT = {x0: Math.floor(W * 0.76), x1: Math.floor(W * 0.99), y0: Math.floor(H * 0.17), y1: Math.floor(H * 0.47)};
 
 export type ClipMoments = {explosionSeconds: number | null; landingSeconds: number | null};
 
@@ -30,16 +30,16 @@ export const blastFrame = (levels: number[]): number | undefined => {
   return at + 1;
 };
 
-/** `matches`: how much each frame's digit looks like the final one, 0 to 1. */
+/** `matches`: how much each frame's digit looks like the frames after it, 0 to 1. */
 export const landingFrame = (matches: number[], after: number): number | undefined => {
   let best = 0;
   let at = -1;
-  // The last frames match simply because they are the last frames.
+  // The last frames have too little after them to compare with.
   for (let i = Math.max(1, after); i < matches.length - RATE / 2; i++) {
     const rise = matches[i] - matches[i - 1];
     if (rise > best) { best = rise; at = i; }
   }
-  return best >= 0.2 ? at : undefined;
+  return best >= 0.17 ? at : undefined;
 };
 
 const skyLevel = (frame: Buffer) => {
@@ -95,8 +95,12 @@ export const findClipMoments = async (clipUrl: unknown): Promise<ClipMoments> =>
     if (!frames.length) return none;
     const blast = blastFrame(frames.map(skyLevel));
     const outlines = frames.map(digitOutline);
-    const last = outlines[outlines.length - 1];
-    const landing = landingFrame(outlines.map((o) => similarity(o, last)), blast ?? 0);
+    const settled = outlines.map((outline, i) => {
+      const later = outlines.slice(i + 4, i + RATE + 1);
+      return later.length < 2 ? 0 : later.reduce((sum, next) => sum + similarity(outline, next), 0) / later.length;
+    });
+    // The 7 never lands within half a second of the blast; the fireball itself can look like a match.
+    const landing = landingFrame(settled, blast === undefined ? 0 : blast + RATE / 2);
     return {explosionSeconds: blast === undefined ? null : blast / RATE, landingSeconds: landing === undefined ? null : landing / RATE};
   } catch (err: any) {
     console.warn(`[clip-moments] not found: ${err?.message || err}`);

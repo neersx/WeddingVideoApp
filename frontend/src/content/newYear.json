@@ -1,0 +1,63 @@
+{
+  "title": "Happy New Year 2027 Video Maker: Star in It with AI",
+  "description": "Make a Happy New Year 2027 video starring you, from one photo. Blow up 2026, then download it for WhatsApp status and Reels. From ₹70 / $1.40.",
+  "h1": "Happy New Year 2027 video maker",
+  "lede": "Join the New Year video trend and show the world what you're up to in 2027. Add one photo, and AI makes you the star: throw the spark, blow up 2026 and walk away as 2027 lands.",
+  "price": "From ₹70 / $1.40",
+  "priceNote": "One payment per video. No subscription.",
+  "stepsTitle": "How to make your Happy New Year video",
+  "steps": [
+    [
+      "Add one photo",
+      "One person, facing the camera, in good light. Keep your own clothes or choose a festive Indian or formal evening outfit."
+    ],
+    [
+      "Write your message",
+      "“Happy New Year” drops in above the 2027. Pick a line such as “This Is Going to Be My Year”, or write your own."
+    ],
+    [
+      "Check the pictures",
+      "You see the first and last picture before any credits are taken."
+    ],
+    [
+      "Download and share",
+      "Your vertical MP4 comes with music and sound effects, ready for WhatsApp status, Reels, Stories and Shorts."
+    ]
+  ],
+  "pricesTitle": "What it costs",
+  "tiers": [
+    {
+      "name": "Standard",
+      "credits": 7,
+      "inr": 70,
+      "usd": 1.4,
+      "text": "7 seconds, 480p. Quick and punchy."
+    },
+    {
+      "name": "Premium",
+      "credits": 20,
+      "inr": 200,
+      "usd": 4,
+      "text": "16 seconds, 720p. Longer and sharper, and you put on sunglasses after the blast."
+    }
+  ],
+  "faqTitle": "Good to know",
+  "faq": [
+    [
+      "Can I use my free welcome credits?",
+      "No. New Year videos use bought credits only. You can buy exactly the 7 or 20 credits you need."
+    ],
+    [
+      "What if I don't like the result?",
+      "Check the two pictures before you pay any credits, and try again if the face isn't right. If a video fails, its credits are returned."
+    ],
+    [
+      "How long does it take?",
+      "The pictures usually take a minute or two and the video several minutes. It can take longer when many people are making one."
+    ],
+    [
+      "Whose photo can I use?",
+      "Yours, or that of someone who is 18 or over and has agreed. The photo is sent to our AI provider, Runway, which may also use it to train its AI."
+    ]
+  ]
+}

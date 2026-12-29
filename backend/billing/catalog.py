@@ -11,11 +11,17 @@ DEFAULT_CREDIT_PACKS = [
     {"_id": "pro", "name": "Pro", "credits": 100, "bonusCredits": 20,
      "prices": {"INR": 100000, "USD": 2000}, "isActive": True, "sortOrder": 30},
     # Sold only in the New Year video flow (GET /credit-packs?offer=new-year).
-    {"_id": "new-year", "name": "New Year Standard", "credits": 5, "bonusCredits": 0,
-     "prices": {"INR": 5000, "USD": 100}, "isActive": True, "sortOrder": 1, "offer": "new-year"},
-    {"_id": "new-year-premium", "name": "New Year Premium", "credits": 15, "bonusCredits": 0,
-     "prices": {"INR": 15000, "USD": 300}, "isActive": True, "sortOrder": 2, "offer": "new-year"},
+    {"_id": "new-year", "name": "New Year Standard", "credits": 7, "bonusCredits": 0,
+     "prices": {"INR": 7000, "USD": 140}, "isActive": True, "sortOrder": 1, "offer": "new-year"},
+    {"_id": "new-year-premium", "name": "New Year Premium", "credits": 20, "bonusCredits": 0,
+     "prices": {"INR": 20000, "USD": 400}, "isActive": True, "sortOrder": 2, "offer": "new-year"},
 ]
+# What the New Year packs cost before; seeding moves them to the prices above
+# unless an admin has changed them.
+OLD_NEW_YEAR_PACKS = {
+    "new-year": (5, {"INR": 5000, "USD": 100}),
+    "new-year-premium": (15, {"INR": 15000, "USD": 300}),
+}
 
 
 def _now():
@@ -26,6 +32,8 @@ async def seed_default_packs(db):
     for pack in DEFAULT_CREDIT_PACKS:
         existing = await db.credit_packs.find_one({"_id": pack["_id"]})
         if existing:
+            if (existing.get("credits"), existing.get("prices")) == OLD_NEW_YEAR_PACKS.get(pack["_id"]):
+                await db.credit_packs.update_one({"_id": pack["_id"]}, {"$set": {"credits": pack["credits"], "prices": pack["prices"], "updated_at": _now()}})
             continue
         doc = dict(pack)
         doc["created_at"] = _now()

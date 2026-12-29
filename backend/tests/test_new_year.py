@@ -82,7 +82,7 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         video = await self.start()
         self.assertEqual((video["status"], await self.balance()), ("ready", 100))
         held, video = await self.animate(video["id"])
-        self.assertEqual((held, video["status"], await self.balance()), (95, "done", 95))
+        self.assertEqual((held, video["status"], await self.balance()), (93, "done", 93))
         self.assertEqual(self.clip.await_args.args[:4], (picture((1080, 1920)), picture((1080, 1920)), "standard", None))
         render = await self.db.renders.find_one({"_id": video["renderId"]})
         self.assertTrue(render["paid"] and not render["isPublic"])
@@ -97,9 +97,16 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
     async def test_premium(self):
         video = await self.start(tier="premium")
         _, video = await self.animate(video["id"])
-        self.assertEqual((video["credits"], await self.balance()), (15, 85))
-        self.assertEqual(self.payload["durationInSeconds"], 12)
+        self.assertEqual((video["credits"], await self.balance()), (20, 80))
+        self.assertEqual(self.payload["durationInSeconds"], 16)
         self.assertAlmostEqual(self.payload["qualityProfile"]["scale"], 2 / 3)
+
+    def test_only_premium_puts_on_sunglasses(self):
+        for tier in new_year.TIERS:
+            prompts = new_year._prompts(tier)
+            self.assertEqual(["black sunglasses" in prompts[k] for k in ("start", "end", "motion")], [tier == "premium"] * 3)
+            self.assertIn("clothes", prompts["start"].format(outfit=new_year.OUTFITS["keep"]))
+            self.assertNotIn("mid stride" if tier == "premium" else "stands still", prompts["end"])
 
     def test_video_sizes_are_even(self):
         for tier in new_year.TIERS.values():
@@ -114,11 +121,11 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         await self.start()  # pictures only, never approved
         await self.db.new_year_videos.insert_one({"_id": "old", "userId": "gone", "tier": "standard", "status": "animating", "pictureTries": 1, "costUsd": 0.5, "created_at": "2026-01-31T23:59:00+00:00", "updated_at": "2026-01-31T23:59:00+00:00"})
         costs = await new_year.admin_costs("", 25, 0, self.user)
-        self.assertEqual((costs["started"], costs["finished"], costs["credits"], costs["runwayBalanceUsd"]), (2, 1, 15, 14.7))
-        self.assertAlmostEqual(costs["spendUsd"], 0.88 + 0.08)
+        self.assertEqual((costs["started"], costs["finished"], costs["credits"], costs["runwayBalanceUsd"]), (2, 1, 20, 14.7))
+        self.assertAlmostEqual(costs["spendUsd"], 1.20 + 0.08)
         self.assertAlmostEqual(costs["unfinishedUsd"], 0.08)
-        self.assertEqual([t["avgCostUsd"] for t in costs["tiers"]], [None, 0.88])
-        self.assertEqual({(i["user"], i["credits"]) for i in costs["items"]}, {("u1@example.test", 15), ("u1@example.test", 0)})
+        self.assertEqual([t["avgCostUsd"] for t in costs["tiers"]], [None, 1.2])
+        self.assertEqual({(i["user"], i["credits"]) for i in costs["items"]}, {("u1@example.test", 20), ("u1@example.test", 0)})
         self.assertEqual(len((await new_year.admin_costs("", 1, 1, self.user))["items"]), 1)
         old = await new_year.admin_costs("2026-01", 25, 0, self.user)
         self.assertEqual((old["spendUsd"], old["items"][0]["status"], old["items"][0]["user"]), (0.5, "interrupted", "gone"))
@@ -129,10 +136,10 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         self.user = server.GoogleUser(sub="u2", email="u2@example.test")
         await wallet.grant(self.db, "u2", 100, "welcome", "u2", "w")
         await self.assertStatus(402, self.start())
-        await wallet.grant(self.db, "u2", 5, "payment", "p", "p")
+        await wallet.grant(self.db, "u2", 7, "payment", "p", "p")
         first, second = await self.start(), await self.start()
         await self.animate(first["id"])
-        # 100 credits remain, but the five bought ones are used.
+        # 100 credits remain, but the seven bought ones are used.
         await self.assertStatus(402, new_year.animate(second["id"], BackgroundTasks(), REQUEST, self.user))
         # The same when both approvals pass the first check together.
         with patch.object(new_year, "_require_credits", AsyncMock()):
@@ -143,7 +150,18 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         await catalog.seed_default_packs(self.db)
         self.assertEqual([p["_id"] for p in await catalog.list_active_packs(self.db)], ["starter", "value", "pro"])
         packs = {p["_id"]: p for p in await catalog.list_active_packs(self.db, "new-year")}
-        self.assertEqual((packs["new-year"]["credits"], packs["new-year"]["prices"]), (5, {"INR": 5000, "USD": 100}))
+        self.assertEqual((packs["new-year"]["credits"], packs["new-year"]["prices"]), (7, {"INR": 7000, "USD": 140}))
+
+    async def test_old_packs_get_the_new_price_unless_an_admin_changed_them(self):
+        await catalog.seed_default_packs(self.db)
+        for pack_id, before, after in (
+            ("new-year", (5, 5000, 100), (7, 7000, 140)), ("new-year", (5, 4000, 100), (5, 4000, 100)),
+            ("new-year-premium", (15, 15000, 300), (20, 20000, 400)), ("new-year-premium", (15, 12000, 300), (15, 12000, 300)),
+        ):
+            await self.db.credit_packs.update_one({"_id": pack_id}, {"$set": {"credits": before[0], "prices": {"INR": before[1], "USD": before[2]}}})
+            await catalog.seed_default_packs(self.db)
+            pack = await catalog.get_pack(self.db, pack_id)
+            self.assertEqual((pack["credits"], pack["prices"]["INR"], pack["prices"]["USD"]), after)
 
     async def test_animation_failure_refunds_and_a_retry_is_charged(self):
         video = await self.start()
@@ -152,7 +170,7 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((video["status"], video["error"], await self.balance()), ("ready", "Try again", 100))
         self.clip.side_effect = None
         _, video = await self.animate(video["id"])
-        self.assertEqual((video["status"], await self.balance()), ("done", 95))
+        self.assertEqual((video["status"], await self.balance()), ("done", 93))
 
     async def test_retryable_failure_is_tried_twice(self):
         video = await self.start()
@@ -214,10 +232,10 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
         await self.waiting(4, "standard")  # both use the same Runway model, so one line
         await new_year.animate(video["id"], BackgroundTasks(), REQUEST, self.user)
         video = await new_year.get_video(video["id"], self.user)
-        self.assertEqual((video["ahead"], video["waitMinutes"]), (4, 9))
+        self.assertEqual((video["ahead"], video["waitMinutes"]), (4, 11))
         self.runway(parallel=3)
         video = await new_year.get_video(video["id"], self.user)
-        self.assertEqual((video["ahead"], video["waitMinutes"]), (2, 4))
+        self.assertEqual((video["ahead"], video["waitMinutes"]), (2, 5))
 
     async def test_refused_before_charging_when_it_cannot_be_finished(self):
         self.runway()
@@ -267,10 +285,19 @@ class NewYearTests(unittest.IsolatedAsyncioTestCase):
                 await new_year._runway("image_to_video", {})
         self.assertEqual(deleted, [1])
 
+    def test_prices_stay_above_what_the_ai_costs(self):
+        # Worst case: credits from the pack with the biggest bonus, every picture try used, ₹95 to the dollar.
+        def cheapest(currency):
+            return min(p["prices"][currency] / 100 / (p["credits"] + p["bonusCredits"]) for p in catalog.DEFAULT_CREDIT_PACKS)
+        for tier in new_year.TIERS.values():
+            cost = 2 * tier["imageCostUsd"] * new_year.MAX_PICTURE_TRIES + tier["videoCostUsd"]
+            self.assertGreater(tier["credits"] * cheapest("USD"), cost)
+            self.assertGreater(tier["credits"] * cheapest("INR"), cost * 95)
+
     async def test_interrupted_job_gives_credits_back(self):
         video = await self.start()
         await new_year.animate(video["id"], BackgroundTasks(), REQUEST, self.user)  # the job never runs
-        self.assertEqual(await self.balance(), 95)
+        self.assertEqual(await self.balance(), 93)
         old = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
         await self.db.new_year_videos.update_one({"_id": video["id"]}, {"$set": {"updated_at": old}})
         self.assertEqual((await new_year.get_video(video["id"], self.user))["status"], "ready")

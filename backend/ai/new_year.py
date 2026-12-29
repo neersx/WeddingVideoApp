@@ -48,16 +48,17 @@ HOLD_SECONDS = 2  # after the clip, its last picture is held under the greeting
 # 1 credit is sold for Rs 10 / $0.20. Provider prices checked 2026-12-28.
 TIERS: Dict[str, Dict[str, Any]] = {
     "standard": {
-        "credits": 5, "clipSeconds": 5, "resolution": "480p", "renderScale": 0.45,  # 486x864: both sides must be even
+        "credits": 7, "clipSeconds": 5, "resolution": "480p", "renderScale": 0.45,  # 486x864: both sides must be even
         "videoModel": "h3_max", "videoOptions": {"resolution": "480p"}, "videoCostUsd": 0.05 * 5, "clipMinutes": 1.5,
         "imageRatio": "756:1344", "imageCostUsd": 0.04,
     },
     "premium": {
-        "credits": 15, "clipSeconds": 10, "resolution": "720p", "renderScale": 720 / 1080,
-        "videoModel": "h3_max", "videoOptions": {"resolution": "768p"}, "videoCostUsd": 0.08 * 10, "clipMinutes": 1.5,
+        "credits": 20, "clipSeconds": 14, "shades": True, "resolution": "720p", "renderScale": 720 / 1080,
+        "videoModel": "h3_max", "videoOptions": {"resolution": "768p"}, "videoCostUsd": 0.08 * 14, "clipMinutes": 2,
         "imageRatio": "756:1344", "imageCostUsd": 0.04,
     },
 }
+OLD_CREDITS = {"standard": 5, "premium": 15}  # videos from before the price was saved with them
 MAX_PICTURE_TRIES = 3  # per video
 MAX_VIDEOS_STARTED_PER_DAY = 3  # pictures cost money before any credits are taken
 # Running jobs refresh updated_at every HEARTBEAT_SECONDS, so an older one was lost in a restart.
@@ -110,6 +111,38 @@ MOTION_PROMPT = (
     "confident, clothes moving in the warm wind. The face stays the same throughout. Realistic motion."
 )
 
+# Premium only: after the 7 lands the person stops and puts on sunglasses with a movie hero's flick.
+SHADES_START = (
+    " The sparkler is in the hand on the right side of the picture. The hand on the left side of the picture hangs relaxed and "
+    "holds a pair of folded black sunglasses, clearly visible. They wear no "
+    "sunglasses on their face or head."
+)
+SHADES_END = (
+    " The person has now stopped walking and stands still in a powerful hero pose, chin slightly raised, wearing the black "
+    "sunglasses from their hand (instead of any other glasses). The hand on the left side of the picture, the same one that held "
+    "them, is raised and just leaving the sunglasses at the temple; the other hand hangs empty at their side. The orange fire glints in the lenses. Their nose, mouth, jaw and hair are unchanged."
+)
+SHADES_MOTION = (
+    "One continuous cinematic shot, locked camera, no cuts. First the person throws the small sparkler over their shoulder "
+    "and walks calmly forwards, straight towards the camera, away from the giant golden numerals, never looking back. Every "
+    "step brings them closer; they never move backwards. The sparkler lands behind the numerals and an enormous festive "
+    "fireball erupts far behind them, blasting the last digit, the 6, away into sparks and leaving an empty gap. Then a giant "
+    "golden digit 7 drops straight down out of the sky into that gap and slams onto the ground with a ring of dust and "
+    "sparks, and all the numerals catch fire, while the person keeps walking. In the last five seconds the person stops close "
+    "to the camera and stands tall, raises the folded black sunglasses in the same hand that has held them all along, flicks them open with a quick stylish twirl of the "
+    "fingers and slides them onto their face in one smooth, swaggering move, then holds still with a confident half smile. "
+    "There is only one pair of sunglasses. The face stays the same throughout. Realistic motion."
+)
+
+
+def _prompts(tier: str) -> Dict[str, str]:
+    if not TIERS[tier].get("shades"):
+        return {"start": START_PROMPT, "end": END_PROMPT, "motion": MOTION_PROMPT}
+    return {
+        "start": START_PROMPT + SHADES_START, "motion": SHADES_MOTION,
+        "end": END_PROMPT.replace(", caught in mid stride", "").replace(" Their hands are empty.", "") + SHADES_END,
+    }
+
 
 class ProviderError(Exception):
     """`message` is safe to show the user; the exception text is for our logs."""
@@ -128,7 +161,8 @@ class NewYearRequest(BaseModel):
     photoUrl: str = Field(pattern=r"^/api/uploads/[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$")
     tier: Literal["standard", "premium"] = "standard"
     outfit: Literal["keep", "indian", "western"] = "keep"
-    greeting: str = Field(default="Happy New Year", min_length=1, max_length=60)
+    # Shown at the bottom; "Happy New Year" itself always drops in above the 2027.
+    greeting: str = Field(default="This Is Going to Be My Year", min_length=1, max_length=60)
     name: str = Field(default="", max_length=40)
     # The person in the photo is an adult who agreed to it.
     consent: bool = False
@@ -266,7 +300,7 @@ async def animate_pictures(start: bytes, end: bytes, tier: str, task_id: Optiona
     """The start picture animated into the end picture, as MP4 bytes."""
     return await _runway("image_to_video", {
         "model": TIERS[tier]["videoModel"], **TIERS[tier]["videoOptions"],
-        "promptText": MOTION_PROMPT, "duration": TIERS[tier]["clipSeconds"],
+        "promptText": _prompts(tier)["motion"], "duration": TIERS[tier]["clipSeconds"],
         "promptImage": [{"uri": _data_uri(start), "position": "first"}, {"uri": _data_uri(end), "position": "last"}],
     }, task_id, on_task)
 
@@ -314,9 +348,9 @@ async def _make_pictures(db, doc: Dict[str, Any]) -> None:
     try:
         async with _heartbeat(db, video_id):
             photo = _jpeg(_upload_path(doc["photoUrl"]).read_bytes())
-            start = await generate_picture(START_PROMPT.format(outfit=OUTFITS[doc["outfit"]]), photo, doc["tier"])
+            start = await generate_picture(_prompts(doc["tier"])["start"].format(outfit=OUTFITS[doc["outfit"]]), photo, doc["tier"])
             await _spend(db, video_id, tier["imageCostUsd"])
-            end = await generate_picture(END_PROMPT, start, doc["tier"])
+            end = await generate_picture(_prompts(doc["tier"])["end"], start, doc["tier"])
             await _spend(db, video_id, tier["imageCostUsd"])
         await _set(db, video_id, status="ready", startUrl=_store(start, "jpg"), endUrl=_store(end, "jpg"), clipUrl=None, taskId=None, error=None)
     except Exception as exc:  # noqa: BLE001 - a background job must always leave a final status
@@ -499,7 +533,7 @@ async def admin_costs(month: str = Query("", pattern=r"^(\d{4}-\d{2})?$"), limit
     rows = await db.new_year_videos.find({"created_at": {"$gte": month}}).sort("created_at", -1).to_list(100_000)
     rows = [row for row in rows if row["created_at"].startswith(month)]
     cost = lambda some: round(sum(float(row.get("costUsd") or 0) for row in some), 4)  # noqa: E731
-    credits = lambda some: sum(TIERS[row["tier"]]["credits"] for row in some if row["status"] == "done")  # noqa: E731
+    credits = lambda some: sum(row.get("credits") or OLD_CREDITS[row["tier"]] for row in some if row["status"] == "done")  # noqa: E731
     done = [row for row in rows if row["status"] == "done"]
     alive = (datetime.now(timezone.utc) - STALE_AFTER).isoformat()
 
@@ -532,7 +566,7 @@ async def create(req: NewYearRequest, background: BackgroundTasks, user: GoogleU
     if not req.consent:
         raise HTTPException(status_code=400, detail="Please confirm the person in the photo is an adult who agreed to this")
     if not req.greeting.strip():
-        raise HTTPException(status_code=400, detail="Add a greeting")
+        raise HTTPException(status_code=400, detail="Add your message")
     if _verify_human_pass(req.humanToken) is None:
         raise HTTPException(status_code=403, detail="Security check failed. Please try again.")
     if not _upload_path(req.photoUrl).exists():
@@ -589,7 +623,7 @@ async def animate(video_id: str, background: BackgroundTasks, request: Request, 
     hold_ref = f"{HOLD_PREFIX}{uuid.uuid4().hex}"
     doc = await db.new_year_videos.find_one_and_update(
         {"_id": video_id, "status": "ready"},
-        {"$set": {"status": "animating", "error": None, "holdRef": hold_ref, "approvedAt": _now(), "updated_at": _now()}}, return_document=True)
+        {"$set": {"status": "animating", "error": None, "holdRef": hold_ref, "credits": tier["credits"], "approvedAt": _now(), "updated_at": _now()}}, return_document=True)
     if not doc:
         raise HTTPException(status_code=409, detail="This video isn't ready to animate")
     try:

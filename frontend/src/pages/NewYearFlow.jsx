@@ -1,4 +1,4 @@
-// New Year AI video (/create/new-year): photo -> approve two AI pictures -> a
+// New Year AI video (/new-year/, and the older /create/new-year): photo -> approve two AI pictures -> a
 // short vertical video in which "2026" explodes into "2027".
 // Backend: /api/new-year-videos (backend/ai/new_year.py). Pictures are free;
 // credits are taken only when the user approves them, and returned on failure.
@@ -11,6 +11,7 @@ import { Download, ImagePlus, Loader2, RefreshCw, Sparkles } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
+import copy from "@/content/newYear.json";
 import { Field, PrimaryButton, SectionTitle, downloadVideoFile, inputClass, track } from "@/pages/CreateFlow";
 
 const OUTFITS = [
@@ -18,25 +19,27 @@ const OUTFITS = [
   { id: "indian", label: "Festive Indian" },
   { id: "western", label: "Formal evening" },
 ];
-const GREETINGS = ["Happy New Year", "2027 Is My Year", "Watch Me Rise", "My Legend Begins", "No Looking Back", "So Proud of You"];
+// "Happy New Year" is always in the video, above the 2027; this is the line at the bottom.
+const GREETINGS = ["This Is Going to Be My Year", "I'm Going to Rock 2027", "Watch Me Rise", "My Legend Begins", "No Looking Back", "So Proud of You"];
 const TIER_COPY = {
   standard: { name: "Standard", extra: "Quick and punchy" },
-  premium: { name: "Premium", extra: "Longer and sharper" },
+  premium: { name: "Premium", extra: "Longer, sharper, with the sunglasses move" },
 };
 const WORKING = {
   pictures: { title: "Creating your pictures", hint: "This usually takes a minute or two." },
   animating: { title: "Animating your video", hint: "This can take several minutes." },
-  finishing: { title: "Adding your greeting and music", hint: "Nearly there." },
+  finishing: { title: "Adding your message and music", hint: "Nearly there." },
 };
 // Real videos made by this page's own flow, shrunk for the web (public/samples/new-year).
+// Raise ?v= when they change: nginx lets browsers keep them for a year.
 function Samples({ tiers }) {
   return (
     <section aria-label="Sample videos" className="grid grid-cols-2 gap-3" data-testid="new-year-samples">
       {tiers.map((t) => (
         <figure key={t.id}>
           <video
-            src={`/samples/new-year/${t.id}.mp4`}
-            poster={`/samples/new-year/${t.id}.jpg`}
+            src={`/samples/new-year/${t.id}.mp4?v=2`}
+            poster={`/samples/new-year/${t.id}.jpg?v=2`}
             controls
             playsInline
             preload="none"
@@ -54,6 +57,44 @@ function Samples({ tiers }) {
     </section>
   );
 }
+// The words search engines read; route-pages/new-year.js prints the same ones.
+function About() {
+  const heading = "font-heading text-2xl font-extrabold tracking-tight text-[#32113A]";
+  return (
+    <div className="mt-14 space-y-12 text-[#5E465C]">
+      <section>
+        <h2 className={heading}>{copy.stepsTitle}</h2>
+        <ol className="mt-4 space-y-4">
+          {copy.steps.map(([name, text], i) => (
+            <li key={name} className="flex gap-3">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#FFE3F1] text-sm font-bold text-[#8D1B63]" aria-hidden="true">{i + 1}</span>
+              <div><h3 className="font-semibold text-[#32113A]">{name}</h3><p className="text-sm leading-6">{text}</p></div>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section>
+        <h2 className={heading}>{copy.pricesTitle}</h2>
+        {copy.tiers.map((t) => (
+          <div key={t.name} className="mt-4">
+            <h3 className="font-semibold text-[#32113A]">{t.name}: ₹{t.inr} / ${usd(t.usd)} <span className="font-normal">({t.credits} credits)</span></h3>
+            <p className="text-sm leading-6">{t.text}</p>
+          </div>
+        ))}
+      </section>
+      <section>
+        <h2 className={heading}>{copy.faqTitle}</h2>
+        {copy.faq.map(([q, a]) => (
+          <details key={q} className="border-b border-[#ECD5E2] py-3.5">
+            <summary className="cursor-pointer font-semibold text-[#32113A]">{q}</summary>
+            <p className="mt-2 text-sm leading-6">{a}</p>
+          </details>
+        ))}
+      </section>
+    </div>
+  );
+}
+const usd = (n) => (Number.isInteger(n) ? n : n.toFixed(2)); // $4, $1.40
 const waitText = (video) => {
   if (video.status !== "animating" || !video.waitMinutes) return null;
   const line = video.ahead ? `${video.ahead} ${video.ahead === 1 ? "video is" : "videos are"} ahead of yours. ` : "";
@@ -75,7 +116,7 @@ export default function NewYearPage() {
   const [uploading, setUploading] = useState(false);
   const [tier, setTier] = useState("standard");
   const [outfit, setOutfit] = useState("keep");
-  const [greeting, setGreeting] = useState("Happy New Year");
+  const [greeting, setGreeting] = useState(GREETINGS[0]);
   const [name, setName] = useState("");
   const [consent, setConsent] = useState(false);
   const [video, setVideo] = useState(null);
@@ -167,7 +208,7 @@ export default function NewYearPage() {
 
   const createPictures = () => {
     if (!photo) { toast.error("Add a photo first"); return; }
-    if (!greeting.trim()) { toast.error("Add a greeting"); return; }
+    if (!greeting.trim()) { toast.error("Add your message"); return; }
     if (!consent) { toast.error("Please confirm the photo permission"); return; }
     request(async () => {
       const recaptchaToken = await executeRecaptcha();
@@ -296,10 +337,11 @@ export default function NewYearPage() {
           </div>
         </section>
         <section>
-          <SectionTitle n={3} title="Your greeting" />
+          <SectionTitle n={3} title="Your message" />
           <div className="space-y-3">
-            <Field label="Greeting"><input className={inputClass} value={greeting} maxLength={60} onChange={(e) => setGreeting(e.target.value)} /></Field>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Greeting ideas">
+            <p className="text-sm leading-5 text-[#7A6478]">“Happy New Year” drops in above the 2027. Your message appears below you.</p>
+            <Field label="Message"><input className={inputClass} value={greeting} maxLength={60} onChange={(e) => setGreeting(e.target.value)} /></Field>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Message ideas">
               {GREETINGS.map((g) => (
                 <button key={g} type="button" aria-pressed={greeting.trim() === g} onClick={() => setGreeting(g)} className={`min-h-[44px] rounded-full border-[1.5px] px-4 text-sm font-semibold transition ${greeting.trim() === g ? "border-[#C80A76] bg-[#FFF0F7] text-[#8D1B63]" : "border-[#ECD5E2] bg-white text-[#5E465C]"}`}>{g}</button>
               ))}
@@ -315,7 +357,7 @@ export default function NewYearPage() {
                 <span className="block font-heading text-base font-extrabold text-[#32113A]">{TIER_COPY[t.id].name}</span>
                 <span className="mt-0.5 block text-sm text-[#7A6478]">{t.seconds} seconds · {t.resolution}</span>
                 <span className="mt-0.5 block text-sm text-[#7A6478]">{TIER_COPY[t.id].extra}</span>
-                <span className="mt-2 block text-sm font-bold text-[#8D1B63]">{t.credits} credits</span>
+                <span className="mt-2 block text-base font-extrabold text-[#8D1B63]">₹{t.credits * 10} / ${usd(t.credits / 5)} <span className="whitespace-nowrap text-sm font-medium text-[#7A6478]">· {t.credits} credits</span></span>
               </button>
             ))}
           </div>
@@ -336,9 +378,11 @@ export default function NewYearPage() {
     <MarketingLayout>
       <main className="bg-[#FFF9FC] px-5 py-10 sm:py-14">
         <div className="mx-auto max-w-lg">
-          <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">Your New Year 2027 video</h1>
-          <p className="mb-8 mt-2 text-[#7A6478]">Throw the spark, blow up 2026 and walk away as 2027 lands. A vertical video for WhatsApp, Reels and Stories.</p>
+          <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">{copy.h1}</h1>
+          <p className="mt-2 text-[#7A6478]">{copy.lede}</p>
+          <p className="mb-8 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#7A6478]"><strong className="rounded-full bg-[#C80A76] px-3 py-1 text-base font-extrabold text-white" data-testid="new-year-price">{copy.price}</strong> {copy.priceNote}</p>
           {content}
+          {!videoId && <About />}
         </div>
       </main>
       <Dialog open={loginOpen} onOpenChange={(open) => { setLoginOpen(open); if (!open) pending.current = null; }}>
