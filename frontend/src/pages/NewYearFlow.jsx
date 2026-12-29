@@ -38,8 +38,8 @@ function Samples({ tiers }) {
       {tiers.map((t) => (
         <figure key={t.id}>
           <video
-            src={`/samples/new-year/${t.id}.mp4?v=2`}
-            poster={`/samples/new-year/${t.id}.jpg?v=2`}
+            src={`/samples/new-year/${t.id}.mp4?v=3`}
+            poster={`/samples/new-year/${t.id}.jpg?v=3`}
             controls
             playsInline
             preload="none"

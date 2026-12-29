@@ -59,6 +59,65 @@ const Title: React.FC<{since: number}> = ({since}) => {
   );
 };
 
+// The message is typed in, one key press per step. Long ones type several letters a press.
+const TYPE_STEP_SECONDS = 0.05; // also the spacing of the key presses in typing.mp3
+const TYPE_MAX_STEPS = 26;
+const letters = (text: string) => Array.from(new Intl.Segmenter().segment(text), (s) => s.segment); // keeps emoji whole
+const typeSteps = (text: string) => Math.min(TYPE_MAX_STEPS, letters(text).length);
+
+const Typed: React.FC<{text: string; since: number; caretUntil: number}> = ({text, since, caretUntil}) => {
+  const steps = typeSteps(text);
+  const step = Math.min(steps, Math.max(0, Math.floor(since / TYPE_STEP_SECONDS) + 1));
+  const shown = Math.ceil((step / steps) * letters(text).length);
+  const typing = step < steps;
+  const caret = since >= 0 && since < caretUntil && (typing || Math.floor((since - steps * TYPE_STEP_SECONDS) / 0.14) % 2 === 0);
+  // The whole message is always laid out, and words are kept whole, so nothing
+  // jumps to the next line while it's typed.
+  let start = 0;
+  return (
+    <>
+      {text.split(/\s+/).filter(Boolean).map((word, i) => {
+        const all = letters(word);
+        const from = start;
+        start += all.length + 1; // and the space after it
+        const typed = Math.min(all.length, Math.max(0, shown - from));
+        const current = shown > from && shown <= from + all.length + 1;
+        return (
+          <React.Fragment key={i}>
+            {i ? ' ' : null}
+            <span style={{whiteSpace: all.length > 14 ? undefined : 'nowrap'}}>
+              {all.slice(0, Math.max(0, typed - 1)).join('')}
+              {typed ? (
+                <span style={{position: 'relative'}}>
+                  {all[typed - 1]}
+                  {caret && current ? <span style={{position: 'absolute', left: '100%', bottom: '0.08em', marginLeft: '0.06em', width: '0.07em', height: '0.95em', background: '#FFC25E', boxShadow: '0 0 18px 3px rgba(255,150,40,0.85)'}} /> : null}
+                </span>
+              ) : null}
+              <span style={{visibility: 'hidden'}}>{all.slice(typed).join('')}</span>
+            </span>
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+};
+
+// The name opens from the middle, comes into focus, and a glint runs across it.
+const NAME_SECONDS = 0.7;
+const Name: React.FC<{text: string; since: number}> = ({text, since}) => {
+  const t = interpolate(since, [0, NAME_SECONDS], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
+  // Longhand background styles below: changing the `background` shorthand would reset background-clip.
+  const glint = interpolate(since, [0.25, 1.05], [130, -30], clamp);
+  return (
+    <div style={{marginTop: 24, opacity: Math.min(1, t * 1.6), filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.85))'}}>
+      <div style={{width: 260 * t, height: 3, margin: '0 auto 18px', background: 'linear-gradient(90deg, transparent, #FFC25E, transparent)'}} />
+      <div style={{fontFamily: sans, fontWeight: 500, fontSize: 38, letterSpacing: 3, overflowWrap: 'anywhere', transform: `scale(${1.35 - 0.35 * t})`, filter: t < 1 ? `blur(${(1 - t) * 9}px)` : undefined, clipPath: `inset(-20px ${(1 - t) * 50}%)`, backgroundImage: 'linear-gradient(100deg, #FFD594 40%, #FFFFFF 50%, #FFD594 60%)', backgroundSize: '300% 100%', backgroundPosition: `${glint}% 0`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent'}}>
+        {text}
+      </div>
+    </div>
+  );
+};
+
 export const NewYear2027: React.FC<WeddingProps> = ({fields}) => {
   const frame = useCurrentFrame();
   const {fps, durationInFrames} = useVideoConfig();
@@ -74,13 +133,14 @@ export const NewYear2027: React.FC<WeddingProps> = ({fields}) => {
   // Just after the 7 lands, so the two hits read as one-two. Without a found landing, a safe guess.
   const titleAt = landingAt ? landingAt + 0.7 : blastAt ? blastAt + 2.6 : clipSeconds * 0.6;
   // The title already says it, so don't repeat it at the bottom.
-  const message = /^\W*happy\s+new\s+year\W*$/i.test(greeting) ? '' : greeting;
+  const message = /^\W*happy\s+new\s+year\W*$/i.test(greeting) ? '' : greeting.trim().replace(/\s+/g, ' ');
   const clipFrames = Math.round(clipSeconds * fps);
 
-  // The message arrives once "2027" is burning, and stays to the end.
-  const greetingAt = clipSeconds - 1.2;
-  const reveal = interpolate(seconds, [greetingAt, greetingAt + 0.8], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
-  const nameReveal = interpolate(seconds, [greetingAt + 0.5, greetingAt + 1.2], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
+  // The message is typed once "2027" is burning and the title has settled; the name follows it.
+  const greetingAt = Math.min(clipSeconds - 1.2, Math.max(titleAt + 0.4, clipSeconds - 1.5));
+  const reveal = interpolate(seconds, [greetingAt - 0.3, greetingAt + 0.2], [0, 1], clamp);
+  const typedFor = message ? typeSteps(message) * TYPE_STEP_SECONDS : 0;
+  const nameAt = greetingAt + typedFor + 0.1;
   const total = durationInFrames / fps;
   // The build-up plays while the spark flies, and the beat drops on the explosion.
   const dropAt = blastAt || clipSeconds * 0.4;
@@ -110,13 +170,11 @@ export const NewYear2027: React.FC<WeddingProps> = ({fields}) => {
       </AbsoluteFill>
       {/* Bottom 360px stays free for the seal and for Instagram's own caption and buttons. */}
       <AbsoluteFill style={{justifyContent: 'flex-end', alignItems: 'center', padding: '0 130px 360px', textAlign: 'center'}}>
-        <div style={{fontFamily: serif, fontWeight: 700, fontSize: greetingSize, lineHeight: 1.1, color: '#FFF3DC', textShadow: '0 4px 30px rgba(0,0,0,0.75), 0 0 46px rgba(255,130,30,0.55)', overflowWrap: 'anywhere', textWrap: 'balance', opacity: reveal, transform: `translateY(${(1 - reveal) * 40}px)`}}>
-          {message}
+        <div style={{fontFamily: serif, fontWeight: 700, fontSize: greetingSize, lineHeight: 1.1, color: '#FFF3DC', textShadow: '0 4px 30px rgba(0,0,0,0.75), 0 0 46px rgba(255,130,30,0.55)', overflowWrap: 'anywhere', textWrap: 'balance'}}>
+          {message ? <Typed text={message} since={seconds - greetingAt} caretUntil={name ? nameAt - greetingAt : Infinity} /> : null}
         </div>
         {name ? (
-          <div style={{marginTop: 26, fontFamily: sans, fontWeight: 500, fontSize: 38, letterSpacing: 3, color: '#FFD594', textShadow: '0 2px 14px rgba(0,0,0,0.8)', overflowWrap: 'anywhere', opacity: nameReveal, transform: `translateY(${(1 - nameReveal) * 24}px)`}}>
-            {name}
-          </div>
+          <Name text={name} since={seconds - nameAt} />
         ) : null}
       </AbsoluteFill>
       <Title since={seconds - titleAt} />
@@ -138,6 +196,16 @@ export const NewYear2027: React.FC<WeddingProps> = ({fields}) => {
       <Sequence from={Math.max(0, Math.round((titleAt - TITLE_FALL_SECONDS) * fps))}>
         <Audio src={staticFile('new-year/title.mp3')} volume={0.8} />
       </Sequence>
+      {message ? (
+        <Sequence from={Math.round(greetingAt * fps)} durationInFrames={Math.max(1, Math.round(typedFor * fps))}>
+          <Audio src={staticFile('new-year/typing.mp3')} volume={0.7} />
+        </Sequence>
+      ) : null}
+      {name ? (
+        <Sequence from={Math.round(nameAt * fps)}>
+          <Audio src={staticFile('new-year/name.mp3')} volume={0.45} />
+        </Sequence>
+      ) : null}
     </AbsoluteFill>
   );
 };
