@@ -7,11 +7,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { Download, ImagePlus, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowRight, Download, ImagePlus, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreditTopUpModal } from "@/components/CreditTopUpModal";
 import { API, BACKEND_URL, GoogleSignInButton, MarketingLayout, executeRecaptcha, isTokenExpired, useAuth } from "@/App";
 import copy from "@/content/newYear.json";
+import PREVIEWS from "@/templatePreviews.json";
 import { Field, PrimaryButton, SectionTitle, downloadVideoFile, inputClass, track } from "@/pages/CreateFlow";
 
 const OUTFITS = [
@@ -57,6 +58,55 @@ function Samples({ tiers }) {
     </section>
   );
 }
+// The other videos people can make here: a section for each occasion, and on wide
+// screens the same three as small quick links beside the form.
+const createLink = (item, placement) => ({
+  to: `/create-video?event=${item.event}`,
+  onClick: () => track("new_year_invitation_click", { event_type: item.event, placement }),
+});
+function Invites({ done }) {
+  return (
+    <section aria-labelledby="new-year-invites" className="mt-14" data-testid="new-year-invites">
+      <h2 id="new-year-invites" className="font-heading text-2xl font-extrabold tracking-tight text-[#32113A]">{done ? copy.invites.doneTitle : copy.invites.title}</h2>
+      <p className="mt-2 text-sm leading-6 text-[#5E465C]">{copy.invites.text}</p>
+      <div className="mt-5 space-y-3">
+        {copy.invites.items.map((item) => (
+          <article key={item.event} className="flex gap-4 rounded-3xl border border-[#ECD5E2] bg-white p-4">
+            <img src={PREVIEWS[item.look].poster} alt="" width="360" height="640" loading="lazy" className="h-36 w-20 shrink-0 rounded-2xl bg-[#F3E8F0] object-cover" />
+            <div className="flex min-w-0 flex-col">
+              <h3 className="font-heading text-base font-extrabold text-[#32113A]">{item.title}</h3>
+              <p className="mt-1 text-sm leading-5 text-[#5E465C]">{item.text}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-x-4 pt-1">
+                <Link {...createLink(item, done ? "video_done" : "section")} aria-label={`Create a video: ${item.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-[#C80A76] hover:underline">Create a video <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+                {/* Plain <a>: a static page served by nginx, not a React route. */}
+                <a href={item.href} aria-label={`Designs: ${item.name}`} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#7A6478] hover:underline">Designs</a>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+function QuickLinks() {
+  return (
+    <nav aria-label={copy.invites.title} className="absolute left-full top-0 ml-8 hidden w-52 lg:block xl:ml-14 xl:w-64" data-testid="new-year-quick-links">
+      <p className="mb-3 text-sm font-semibold text-[#7A6478]">{copy.invites.title}</p>
+      <ul className="space-y-3">
+        {copy.invites.items.map((item) => (
+          <li key={item.event}>
+            <Link {...createLink(item, "quick_link")} className="group flex items-center gap-3 rounded-2xl border border-[#ECD5E2] bg-white p-2.5 transition-colors hover:border-[#C80A76]">
+              <img src={PREVIEWS[item.look].poster} alt="" width="360" height="640" className="h-20 w-12 shrink-0 rounded-xl bg-[#F3E8F0] object-cover" />
+              <span className="min-w-0 flex-1 font-heading text-base font-extrabold text-[#32113A]">{item.name}</span>
+              <ArrowRight className="mr-1 h-4 w-4 shrink-0 text-[#C80A76]" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+const DownloadsLink = () => <Link to="/my-downloads" className="font-semibold text-[#C80A76] underline">My Downloads</Link>;
 // The words search engines read; route-pages/new-year.js prints the same ones.
 function About() {
   const heading = "font-heading text-2xl font-extrabold tracking-tight text-[#32113A]";
@@ -263,6 +313,7 @@ export default function NewYearPage() {
         <Loader2 className="mx-auto h-9 w-9 animate-spin text-[#C80A76] motion-reduce:animate-none" aria-hidden="true" />
         <h2 className="mt-5 font-heading text-xl font-extrabold text-[#32113A]">{working.title}</h2>
         <p className="mt-2 text-sm text-[#7A6478]">{waitText(video) || working.hint}</p>
+        {video.status !== "pictures" && <p className="mt-2 text-sm text-[#7A6478]">When it's ready, you'll also find it in <DownloadsLink />.</p>}
       </div>
     );
   } else if (video?.status === "done") {
@@ -270,6 +321,7 @@ export default function NewYearPage() {
       <div>
         <video src={`${BACKEND_URL}${video.videoUrl}`} poster={`${BACKEND_URL}${video.endUrl}`} controls playsInline className="mx-auto aspect-[9/16] w-full max-w-xs rounded-3xl bg-black" data-testid="new-year-video" />
         <PrimaryButton className="mt-6" onClick={download} disabled={downloading}><Download className="h-5 w-5" aria-hidden="true" /> {downloading ? "Downloading…" : "Download video"}</PrimaryButton>
+        <p className="mt-3 text-center text-sm text-[#7A6478]">You can also find it in <DownloadsLink /> for 10 days.</p>
         <button type="button" onClick={leaveVideo} className="mt-3 w-full py-3 text-sm font-semibold text-[#C80A76]">Make another</button>
       </div>
     );
@@ -377,11 +429,13 @@ export default function NewYearPage() {
   return (
     <MarketingLayout>
       <main className="bg-[#FFF9FC] px-5 py-10 sm:py-14">
-        <div className="mx-auto max-w-lg">
+        <div className="relative mx-auto max-w-lg">
+          {video?.status !== "done" && <QuickLinks />}
           <h1 className="font-heading text-3xl font-extrabold tracking-tight text-[#32113A]">{copy.h1}</h1>
           <p className="mt-2 text-[#7A6478]">{copy.lede}</p>
           <p className="mb-8 mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#7A6478]"><strong className="rounded-full bg-[#C80A76] px-3 py-1 text-base font-extrabold text-white" data-testid="new-year-price">{copy.price}</strong> {copy.priceNote}</p>
           {content}
+          {(!videoId || video?.status === "done") && <Invites done={Boolean(videoId)} />}
           {!videoId && <About />}
         </div>
       </main>

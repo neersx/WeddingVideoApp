@@ -5,6 +5,37 @@
   "lede": "Join the New Year video trend and show the world what you're up to in 2027. Add one photo, and AI makes you the star: throw the spark, blow up 2026 and walk away as 2027 lands.",
   "price": "From ₹70 / $1.40",
   "priceNote": "One payment per video. No subscription.",
+  "invites": {
+    "title": "Make invitation videos too",
+    "doneTitle": "Want to create an invitation video for your wedding?",
+    "text": "Pick a design, add the names, date and venue, and share it on WhatsApp. New accounts get 100 free credits to use on these.",
+    "items": [
+      {
+        "event": "wedding",
+        "name": "Wedding",
+        "look": "circle-the-date",
+        "title": "Wedding invitation videos",
+        "text": "Invitations and save the dates with your names, venue, event schedule, photos and music.",
+        "href": "/wedding-invitation-video-maker/"
+      },
+      {
+        "event": "engagement",
+        "name": "Engagement",
+        "look": "ring-reveal",
+        "title": "Engagement invitation videos",
+        "text": "Ring-themed designs for an engagement party, ring ceremony, sagai or roka.",
+        "href": "/engagement-invitation-video-maker/"
+      },
+      {
+        "event": "birthday",
+        "name": "Birthday",
+        "look": "confetti-pop",
+        "title": "Birthday invitation videos",
+        "text": "For kids' parties, milestone birthdays and surprises, with the date, time and place.",
+        "href": "/birthday-invitation-video-maker/"
+      }
+    ]
+  },
   "stepsTitle": "How to make your Happy New Year video",
   "steps": [
     [

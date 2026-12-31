@@ -42,6 +42,9 @@ const main = `
     <h1 class="${h1}">${esc(copy.h1)}</h1>
     <p class="${lede}">${esc(copy.lede)}</p>
     <p class="mt-4 text-neutral-600"><b>${esc(copy.price)}</b> ${esc(copy.priceNote)}</p>
+    <h2 class="mt-12 ${h2}">${esc(copy.invites.title)}</h2>
+    <p>${esc(copy.invites.text)}</p>
+    <ul>${copy.invites.items.map((i) => `<li class="mt-4"><a href="${i.href}"><b>${esc(i.title)}</b></a><br>${esc(i.text)}</li>`).join("")}</ul>
     <h2 class="mt-12 ${h2}">${esc(copy.stepsTitle)}</h2>
     <ol>${copy.steps.map(([name, text]) => `<li class="mt-4"><b>${esc(name)}</b><br>${esc(text)}</li>`).join("")}</ol>
     <h2 class="mt-12 ${h2}">${esc(copy.pricesTitle)}</h2>
